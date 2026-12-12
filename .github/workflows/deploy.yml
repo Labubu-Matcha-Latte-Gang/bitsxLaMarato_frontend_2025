@@ -6,33 +6,63 @@ on:
     paths-ignore:
       - '**.md'
       - 'doc/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: bits-frontend-deploy
+  cancel-in-progress: false
 
 jobs:
-  deploy-only:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
     steps:
       - name: 📥 Bajar código
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: 🐳 Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v3
 
-      - name: 🔑 Login to Docker Hub
-        uses: docker/login-action@v2
+      - name: 🔑 Login to GHCR
+        uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🏷️ Image tag
+        id: meta
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bitsxlamarato_frontend_2025:sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: 🏗️ Build & Push Docker Image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: DockerfileProd
           push: true
           build-args: |
             API_URL=${{ secrets.PROD_API_URL }}
-          tags: |
-            ${{ secrets.DOCKER_USERNAME }}/bitsxlamarato_frontend_2025:latest
-            ${{ secrets.DOCKER_USERNAME }}/bitsxlamarato_frontend_2025:${{ github.sha }}
+          tags: ${{ steps.meta.outputs.image }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    # Self-hosted runner in the homelab "portfolio-demos" LXC; deploys with docker compose.
+    runs-on: [self-hosted, bits]
+    needs: build
+    timeout-minutes: 15
+    steps:
+      - name: 🚀 Deploy to homelab
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          /opt/bin/compose-deploy /opt/bitsxlamarato frontend "$IMAGE"
