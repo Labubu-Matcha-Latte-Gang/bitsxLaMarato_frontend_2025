@@ -1,5 +1,16 @@
 // Curves and durations of the design's animations.
-import 'package:flutter/animation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../app_state.dart';
+import '../platform/platform.dart';
+
+/// Whether animations must show their last frame at once. Flutter web does not
+/// report the browser's reduced-motion preference, so it is asked directly.
+bool calm(BuildContext context) {
+  // Rebuilds the caller when the preference changes while the app runs.
+  AppScope.maybeOf(context);
+  return MediaQuery.disableAnimationsOf(context) || reducedMotion;
+}
 
 abstract final class NsCurve {
   static const out = Cubic(.23, 1, .32, 1); // entering

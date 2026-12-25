@@ -1,9 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef SessionExpiredCallback = void Function();
+
+/// Who is using the app.
+enum SessionKind { none, patient, doctor, demoPatient, demoDoctor }
 
 abstract class SecureKeyValueStore {
   Future<void> write(String key, String value);
@@ -44,6 +48,31 @@ class SessionManager {
   static const String _tokenExpiryKey = 'access_token_expiry';
   static const String _userDataKey = 'user_data';
   static const String _themeModeKey = 'theme_mode';
+
+  /// The one source of the session kind. Right as soon as the call that changes
+  /// the session returns. Only this class and `main()` write it.
+  static final ValueNotifier<SessionKind> kind =
+      ValueNotifier(SessionKind.none);
+
+  /// The last profile saved for the session, null without one.
+  static final ValueNotifier<Map<String, dynamic>?> profile =
+      ValueNotifier(null);
+
+  /// The theme chosen since start-up, null before the first choice.
+  static final ValueNotifier<bool?> themeDark = ValueNotifier(null);
+
+  /// The kind a stored profile stands for, null when its type says neither.
+  static SessionKind? kindOf(Map<String, dynamic>? userData) =>
+      switch (userData?['user_type']) {
+        'patient' => SessionKind.patient,
+        'doctor' => SessionKind.doctor,
+        _ => null,
+      };
+
+  static void _clearKind() {
+    profile.value = null;
+    kind.value = SessionKind.none;
+  }
 
   static SecureKeyValueStore? _secureStoreOverride;
   static SessionExpiredCallback? _onSessionExpired;
@@ -137,7 +166,12 @@ class SessionManager {
   static Future<bool> saveUserData(Map<String, dynamic> userData) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return await prefs.setString(_userDataKey, json.encode(userData));
+      final saved = await prefs.setString(_userDataKey, json.encode(userData));
+      if (saved) {
+        profile.value = userData;
+        kind.value = kindOf(userData) ?? kind.value;
+      }
+      return saved;
     } catch (e) {
       print('Error saving user data: $e');
       return false;
@@ -159,6 +193,7 @@ class SessionManager {
   }
 
   static Future<bool> saveThemeMode(bool isDarkMode) async {
+    themeDark.value = isDarkMode;
     try {
       final prefs = await SharedPreferences.getInstance();
       return await prefs.setBool(_themeModeKey, isDarkMode);
@@ -188,6 +223,8 @@ class SessionManager {
     } catch (e) {
       print('Error during logout: $e');
       return false;
+    } finally {
+      _clearKind();
     }
   }
 
@@ -200,6 +237,8 @@ class SessionManager {
     } catch (e) {
       print('Error clearing session: $e');
       return false;
+    } finally {
+      _clearKind();
     }
   }
 

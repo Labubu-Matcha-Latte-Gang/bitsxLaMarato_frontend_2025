@@ -1,0 +1,27 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Only a browser has this preference; elsewhere MediaQuery tells it.
+bool get reducedMotion => false;
+
+/// Returns the function that stops listening.
+void Function() onReducedMotionChange(void Function() callback) => () {};
+
+void setHtmlLang(String lang) {}
+
+void setHtmlCalm(bool calm) {}
+
+String? sessionGet(String key) => null;
+
+void sessionSet(String key, String? value) {}
+
+/// Writes the file to the temporary folder and opens it.
+Future<void> saveFile(String name, Uint8List bytes, String mime) async {
+  final file = File('${(await getTemporaryDirectory()).path}/$name');
+  await file.writeAsBytes(bytes);
+  final result = await OpenFilex.open(file.path, type: mime);
+  if (result.type != ResultType.done) throw Exception(result.message);
+}

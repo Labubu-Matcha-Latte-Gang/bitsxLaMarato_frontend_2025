@@ -20,8 +20,8 @@ async function ready(page) {
 /**
  * Lets the app's own origin through and aborts every other request. Returns live lists:
  * `outside` (any other host) and `api` (any path with /api/, on any host).
- * With the content policy on, a refused request never arrives here, so a test that asserts
- * an empty list must run in a context with `bypassCSP: true`.
+ * With the content policy on, a request it refuses may or may not be reported here, so the
+ * demo specs run with `bypassCSP: true`.
  */
 async function watch(context) {
   const own = new URL(APP).host;

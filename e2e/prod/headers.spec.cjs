@@ -27,6 +27,21 @@ for (const path of ['/', '/index.html', '/main.dart.js', '/version.json']) {
   });
 }
 
+// A wrong name would still answer 200 with index.html, so the type is checked too.
+test('every icon that the page and the manifest name is there', async ({ request }) => {
+  const html = await (await request.get('/index.html')).text();
+  const linked = [...html.matchAll(/<link rel="(?:apple-touch-)?icon"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  const manifest = await (await request.get('/manifest.json')).json();
+  const icons = [...linked, ...manifest.icons.map((icon) => icon.src)];
+  expect(linked).toHaveLength(2);
+  expect(icons.length).toBeGreaterThan(linked.length);
+  for (const icon of icons) {
+    const res = await request.get(`/${icon}`);
+    expect(res.status(), icon).toBe(200);
+    expect(res.headers()['content-type'], icon).toMatch(/^image\//);
+  }
+});
+
 // The engine asks here for fonts it lacks; after an error status it would retry without end.
 test('a missing fallback font answers 200', async ({ request }) => {
   expect((await request.get('/font-fallback/x.ttf')).status()).toBe(200);
