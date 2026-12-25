@@ -1,6 +1,5 @@
-/// Score formulas of the games, all from 0 to 10 except where noted.
-/// Copied from the screens unchanged: tests pin them, so a redesign cannot
-/// change a score by accident.
+/// Score formulas of the games, all from 0 to 10.
+/// Tests pin them, so a redesign cannot change a score by accident.
 library;
 
 import 'dart:math';
@@ -17,9 +16,10 @@ double memoryScore(int moves, int pairs) {
   return (clamped * 10).round() / 10.0;
 }
 
-/// Has no upper limit: above difficulty 1.5 a perfect game exceeds 10.
+/// Limited to 10: the database refuses more.
 double sudokuScore(int empty, int wrong, double difficulty) {
-  return max(0.0, 10 * (empty - wrong) / empty + (difficulty - 1.5) * 0.25);
+  final raw = 10 * (empty - wrong) / empty + (difficulty - 1.5) * 0.25;
+  return raw.clamp(0.0, 10.0);
 }
 
 double wordleScore(

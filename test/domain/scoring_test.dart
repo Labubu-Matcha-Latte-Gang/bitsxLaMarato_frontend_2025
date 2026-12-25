@@ -16,10 +16,10 @@ void main() {
   });
 
   test('sudoku', () {
-    // A perfect game is above 10 from difficulty 1.5 up.
+    // A perfect game stops at 10, whatever the difficulty.
     expect(sudokuScore(40, 0, 1.5), 10.0);
-    expect(sudokuScore(40, 0, 3.0), 10.375);
-    expect(sudokuScore(40, 0, 4.5), 10.75);
+    expect(sudokuScore(40, 0, 3.0), 10.0);
+    expect(sudokuScore(40, 0, 4.5), 10.0);
     expect(sudokuScore(40, 10, 1.5), 7.5);
     expect(sudokuScore(40, 10, 3.0), 7.875);
     expect(sudokuScore(40, 81, 1.5), 0.0); // never negative

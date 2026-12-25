@@ -99,6 +99,9 @@ class _SudokuMedPageState extends State<SudokuMedPage> {
   }
 
   void _resetBoard() {
+    // A new game, on opening or on restart: time it from here.
+    _gameStartTime = DateTime.now();
+    _totalTime = Duration.zero;
     _board = List.generate(9, (r) => List<int?>.filled(9, null));
     _fixed = List.generate(9, (r) => List<bool>.filled(9, false));
     for (int r = 0; r < 9; r++) {
