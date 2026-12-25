@@ -41,6 +41,7 @@ async function watch(context) {
 /** Turns Flutter's semantics tree on for the old screens; does nothing once the app has done so itself. */
 async function semantics(page) {
   const placeholder = page.locator('flt-semantics-placeholder');
+  await placeholder.or(page.locator('flt-semantics-host flt-semantics')).first().waitFor({ state: 'attached' });
   if (await placeholder.count()) await placeholder.dispatchEvent('click');
 }
 
