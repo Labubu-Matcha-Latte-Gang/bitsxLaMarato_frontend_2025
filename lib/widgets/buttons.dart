@@ -116,6 +116,7 @@ class NsButton extends StatelessWidget {
     this.big = false,
     this.icon,
     this.trailing,
+    this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
   });
@@ -129,6 +130,9 @@ class NsButton extends StatelessWidget {
   /// With it the button is an entry: content from the start, this icon at the
   /// far end, moving under the pointer. Needs a bounded width.
   final NsIcon? trailing;
+
+  /// Name for screen readers when the text says too little.
+  final String? semanticLabel;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -139,6 +143,7 @@ class NsButton extends StatelessWidget {
     final danger = kind == NsButtonKind.danger;
     final plain = danger || kind == NsButtonKind.text;
     return NsPressable(
+      label: semanticLabel,
       onPressed: onPressed,
       focusNode: focusNode,
       autofocus: autofocus,
@@ -169,6 +174,8 @@ class NsButton extends StatelessWidget {
           style: nsText(big || entry ? 18 : 16, danger ? 500 : 600, height: 1.5)
               .copyWith(color: ink),
         );
+        final named =
+            semanticLabel == null ? text : ExcludeSemantics(child: text);
         return AnimatedContainer(
           duration: calm(context) ? Duration.zero : NsDuration.hoverFill,
           constraints: BoxConstraints(
@@ -202,7 +209,8 @@ class NsButton extends StatelessWidget {
                 NsIconView(icon!, color: ink),
                 const SizedBox(width: 10),
               ],
-              entry ? Expanded(child: text) : Flexible(child: text),
+              // A given name replaces the text for a screen reader.
+              if (entry) Expanded(child: named) else Flexible(child: named),
               if (trailing != null) ...[
                 const SizedBox(width: 10),
                 // 4 px to the right: a sixth of the icon.

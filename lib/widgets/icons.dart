@@ -77,7 +77,7 @@ class NsIconView extends StatelessWidget {
   final NsIcon icon;
   final double size;
 
-  /// Without it the icon follows the [IconTheme] around it.
+  /// Ink when null.
   final Color? color;
 
   @override
@@ -87,8 +87,7 @@ class NsIconView extends StatelessWidget {
         height: size,
         excludeFromSemantics: true,
         colorFilter: ColorFilter.mode(
-            color ?? IconTheme.of(context).color ?? NsColors.of(context).ink,
-            BlendMode.srcIn),
+            color ?? NsColors.of(context).ink, BlendMode.srcIn),
       );
 }
 

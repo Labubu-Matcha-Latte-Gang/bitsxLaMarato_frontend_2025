@@ -94,6 +94,24 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a given name replaces the text; a bare icon is ink',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(
+      tester,
+      Column(children: [
+        NsButton('Desvincula',
+            semanticLabel: 'Desvincula Demo', onPressed: () {}),
+        const NsIconView(NsIcon.mic),
+      ]),
+    );
+    expect(
+        tester.getSemantics(find.text('Desvincula')).label, 'Desvincula Demo');
+    expect(tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter,
+        ColorFilter.mode(NsColors.dark.ink, BlendMode.srcIn));
+    handle.dispose();
+  });
+
   testWidgets('Enter and Space press; a disabled button keeps the focus',
       (tester) async {
     var pressed = 0, other = 0;
