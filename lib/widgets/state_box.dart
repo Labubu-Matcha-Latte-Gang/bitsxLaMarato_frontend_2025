@@ -12,6 +12,7 @@ class StateBox extends StatelessWidget {
     this.actions = const [],
     this.error = false,
     this.muted = false,
+    this.textSize = 16,
   });
 
   final String title;
@@ -23,6 +24,9 @@ class StateBox extends StatelessWidget {
 
   /// The text in the quieter ink, as on the doctor's screens.
   final bool muted;
+
+  /// Size of the text; the patient's screens use 18.
+  final double textSize;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +53,7 @@ class StateBox extends StatelessWidget {
                   if (text != null) ...[
                     const SizedBox(height: 14),
                     Text(text!,
-                        style: nsText(16, 400, height: 1.5)
+                        style: nsText(textSize, 400, height: 1.5)
                             .copyWith(color: muted ? c.ink2 : c.ink)),
                   ],
                 ],

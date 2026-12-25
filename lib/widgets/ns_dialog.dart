@@ -12,15 +12,18 @@ import '../theme/type.dart';
 /// closes it, the backdrop does not. The focus stays inside and goes back to
 /// where it was; the control that must have it first sets `autofocus`.
 ///
-/// [width] is the widest the dialog gets on a wide window.
+/// [width] is the widest the dialog gets on a wide window and [textSize] that of
+/// its text. The patient's dialogs in the design are 440 wide with 18.
 Future<T?> showNsDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   double width = 560,
+  double textSize = 16,
 }) =>
     Navigator.of(context, rootNavigator: true).push<T>(_NsDialogRoute<T>(
       builder: builder,
       width: width,
+      textSize: textSize,
       sheet: MediaQuery.sizeOf(context).width < NsWidth.tablet,
       still: calm(context),
       color: NsColors.of(context).backdrop,
@@ -30,13 +33,14 @@ class _NsDialogRoute<T> extends PopupRoute<T> {
   _NsDialogRoute({
     required this.builder,
     required this.width,
+    required this.textSize,
     required this.sheet,
     required this.still,
     required this.color,
   });
 
   final WidgetBuilder builder;
-  final double width;
+  final double width, textSize;
   final bool sheet, still;
   final Color color;
 
@@ -117,7 +121,8 @@ class _NsDialogRoute<T> extends PopupRoute<T> {
                       20, 24, 20, math.max(20, media.padding.bottom))
                   : const EdgeInsets.all(28),
               child: DefaultTextStyle(
-                style: nsText(16, 400, height: 1.5).copyWith(color: c.ink),
+                style:
+                    nsText(textSize, 400, height: 1.5).copyWith(color: c.ink),
                 child: Builder(builder: builder),
               ),
             ),

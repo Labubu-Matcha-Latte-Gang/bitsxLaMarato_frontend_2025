@@ -179,6 +179,25 @@ void main() {
     }
   });
 
+  testWidgets('a patient dialog is narrower, its text larger', (tester) async {
+    await pump(
+      tester,
+      Builder(
+        builder: (context) => NsButton('Obre',
+            onPressed: () => showNsDialog<void>(context,
+                width: 440,
+                textSize: 18,
+                builder: (_) =>
+                    const NsDialog(title: 'Títol', children: [Text('Cos')]))),
+      ),
+    );
+    await tester.tap(find.text('Obre'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(SingleChildScrollView)).width, 440);
+    expect(DefaultTextStyle.of(tester.element(find.text('Cos'))).style.fontSize,
+        18);
+  });
+
   testWidgets('a tall dialog scrolls inside, at every size', (tester) async {
     for (final scale in [1.0, 2.0]) {
       await pumpAtSizes(
