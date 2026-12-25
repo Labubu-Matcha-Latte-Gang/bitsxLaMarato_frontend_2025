@@ -169,8 +169,10 @@ abstract final class NsWidth {
   static const speechRowWide = 680.0;
   static const threadMiddleLane = 700.0;
   static const landscapePhone = 740.0; // with NsHeight.landscapePhoneMax
+  // Also the metric dialogs, the recommendation fan and the Stroop columns.
   static const activitiesHeaderWide = 760.0;
-  static const metricColumns = 800.0;
+  // Only the design's notes screen, which does not ship.
+  static const notesColumns = 800.0;
   static const sidebar = 840.0; // below: bottom bar
   static const twoColumns = 900.0;
   static const familyArt = 1000.0;
