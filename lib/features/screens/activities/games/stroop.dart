@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../../utils/app_colors.dart';
+import '../../../../domain/scoring.dart';
 import '../../../../services/api_service.dart';
 import '../../../../models/activity_models.dart';
 
@@ -172,15 +173,7 @@ class _SroopTestPageState extends State<SroopTestPage> {
   }
 
   double _calculateScore() {
-    // Si se acabó el tiempo, puntuación = 0
-    if (_timeExpired) {
-      return 0;
-    }
-
-    // Puntuación basada solo en precisión (max 10 points)
-    final double precisionScore =
-        (10 - (_interferenceErrors * 0.5)).clamp(0, 10);
-    return precisionScore;
+    return stroopScore(_interferenceErrors, _timeExpired);
   }
 
   @override

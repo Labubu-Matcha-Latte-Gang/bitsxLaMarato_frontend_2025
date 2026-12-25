@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../../models/activity_models.dart';
+import '../../../../domain/scoring.dart';
 import '../../../../services/api_service.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../../utils/effects/particle_system.dart';
@@ -546,44 +547,20 @@ class _SortingActivityPageState extends State<SortingActivityPage> {
   }
 
   double _calculateScore() {
-    final bool hiddenCriteria = !_config.showHints;
-    final totalAttemptsForAccuracy = hiddenCriteria
-        ? max(1, _correct + _errorsAfterLearning)
-        : max(1, _deck.length - _errorsDuringRuleChange);
-    final accuracy = _correct / totalAttemptsForAccuracy;
-    final streakBonus = min(
-      _ruleChanges /
-          (_deck.length / _config.correctAnswersToChangeRule + 0.01),
-      1.0,
+    return sortingScore(
+      correct: _correct,
+      errorsWhileExploring: _errorsWhileExploring,
+      errorsAfterLearning: _errorsAfterLearning,
+      errorsDuringRuleChange: _errorsDuringRuleChange,
+      ruleChanges: _ruleChanges,
+      slowPenalties: _slowPenalties,
+      deckLength: _deck.length,
+      correctAnswersToChangeRule: _config.correctAnswersToChangeRule,
+      showHints: _config.showHints,
+      errorPenaltyWeight: _config.errorPenaltyWeight,
+      slowPenaltyWeight: _config.slowPenaltyWeight,
+      difficulty: _config.difficulty,
     );
-    final normalizedDifficulty =
-        (_config.difficulty.clamp(0.0, 5.0) / 5.0).clamp(0.0, 1.0);
-    final double searchPenaltyWeight = hiddenCriteria
-        ? 0
-        : _config.errorPenaltyWeight * 0.35;
-    final double masteryPenaltyWeight = hiddenCriteria
-        ? _config.errorPenaltyWeight * 0.5
-        : _config.errorPenaltyWeight;
-
-    final effectiveExplorationErrors =
-        max(0, _errorsWhileExploring - _errorsDuringRuleChange);
-    final adjustedErrorPenalty =
-        effectiveExplorationErrors * searchPenaltyWeight +
-            _errorsAfterLearning * masteryPenaltyWeight;
-    final adjustedSlowPenalty = _slowPenalties *
-        _config.slowPenaltyWeight *
-        (1 - 0.25 * normalizedDifficulty);
-
-    final masteryBonus =
-        hiddenCriteria && _errorsAfterLearning == 0 ? 0.6 : 0.0;
-
-    final baseScore = (accuracy * 0.65 +
-            streakBonus * 0.3 +
-            normalizedDifficulty * 0.05) *
-        10;
-    final rawScore =
-        baseScore - adjustedErrorPenalty - adjustedSlowPenalty + masteryBonus;
-    return rawScore.clamp(0, 10);
   }
 
   String _formatDuration(Duration duration) {

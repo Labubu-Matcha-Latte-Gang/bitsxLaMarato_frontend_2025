@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../../utils/effects/particle_system.dart';
+import '../../../../domain/scoring.dart';
 import '../../../../services/api_service.dart';
 import '../../../../models/activity_models.dart' show ActivityCompleteRequest;
 
@@ -164,17 +165,7 @@ class _MemoryGameMonumentsState extends State<MemoryGameMonuments> {
   }
 
   void _updateScore({required bool isMatch}) {
-    final int optimalMoves = _currentImages.length;
-    const double k = 0.6;
-
-    if (_moves <= 0 || _moves <= optimalMoves) {
-      _score = 100;
-    } else {
-      final ratio = optimalMoves / _moves;
-      final double score10 = (10 * pow(ratio, k)).toDouble();
-      final double clamped = score10.clamp(0.0, 10.0);
-      _score = (clamped * 10).round();
-    }
+    _score = (memoryScore(_moves, _currentImages.length) * 10).round();
   }
 
   double getFinalScore() {

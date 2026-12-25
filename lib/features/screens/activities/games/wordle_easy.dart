@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../../../../utils/effects/particle_system.dart';
 import '../../../../utils/app_colors.dart';
+import '../../../../domain/scoring.dart';
 import '../../../../services/api_service.dart';
 import '../../../../models/activity_models.dart' show ActivityCompleteRequest;
 
@@ -50,8 +51,6 @@ class _WordleEasyScreenState extends State<WordleEasyScreen>
     int incorrectGuessCount = 0;
 
     double difficulty = 1.5;
-
-    double score = 0.0;
 
     // Timing: track when the current game started, duration of the last finished
     // game, and cumulative total time spent playing Wordle in this app session.
@@ -236,8 +235,6 @@ class _WordleEasyScreenState extends State<WordleEasyScreen>
       });
     });
 
-    print('New secret word: $secretWord');
-
     setState(() {});
     }
 
@@ -316,40 +313,6 @@ class _WordleEasyScreenState extends State<WordleEasyScreen>
     setState(() {
       currentGuess = currentGuess.substring(0, currentGuess.length - 1);
     });
-  }
-
-  // Compute a score between 0.0 and 10.0 based on guesses and penalties.
-  double _computeScore({required bool won}) {
-    if (!won) return 0.0;
-
-    // If won, reward faster (fewer guesses) and penalize invalid attempts.
-    final guessesUsed = guesses.length.clamp(1, rows);
-    // Base: more points for fewer guesses. Win in 1 => best, in `rows` => worse.
-    final base = ((rows - (guessesUsed - 1)) / rows) * 10.0;
-
-    // Penalize invalid word attempts lightly
-    final invalidPenalty = invalidWordCount * 0.5;
-
-    // Optionally incorporate difficulty (higher difficulty yields small bonus)
-    final difficultyBonus = (difficulty - 1.5).clamp(0.0, 2.0) * 0.2;
-
-    var score = base - invalidPenalty + difficultyBonus;
-    if (score.isNaN) score = 0.0;
-    score = score.clamp(0.0, 10.0);
-    return score;
-  }
-
-  void _calculateScore() {
-    // Placeholder for score calculation logic if needed
-    double computedScore = 0.0;
-    double guessScore = max(0, (10 * (6 - incorrectGuessCount) / 5));
-    double invalidScore = max(5, 0.7 * invalidWordCount);
-    double difficultyScore = (difficulty - 1.5) * 0.25;
-
-    computedScore = min(10, guessScore + invalidScore + difficultyScore);
-    score = computedScore;
-    // Debug
-    // print('Score calculated: $score');
   }
 
   Future<void> _submitActivityScore(String activityId, double score) async {
@@ -457,7 +420,8 @@ class _WordleEasyScreenState extends State<WordleEasyScreen>
               onPressed: () async {
                 // Pop result dialog first, then resolve id and submit
                 Navigator.pop(context);
-                final score = _computeScore(won: won);
+                final score = wordleScore(
+                    won, guesses.length, invalidWordCount, difficulty);
                 // Ensure we have an id (prefer explicit, then resolved, else fetch)
                 final id = await _ensureActivityId('Wordle Fàcil');
                 if (id != null) {
@@ -526,13 +490,11 @@ class _WordleEasyScreenState extends State<WordleEasyScreen>
       _recordGameTime();
       // Stop the timer so secondsToFinish is accurate before submission
       _isRunning = false;
-      _calculateScore();
       _showResultDialog(won: true);
     } else if (guesses.length >= rows) {
       _recordGameTime();
       // Stop the timer so secondsToFinish is accurate before submission
       _isRunning = false;
-      _calculateScore();
       _showResultDialog(won: false);
     }
   }

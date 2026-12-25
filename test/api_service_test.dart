@@ -370,6 +370,10 @@ void main() {
           request.headers['content-type'],
           contains('multipart/form-data'),
         );
+        final sent = latin1.decode(request.bodyBytes);
+        expect(sent, contains('name="session_id"\r\n\r\ns1\r\n'));
+        expect(sent, contains('name="chunk_index"\r\n\r\n1\r\n'));
+        expect(sent, contains('name="audio_blob"; filename='));
 
         return http.Response(
           jsonEncode(
@@ -398,8 +402,10 @@ void main() {
     await SessionManager.saveToken('token');
     ApiService.configure(
       client: MockClient((request) async {
+        expect(request.method, 'POST');
         expect(request.url.path, '/api/v1/transcription/complete');
         final Map<String, dynamic> body = jsonDecode(request.body);
+        expect(body.keys, unorderedEquals(['session_id', 'question_id']));
         expect(body['session_id'], 's1');
         expect(body['question_id'], 'q1');
         return http.Response(

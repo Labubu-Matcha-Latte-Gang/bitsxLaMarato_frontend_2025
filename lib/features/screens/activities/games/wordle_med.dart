@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../../../../utils/effects/particle_system.dart';
 import '../../../../utils/app_colors.dart';
+import '../../../../domain/scoring.dart';
 import '../../../../services/api_service.dart';
 import '../../../../models/activity_models.dart' show ActivityCompleteRequest;
 
@@ -297,32 +298,6 @@ class _WordleMedScreenState extends State<WordleMedScreen>
     });
   }
 
-  // Compute a score between 0.0 and 10.0 based on guesses and penalties.
-  double _computeScore({required bool won}) {
-    if (!won) return 0.0;
-
-    final guessesUsed = guesses.length.clamp(1, rows);
-    final base = ((rows - (guessesUsed - 1)) / rows) * 10.0;
-    final invalidPenalty = invalidWordCount * 0.5;
-    final difficultyBonus = (difficulty - 1.5).clamp(0.0, 2.0) * 0.2;
-
-    var score = base - invalidPenalty + difficultyBonus;
-    if (score.isNaN) score = 0.0;
-    score = score.clamp(0.0, 10.0);
-    return score;
-  }
-
-  void _calculateScore() {
-    // Placeholder for score calculation logic if needed
-    double score = 0.0;
-    double guessScore = max(0, (10*(6-incorrectGuessCount)/5));
-    double invalidScore = max(5, 0.7*invalidWordCount);
-    double difficultyScore = (difficulty - 1.5) * 0.25;
-
-    score = min(10, guessScore + invalidScore + difficultyScore);
-    print('Score calculated: $score');
-  }
-
   void _submitGuess() {
     if (currentGuess.length != cols) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -374,13 +349,11 @@ class _WordleMedScreenState extends State<WordleMedScreen>
       _recordGameTime();
       // Stop the timer so secondsToFinish is accurate before submission
       _isRunning = false;
-      _calculateScore();
       _showResultDialog(won: true);
     } else if (guesses.length >= rows) {
       _recordGameTime();
       // Stop the timer so secondsToFinish is accurate before submission
       _isRunning = false;
-      _calculateScore();
       _showResultDialog(won: false);
     }
   }
@@ -475,7 +448,8 @@ class _WordleMedScreenState extends State<WordleMedScreen>
               onPressed: () {
                 // Pop result dialog first, then submit
                 Navigator.pop(context);
-                final score = _computeScore(won: won);
+                final score = wordleScore(
+                    won, guesses.length, invalidWordCount, difficulty);
                 // Ensure we have an id (explicit, cached, or fetched)
                 _ensureActivityId('Wordle (mitjà)').then((id) {
                   if (id != null) {

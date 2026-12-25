@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../../utils/effects/particle_system.dart';
 import '../../../../utils/app_colors.dart';
+import '../../../../domain/scoring.dart';
 import '../../../../services/api_service.dart';
 import '../../../../models/activity_models.dart' show ActivityCompleteRequest;
 
@@ -54,7 +55,6 @@ class _SudokuMedPageState extends State<SudokuMedPage> {
 
   int totalSquares = 81;
   int filledSquares = 27;
-  int? difference;
   double score = 0.0;
 
   double difficulty = 3.0;
@@ -269,9 +269,8 @@ class _SudokuMedPageState extends State<SudokuMedPage> {
   }
 
   void _calculateScore() {
-    difference= totalSquares - filledSquares;
-
-    score = max(0.0, 10*(difference! - numIncorrect)/difference! + (difficulty - 1.5) * 0.25);
+    score =
+        sudokuScore(totalSquares - filledSquares, numIncorrect, difficulty);
   }
 
   void _checkSolution() {
