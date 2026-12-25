@@ -16,6 +16,7 @@ class NsTabs<T> extends StatefulWidget {
     required this.tabs,
     required this.value,
     required this.onChanged,
+    this.textSize = 16,
   });
 
   /// Name of the group for screen readers.
@@ -25,6 +26,9 @@ class NsTabs<T> extends StatefulWidget {
   final Map<T, String> tabs;
   final T value;
   final ValueChanged<T> onChanged;
+
+  /// Size of the tab text; patient screens use 18.
+  final double textSize;
 
   @override
   State<NsTabs<T>> createState() => _NsTabsState<T>();
@@ -167,7 +171,7 @@ class _NsTabsState<T> extends State<NsTabs<T>>
               widthFactor: 1,
               heightFactor: 1,
               child: Text(text,
-                  style: nsText(16, 600, height: 1.5)
+                  style: nsText(widget.textSize, 600, height: 1.5)
                       .copyWith(color: selected || hovered ? c.ink : c.ink2)),
             ),
           ),

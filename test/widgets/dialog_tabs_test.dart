@@ -249,6 +249,20 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('patient tabs have larger text', (tester) async {
+    await pump(
+      tester,
+      NsTabs<int>(
+        label: 'Informe',
+        tabs: const {0: 'QR'},
+        value: 0,
+        textSize: 18,
+        onChanged: (_) {},
+      ),
+    );
+    expect(tester.widget<Text>(find.text('QR')).style!.fontSize, 18);
+  });
+
   testWidgets('the indicator slides, the content comes from the side',
       (tester) async {
     await pump(tester, const Tabs());
