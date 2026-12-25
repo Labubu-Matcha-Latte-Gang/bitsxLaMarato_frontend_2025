@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:bitsxlamarato_frontend_2025/models/activity_models.dart';
 import 'package:bitsxlamarato_frontend_2025/services/activities_api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';

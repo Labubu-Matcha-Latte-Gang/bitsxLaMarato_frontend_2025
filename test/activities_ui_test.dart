@@ -85,7 +85,7 @@ Widget _wrapWithApp(Widget child) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('ActivityCard mostra tipus i dificultat i amaga ID',
+  testWidgets('ActivityCard mostra el tipus i amaga ID i dificultat',
       (tester) async {
     final activity = Activity(
       id: 'secret-id',
@@ -108,7 +108,7 @@ void main() {
 
     expect(find.textContaining('ID'), findsNothing);
     expect(find.text('Tipus: speed'), findsOneWidget);
-    expect(find.text('Dificultat: 1.5'), findsOneWidget);
+    expect(find.textContaining('Dificultat'), findsNothing);
   });
 
   testWidgets('ActivitiesPage mostra els botons centrats', (tester) async {

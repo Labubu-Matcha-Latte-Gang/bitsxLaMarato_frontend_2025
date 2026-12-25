@@ -76,12 +76,12 @@ void main() {
     );
   });
 
-  test('getActivity filters by id via query param', () async {
+  test('getActivity filters by title via query param', () async {
     await SessionManager.saveToken('token');
     ApiService.configure(
       client: MockClient((request) async {
         expect(request.url.path, '/api/v1/activity');
-        expect(request.url.queryParameters, {'id': '42'});
+        expect(request.url.queryParameters, {'title': 'Yoga'});
 
         final body = [
           {
@@ -96,7 +96,7 @@ void main() {
       }),
     );
 
-    final activity = await ApiService.getActivity('42');
+    final activity = await ApiService.getActivity('Yoga');
 
     expect(activity.id, '42');
     expect(activity.activityType, 'stretch');
