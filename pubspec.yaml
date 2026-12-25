@@ -80,6 +80,16 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Inter is also registered as Roboto, the engine's default family, so that
+  # the web build never downloads a font from an outside host.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/logos/

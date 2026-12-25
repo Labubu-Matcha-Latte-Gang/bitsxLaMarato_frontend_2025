@@ -1,12 +1,11 @@
 {
-    "name": "bitsxlamarato_frontend_2025",
-    "short_name": "bitsxlamarato_frontend_2025",
+    "name": "NeuroSight",
+    "short_name": "NeuroSight",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#1E2124",
+    "theme_color": "#1E2124",
+    "description": "Detecta i segueix el dèficit cognitiu relacionat amb el càncer, la boira mental. El pacient parla, juga i fa un diari des de casa.",
     "prefer_related_applications": false,
     "icons": [
         {
