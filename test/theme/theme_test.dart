@@ -24,6 +24,8 @@ List<(Color, Color)> textPairs(NsColors c) {
       for (final text in [c.ink, c.ink2, c.accent, c.warn, c.error])
         (text, ground),
     (c.onAccent, c.accent),
+    (c.ink, c.peerCell), // Sudoku digits
+    (c.accent, c.peerCell),
     for (final ground in [c.place2, c.place4, c.place5])
       for (final text in [c.ink, c.ink2, c.accent]) (text, ground),
     for (final text in [d.ink, d.ink2, d.accent, c.onRoyal, c.onRoyalMuted])
