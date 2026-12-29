@@ -1,12 +1,6 @@
 import 'package:bitsxlamarato_frontend_2025/app_state.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/initialPage/initialPage.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/landing/landing_page.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/register/registerLobby.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/login/login.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/micro/mic.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/patient/patient_menu_page.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/doctor_home_page.dart';
 import 'package:bitsxlamarato_frontend_2025/platform/platform.dart';
+import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
@@ -16,90 +10,92 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  // A screen reader then needs no hidden button first.
-  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-
+Future<AppState> startUp() async {
   SessionManager.registerSessionExpiredCallback(
     NavigationService.redirectToLogin,
   );
 
-  final startLoggedIn = await ApiService.restoreSession();
+  final restored = await ApiService.restoreSession();
   Map<String, dynamic>? userData = await SessionManager.getUserData();
-  if (startLoggedIn && (userData == null || userData['user_type'] == null)) {
+  if (restored && (userData == null || userData['user_type'] == null)) {
     try {
       await ApiService.getAndCacheCurrentUser();
       userData = await SessionManager.getUserData();
     } catch (_) {}
   }
-  final alreadyRespondedToday =
-      userData != null && userData['already_responded_today'] == true;
-  final userType = (userData?['user_type'] as String?) ?? 'unknown';
+  // The profile fallback can expire the session, so check the token again.
+  final hasSession =
+      restored && ((await SessionManager.getToken())?.isNotEmpty ?? false);
   // A profile left in storage without a session stands for nobody.
-  SessionManager.profile.value = startLoggedIn ? userData : null;
+  SessionManager.profile.value = hasSession ? userData : null;
   SessionManager.kind.value =
-      (startLoggedIn ? SessionManager.kindOf(userData) : null) ??
-          SessionKind.none;
+      hasSession ? SessionManager.kindOf(userData) : SessionKind.none;
   final appState = await AppState.load();
   setHtmlLang(appState.language);
-  runApp(
-    MyApp(
-      startLoggedIn: startLoggedIn,
-      startInActivities: alreadyRespondedToday,
-      userType: userType,
-      appState: appState,
-    ),
-  );
+  return appState;
 }
 
-class MyApp extends StatelessWidget {
-  final bool startLoggedIn;
-  final bool startInActivities;
-  final String userType;
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // A screen reader then needs no hidden button first.
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+
+  final appState = await startUp();
+  runApp(MyApp(appState: appState));
+}
+
+bool _isCalm(BuildContext? context) =>
+    context != null
+        ? calm(context)
+        : WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+                .disableAnimations ||
+            reducedMotion;
+
+class MyApp extends StatefulWidget {
+  const MyApp({super.key, required this.appState, this.initialRoute});
+
   final AppState appState;
-  const MyApp({
-    super.key,
-    this.startLoggedIn = false,
-    this.startInActivities = false,
-    this.userType = 'unknown',
-    required this.appState,
-  });
+  final String? initialRoute;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final _observer = NsRouteObserver();
 
   @override
   Widget build(BuildContext context) {
     return AppScope(
-      state: appState,
+      state: widget.appState,
       child: ListenableBuilder(
-        listenable: appState,
+        listenable: widget.appState,
         builder: (context, _) => MaterialApp(
-            title: 'LMLG - BitsxLaMarató 2025',
-            navigatorKey: NavigationService.navigatorKey,
-            debugShowCheckedModeBanner: false,
-            theme: nsTheme(Brightness.light),
-            darkTheme: nsTheme(Brightness.dark),
-            themeMode: appState.themeMode,
-            builder: (context, child) {
-              setHtmlCalm(calm(context));
-              return child!;
-            },
-            home: startLoggedIn
-                ? (userType == 'doctor'
-                    ? DoctorHomePage(initialDarkMode: appState.isDark)
-                    : (startInActivities
-                        ? PatientMenuPage(initialDarkMode: appState.isDark)
-                        : const MicScreen()))
-                : LandingPage(initialDarkMode: appState.isDark),
-            routes: {
-              '/landing': (context) =>
-                  LandingPage(initialDarkMode: appState.isDark),
-              '/initial': (context) =>
-                  InitialPage(initialDarkMode: appState.isDark),
-              '/register': (context) => const RegisterLobby(),
-              '/login': (context) => const LoginScreen(),
-              '/doctor': (context) =>
-                  DoctorHomePage(initialDarkMode: appState.isDark),
-            }),
+          title: 'NeuroSight',
+          navigatorKey: NavigationService.navigatorKey,
+          navigatorObservers: [_observer],
+          debugShowCheckedModeBanner: false,
+          theme: nsTheme(Brightness.light),
+          darkTheme: nsTheme(Brightness.dark),
+          themeMode: widget.appState.themeMode,
+          initialRoute: widget.initialRoute,
+          onGenerateInitialRoutes: (initial) => buildInitialRoutes(
+            initial,
+            widget.appState,
+            calm: _isCalm(context),
+          ),
+          onGenerateRoute: (settings) => buildRoute(
+            settings,
+            widget.appState,
+            fromPath: _observer.currentPath,
+            calm: _isCalm(
+                NavigationService.navigatorKey.currentContext ?? context),
+          ),
+          builder: (context, child) {
+            setHtmlCalm(calm(context));
+            return child!;
+          },
+        ),
       ),
     );
   }

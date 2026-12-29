@@ -5,13 +5,26 @@ import 'package:flutter/material.dart';
 class NavigationService {
   NavigationService._();
 
+  static const String sessionExpiredMessage =
+      'La sessió ha caducat. Torna a iniciar sessió.';
+
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
 
+  static String? _pendingMessage;
+
+  /// Reads and clears the one-time message left by [redirectToLogin].
+  static String? takeMessage() {
+    final message = _pendingMessage;
+    _pendingMessage = null;
+    return message;
+  }
+
   static void redirectToLogin() {
+    _pendingMessage = sessionExpiredMessage;
     final navigator = navigatorKey.currentState;
     if (navigator == null) return;
 
-    navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+    navigator.pushNamedAndRemoveUntil('/auth', (route) => false);
   }
 }

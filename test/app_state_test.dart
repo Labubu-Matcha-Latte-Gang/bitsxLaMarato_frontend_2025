@@ -135,12 +135,16 @@ void main() {
     expect(state.profile?['name'], 'B');
   });
 
-  test('a profile without a known type leaves the kind', () async {
-    await SessionManager.saveUserData({'user_type': 'patient'});
+  test('a profile without a type leaves a known kind', () async {
+    await SessionManager.saveUserData({'user_type': 'doctor'});
+    await SessionManager.saveUserData({'name': 'Prova'});
+    expect(state.kind, SessionKind.doctor);
 
     await SessionManager.saveUserData({'user_type': 'unknown'});
-    await SessionManager.saveUserData({'name': 'Prova'});
+    expect(state.kind, SessionKind.patient);
 
+    SessionManager.kind.value = SessionKind.none;
+    await SessionManager.saveUserData({'name': 'Prova'});
     expect(state.kind, SessionKind.patient);
   });
 

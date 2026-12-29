@@ -61,13 +61,12 @@ class SessionManager {
   /// The theme chosen since start-up, null before the first choice.
   static final ValueNotifier<bool?> themeDark = ValueNotifier(null);
 
-  /// The kind a stored profile stands for, null when its type says neither.
-  static SessionKind? kindOf(Map<String, dynamic>? userData) =>
-      switch (userData?['user_type']) {
-        'patient' => SessionKind.patient,
-        'doctor' => SessionKind.doctor,
-        _ => null,
-      };
+  /// The kind a stored profile stands for. Any signed-in type other than
+  /// `doctor` counts as a patient, matching the existing screens.
+  static SessionKind kindOf(Map<String, dynamic>? userData) =>
+      userData?['user_type'] == 'doctor'
+          ? SessionKind.doctor
+          : SessionKind.patient;
 
   static void _clearKind() {
     profile.value = null;
@@ -169,7 +168,9 @@ class SessionManager {
       final saved = await prefs.setString(_userDataKey, json.encode(userData));
       if (saved) {
         profile.value = userData;
-        kind.value = kindOf(userData) ?? kind.value;
+        if (userData['user_type'] != null || kind.value == SessionKind.none) {
+          kind.value = kindOf(userData);
+        }
       }
       return saved;
     } catch (e) {

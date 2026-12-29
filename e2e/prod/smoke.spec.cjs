@@ -34,3 +34,12 @@ test('the app is calm under reduced motion and follows a change', async ({ page,
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(html).toHaveAttribute('data-calm', 'false');
 });
+
+test('the app sets html lang from saved language and enables semantics on start', async ({ page, context }) => {
+  await watch(context);
+  await page.addInitScript(() => localStorage.setItem('flutter.language', '"en"'));
+  await page.goto('/');
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('flt-semantics-host').getByRole('button').first()).toBeVisible();
+});
