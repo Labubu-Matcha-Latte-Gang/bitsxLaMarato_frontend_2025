@@ -1,5 +1,6 @@
 // Hash route table, session guard, initial parent stack and heading focus.
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../app_state.dart';
 import '../features/screens/activities/all_activities_page.dart'
@@ -230,13 +231,11 @@ NsPageRoute<dynamic> _routeFor(
   required int direction,
   required bool calm,
 }) {
-  final path = uri.path;
   return NsPageRoute<dynamic>(
     settings: settings,
     builder: (_) => _screenFor(uri, settings.arguments, state),
     direction: direction,
     calm: calm,
-    title: routeTitle(path),
   );
 }
 
@@ -309,11 +308,15 @@ Activity _sortingActivity(String? level) => switch (level) {
         ),
     };
 
-/// Tracks the current route path for transition direction and focuses the
-/// screen heading after each page change (never on initial load or dialogs).
+/// Tracks the current route path and tab title across pushes, pops,
+/// replacements and removals, and focuses the screen heading after each page
+/// change (never on initial load or dialogs).
 class NsRouteObserver extends NavigatorObserver {
   String? currentPath;
+  final ValueNotifier<String> title = ValueNotifier(routeTitle('/'));
+  final List<Route<dynamic>> _routes = [];
   bool _initialDone = false;
+  bool _disposed = false;
 
   String? _pathOf(Route<dynamic>? route) {
     final name = route?.settings.name;
@@ -321,9 +324,46 @@ class NsRouteObserver extends NavigatorObserver {
     return Uri.tryParse(name)?.path;
   }
 
+  String? _topNamedPath() {
+    for (final route in _routes.reversed) {
+      final path = _pathOf(route);
+      if (path != null) return path;
+    }
+    return null;
+  }
+
+  void _syncPath() {
+    currentPath = _topNamedPath();
+    final next = routeTitle(currentPath ?? '/');
+    if (title.value == next) return;
+    // Initial routes are pushed during Navigator.initState; defer notifying so
+    // the outer Title listener never rebuilds during build.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_disposed) return;
+        final latest = routeTitle(currentPath ?? '/');
+        if (title.value != latest) title.value = latest;
+      });
+    } else {
+      title.value = next;
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    title.dispose();
+  }
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    currentPath = _pathOf(route) ?? currentPath;
+    if (previousRoute == null) {
+      _routes.insert(0, route);
+    } else {
+      final index = _routes.indexOf(previousRoute);
+      _routes.insert(index >= 0 ? index + 1 : _routes.length, route);
+    }
+    _syncPath();
     if (!_initialDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _initialDone = true);
       return;
@@ -333,13 +373,24 @@ class NsRouteObserver extends NavigatorObserver {
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    currentPath = _pathOf(newRoute) ?? currentPath;
+    final index = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
+    if (index >= 0) {
+      if (newRoute != null) {
+        _routes[index] = newRoute;
+      } else {
+        _routes.removeAt(index);
+      }
+    } else if (newRoute != null) {
+      _routes.add(newRoute);
+    }
+    _syncPath();
     if (_initialDone && newRoute is PageRoute) _scheduleHeadingFocus(newRoute);
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    currentPath = _pathOf(previousRoute);
+    _routes.remove(route);
+    _syncPath();
     if (_initialDone && route is PageRoute && previousRoute is PageRoute) {
       _scheduleHeadingFocus(previousRoute);
     }
@@ -347,7 +398,8 @@ class NsRouteObserver extends NavigatorObserver {
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (previousRoute != null) currentPath = _pathOf(previousRoute);
+    _routes.remove(route);
+    _syncPath();
   }
 
   void _scheduleHeadingFocus(PageRoute<dynamic> route) {

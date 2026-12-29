@@ -6,6 +6,7 @@ import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/motion.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -65,6 +66,12 @@ class _MyAppState extends State<MyApp> {
   final _observer = NsRouteObserver();
 
   @override
+  void dispose() {
+    _observer.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AppScope(
       state: widget.appState,
@@ -93,7 +100,15 @@ class _MyAppState extends State<MyApp> {
           ),
           builder: (context, child) {
             setHtmlCalm(calm(context));
-            return child!;
+            return ValueListenableBuilder<String>(
+              valueListenable: _observer.title,
+              child: child,
+              builder: (context, title, inner) => Title(
+                color: NsColors.of(context).accent,
+                title: title,
+                child: inner!,
+              ),
+            );
           },
         ),
       ),

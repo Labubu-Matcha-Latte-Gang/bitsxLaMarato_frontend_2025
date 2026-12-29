@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
-import '../theme/tokens.dart';
 
 /// Whole-page transition: outgoing 140 ms and 16 px, incoming 320 ms and 32 px,
 /// instant when [calm] is true.
@@ -12,15 +11,11 @@ class NsPageRoute<T> extends PageRouteBuilder<T> {
     required WidgetBuilder builder,
     required int direction,
     required bool calm,
-    required String title,
   }) : super(
           transitionDuration: calm ? Duration.zero : NsDuration.pageIn,
           reverseTransitionDuration: calm ? Duration.zero : NsDuration.pageOut,
-          pageBuilder: (context, animation, secondaryAnimation) => Title(
-            color: NsColors.of(context).accent,
-            title: title,
-            child: builder(context),
-          ),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              builder(context),
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
               _buildTransition(
                   context, animation, secondaryAnimation, child, direction),

@@ -12,6 +12,7 @@ import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/motion.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -311,7 +312,7 @@ void main() {
     expect(NavigationService.takeMessage(), isNull);
   });
 
-  testWidgets('page transition direction, durations, calm, Title and focus',
+  testWidgets('page transition direction, durations, calm and focus',
       (tester) async {
     expect(transitionDirection('/', '/patient'), 1);
     expect(transitionDirection('/patient', '/activities'), 1);
@@ -364,7 +365,6 @@ void main() {
             settings: RouteSettings(name: initial),
             direction: 1,
             calm: isCalm,
-            title: routeTitle(initial),
             builder: (_) => screen(initial, 'Avui'),
           ),
         ],
@@ -374,7 +374,6 @@ void main() {
             settings: RouteSettings(name: path),
             direction: transitionDirection(observer.currentPath, path),
             calm: isCalm,
-            title: routeTitle(path),
             builder: (_) =>
                 screen(path, path == '/patient' ? 'Avui' : 'Activitats'),
           );
@@ -410,10 +409,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(find.text('Activitats')).dx, 0);
       expect(headings['/activities']!.hasFocus, isTrue);
-      expect(
-        tester.widget<Title>(find.byType(Title).last).title,
-        'Activitats | NeuroSight',
-      );
 
       // Backward transition: /activities -> /patient slides in from the left.
       await tester.tap(find.text('Go /activities'));
@@ -432,5 +427,88 @@ void main() {
       await tester.pumpAndSettle();
       expect(headings['/activities']!.hasFocus, isTrue);
     }
+  });
+
+  testWidgets(
+      'platform tab title updates on push, unnamed route, pop, replace, removeUntil, language and theme',
+      (tester) async {
+    final labels = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
+        final args = call.arguments as Map<dynamic, dynamic>;
+        labels.add(args['label'] as String);
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    final state = AppState();
+    addTearDown(state.dispose);
+
+    Future<void> settleFrame() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+    }
+
+    ApiService.configure(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/activity')) {
+          return http.Response('[]', 200);
+        }
+        return http.Response(
+          jsonEncode({
+            'id': 'q1',
+            'question_text': 'Com et trobes avui?',
+            'question_type': 'daily',
+          }),
+          200,
+        );
+      }),
+    );
+
+    await SessionManager.saveToken('tok');
+    await SessionManager.saveUserData({'user_type': 'patient'});
+    await tester.pumpWidget(MyApp(appState: state, initialRoute: '/auth'));
+    await settleFrame();
+    expect(labels.last, 'Inicia sessió | NeuroSight');
+
+    final nav = NavigationService.navigatorKey.currentState!;
+    nav.pushNamed('/patient');
+    await settleFrame();
+    expect(labels.last, 'Avui | NeuroSight');
+
+    // An old screen pushed without a route name keeps the last named title.
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await settleFrame();
+    expect(labels.last, 'Avui | NeuroSight');
+
+    nav.pop();
+    await settleFrame();
+    expect(labels.last, 'Avui | NeuroSight');
+
+    nav.pop();
+    await settleFrame();
+    expect(labels.last, 'Inicia sessió | NeuroSight');
+
+    nav.pushReplacementNamed('/activities');
+    await settleFrame();
+    expect(labels.last, 'Activitats | NeuroSight');
+
+    nav.pushNamedAndRemoveUntil('/patient', (_) => false);
+    await settleFrame();
+    expect(labels.last, 'Avui | NeuroSight');
+
+    await state.setLanguage('en');
+    await settleFrame();
+    expect(labels.last, 'Avui | NeuroSight');
+
+    await state.setDark(false);
+    await settleFrame();
+    expect(labels.last, 'Avui | NeuroSight');
   });
 }
