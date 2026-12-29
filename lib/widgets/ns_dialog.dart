@@ -13,17 +13,18 @@ import '../theme/type.dart';
 /// where it was; the control that must have it first sets `autofocus`.
 ///
 /// [width] is the widest the dialog gets on a wide window and [textSize] that of
-/// its text. The patient's dialogs in the design are 440 wide with 18.
+/// its text. Call with a context inside the shell so it picks up [NsTextSize];
+/// the patient's dialogs in the design are 440 wide with 18.
 Future<T?> showNsDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   double width = 560,
-  double textSize = 16,
+  double? textSize,
 }) =>
     Navigator.of(context, rootNavigator: true).push<T>(_NsDialogRoute<T>(
       builder: builder,
       width: width,
-      textSize: textSize,
+      textSize: textSize ?? NsTextSize.of(context),
       sheet: MediaQuery.sizeOf(context).width < NsWidth.tablet,
       still: calm(context),
       color: NsColors.of(context).backdrop,
@@ -120,10 +121,13 @@ class _NsDialogRoute<T> extends PopupRoute<T> {
                   ? EdgeInsets.fromLTRB(
                       20, 24, 20, math.max(20, media.padding.bottom))
                   : const EdgeInsets.all(28),
-              child: DefaultTextStyle(
-                style:
-                    nsText(textSize, 400, height: 1.5).copyWith(color: c.ink),
-                child: Builder(builder: builder),
+              child: NsTextSize(
+                size: textSize,
+                child: DefaultTextStyle(
+                  style:
+                      nsText(textSize, 400, height: 1.5).copyWith(color: c.ink),
+                  child: Builder(builder: builder),
+                ),
               ),
             ),
           ),

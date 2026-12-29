@@ -36,12 +36,10 @@ class NsSegmented<T> extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(maxWidth: 440),
           clipBehavior: Clip.antiAlias,
-          foregroundDecoration: BoxDecoration(
+          decoration: BoxDecoration(
             border: Border.all(color: c.outline),
             borderRadius: BorderRadius.circular(NsRadius.full),
           ),
-          decoration:
-              BoxDecoration(borderRadius: BorderRadius.circular(NsRadius.full)),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -71,7 +69,8 @@ class NsSegmented<T> extends StatelessWidget {
                         ),
                         child: Text(text,
                             textAlign: TextAlign.center,
-                            style: nsText(16, 600, height: 1.5)
+                            style: nsText(NsTextSize.of(context), 600,
+                                    height: 1.5)
                                 .copyWith(color: c.ink)),
                       ),
                     ),

@@ -1,12 +1,16 @@
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/tokens.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/type.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/chips.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/fields.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/focus_ring.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/icons.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/ns_tabs.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/panel.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/segmented.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/state_box.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -90,8 +94,37 @@ void main() {
     expect(height(NsButton, 2), 46);
     expect(tester.getSize(find.byType(NsIconButton)), const Size(48, 48));
     expect(height(NsChip, 0), 44);
-    expect(height(NsSegmented<int>, 0), 48);
+    expect(height(NsSegmented<int>, 0), 50);
     handle.dispose();
+  });
+
+  testWidgets('segmented control caps width at 440 with its border',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 600,
+            child: NsSegmented<int>(
+              label: 'Accés',
+              options: const {1: 'Inicia sessió', 2: 'Crea un compte'},
+              value: 1,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    ));
+    expect(
+        tester
+            .getSize(find
+                .descendant(
+                    of: find.byType(NsSegmented<int>),
+                    matching: find.byType(Container))
+                .first)
+            .width,
+        440);
   });
 
   testWidgets('a given name replaces the text; a bare icon is ink',
@@ -263,5 +296,309 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(NsColors.of(tester.element(find.byType(NsPanel))), NsColors.dark);
+  });
+
+  testWidgets('text and big button uses 32 px side padding; text alone uses 14',
+      (tester) async {
+    await pump(
+      tester,
+      Column(children: [
+        NsButton('Veure les nou mètriques',
+            kind: NsButtonKind.text, big: true, onPressed: () {}),
+        NsButton('Veure les nou mètriques',
+            kind: NsButtonKind.text, onPressed: () {}),
+      ]),
+    );
+    final bigBtn = find.byType(NsButton).at(0);
+    final smallBtn = find.byType(NsButton).at(1);
+    final bigRect = tester.getRect(bigBtn);
+    final bigTextRect = tester.getRect(find.text('Veure les nou mètriques').at(0));
+    final smallRect = tester.getRect(smallBtn);
+    final smallTextRect = tester.getRect(find.text('Veure les nou mètriques').at(1));
+    // 1 px border + sidePadding on each side.
+    expect(bigTextRect.left - bigRect.left, 33);
+    expect(smallTextRect.left - smallRect.left, 15);
+  });
+
+  testWidgets('button overrides minHeight, textSize, sidePadding and iconGap',
+      (tester) async {
+    await pump(
+      tester,
+      Column(children: [
+        NsButton(
+          'Exporta',
+          icon: NsIcon.doc,
+          minHeight: 44,
+          textSize: 15,
+          sidePadding: 10,
+          iconGap: 6,
+          onPressed: () {},
+        ),
+        NsButton(
+          'Continua',
+          big: true,
+          minHeight: 50,
+          onPressed: () {},
+        ),
+      ]),
+    );
+    final compact = find.byType(NsButton).at(0);
+    final box = tester.widget<AnimatedContainer>(
+        find.descendant(of: compact, matching: find.byType(AnimatedContainer)));
+    expect(box.constraints!.minHeight, 44);
+    expect(tester.getSize(compact).height, greaterThanOrEqualTo(44));
+    expect(tester.widget<Text>(find.text('Exporta')).style!.fontSize, 15);
+    expect(box.padding, const EdgeInsets.symmetric(vertical: 10, horizontal: 10));
+    final iconRect = tester.getRect(find.byType(NsIconView));
+    final textRect = tester.getRect(find.text('Exporta'));
+    expect(textRect.left - iconRect.right, 6);
+
+    expect(tester.getSize(find.byType(NsButton).at(1)).height, 50);
+  });
+
+  testWidgets('controls inherit NsTextSize across a Scaffold and keep fixed ones',
+      (tester) async {
+    for (final scoped in [false, true]) {
+      final expected = scoped ? 18.0 : 16.0;
+      Widget body = Column(children: [
+        NsButton('Normal', onPressed: () {}),
+        NsButton('Desvincula',
+            kind: NsButtonKind.danger, onPressed: () {}),
+        NsButton('Gran', big: true, onPressed: () {}),
+        NsChip('Xip', pressed: false, onPressed: () {}),
+        NsChip('Dens', dense: true, pressed: false, onPressed: () {}),
+        NsSegmented<int>(
+          label: 'Accés',
+          options: const {0: 'Un', 1: 'Dos'},
+          value: 0,
+          onChanged: (_) {},
+        ),
+        NsTabs<int>(
+          label: 'Pestanyes',
+          tabs: const {0: 'TabA', 1: 'TabB'},
+          value: 0,
+          onChanged: (_) {},
+        ),
+        const StateBox(title: 'Cap dada', text: 'Sense text'),
+      ]);
+      if (scoped) {
+        body = NsTextSize(
+          size: 18,
+          child: Scaffold(body: Center(child: SizedBox(width: 360, child: body))),
+        );
+      } else {
+        body = Scaffold(body: Center(child: SizedBox(width: 360, child: body)));
+      }
+      await tester.pumpWidget(MaterialApp(
+        theme: nsTheme(Brightness.dark),
+        home: body,
+      ));
+
+      double fontSize(String label) =>
+          tester.widget<Text>(find.text(label)).style!.fontSize!;
+
+      expect(fontSize('Normal'), expected, reason: 'button scoped=$scoped');
+      expect(fontSize('Desvincula'), expected, reason: 'danger scoped=$scoped');
+      expect(fontSize('Gran'), 18, reason: 'big scoped=$scoped');
+      expect(fontSize('Xip'), expected, reason: 'chip scoped=$scoped');
+      expect(fontSize('Dens'), 15, reason: 'dense chip scoped=$scoped');
+      expect(fontSize('Un'), expected, reason: 'segmented scoped=$scoped');
+      expect(fontSize('TabA'), expected, reason: 'tabs scoped=$scoped');
+      expect(fontSize('Sense text'), expected, reason: 'statebox scoped=$scoped');
+
+      expect(tester.getSize(find.byType(NsButton).at(0)).height,
+          scoped ? 49 : 48);
+      expect(tester.getSize(find.byType(NsButton).at(2)).height, 60);
+      expect(tester.getSize(find.byType(NsChip).at(0)).height,
+          scoped ? 45 : 44);
+      expect(tester.getSize(find.byType(NsSegmented<int>)).height, 50);
+    }
+  });
+
+  testWidgets('entry buttons match every viewport rule and ground',
+      (tester) async {
+    const cases = [
+      // (size, place, height, textSize, padding, icons)
+      (Size(1440, 900), NsEntryPlace.start, 60.0, 18.0, 20.0, 2),
+      (Size(1440, 900), NsEntryPlace.team, 60.0, 18.0, 20.0, 2),
+      (Size(1440, 900), NsEntryPlace.signIn, 60.0, 18.0, 20.0, 2),
+      (Size(1366, 650), NsEntryPlace.start, 52.0, 18.0, 20.0, 2),
+      (Size(1366, 650), NsEntryPlace.team, 52.0, 18.0, 20.0, 2),
+      (Size(1366, 650), NsEntryPlace.signIn, 52.0, 18.0, 20.0, 2),
+      (Size(768, 1024), NsEntryPlace.start, 60.0, 18.0, 20.0, 2),
+      (Size(768, 1024), NsEntryPlace.team, 60.0, 18.0, 20.0, 2),
+      (Size(768, 1024), NsEntryPlace.signIn, 52.0, 16.0, 8.0, 0),
+      (Size(390, 844), NsEntryPlace.start, 54.0, 18.0, 20.0, 2),
+      (Size(390, 844), NsEntryPlace.team, 54.0, 18.0, 20.0, 2),
+      (Size(390, 844), NsEntryPlace.signIn, 52.0, 16.0, 8.0, 0),
+      (Size(360, 740), NsEntryPlace.start, 50.0, 16.0, 8.0, 1),
+      (Size(360, 740), NsEntryPlace.team, 50.0, 16.0, 8.0, 1),
+      (Size(360, 740), NsEntryPlace.signIn, 52.0, 16.0, 8.0, 0),
+      (Size(844, 390), NsEntryPlace.start, 50.0, 16.0, 8.0, 1),
+      (Size(844, 390), NsEntryPlace.team, 50.0, 16.0, 8.0, 1),
+      (Size(844, 390), NsEntryPlace.signIn, 52.0, 16.0, 8.0, 0),
+      (Size(340, 844), NsEntryPlace.start, 54.0, 18.0, 20.0, 0),
+      (Size(340, 844), NsEntryPlace.team, 54.0, 18.0, 20.0, 0),
+      (Size(340, 844), NsEntryPlace.signIn, 52.0, 16.0, 8.0, 0),
+    ];
+
+    for (final (size, place, height, textSize, padding, icons) in cases) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        NsEntryButton(
+          'Demo doctor',
+          place: place,
+          icon: NsIcon.steth,
+          kind: NsButtonKind.tonal,
+          onPressed: () {},
+        ),
+        size: size,
+      );
+      final btn = find.byType(NsEntryButton);
+      final box = tester.widget<AnimatedContainer>(
+          find.descendant(of: btn, matching: find.byType(AnimatedContainer)));
+      final deco = box.decoration! as BoxDecoration;
+      final expectedGround = switch (place) {
+        NsEntryPlace.start => NsColors.dark.accentSoft,
+        NsEntryPlace.team => NsColors.dark.surface,
+        NsEntryPlace.signIn => NsColors.dark.royalTonal,
+      };
+      expect(tester.getSize(btn).height, height, reason: '$size $place');
+      expect(tester.widget<Text>(find.text('Demo doctor')).style!.fontSize,
+          textSize,
+          reason: '$size $place');
+      expect(box.padding,
+          EdgeInsets.symmetric(vertical: 10, horizontal: padding),
+          reason: '$size $place');
+      expect(
+          find.descendant(of: btn, matching: find.byType(NsIconView)),
+          findsNWidgets(icons),
+          reason: '$size $place');
+      expect(deco.color, expectedGround, reason: '$size $place');
+      expect(deco.border, Border.all(color: NsColors.dark.outline),
+          reason: '$size $place');
+
+      final btnRect = tester.getRect(btn);
+      final textRect = tester.getRect(find.text('Demo doctor'));
+      if (icons == 2) {
+        final iconRect = tester.getRect(find.byType(NsIconView).first);
+        final chevRect = tester.getRect(find.byType(NsIconView).last);
+        expect(textRect.left - iconRect.right, 10, reason: 'gap $size $place');
+        expect(btnRect.right - chevRect.right, padding + 1,
+            reason: 'chevron end $size $place');
+      } else if (icons == 1) {
+        final iconRect = tester.getRect(find.byType(NsIconView));
+        expect(textRect.left - iconRect.right, 6, reason: 'gap $size $place');
+        // Centred group leaves matching space on left and right.
+        expect((iconRect.left - btnRect.left) - (btnRect.right - textRect.right),
+            closeTo(0, 1),
+            reason: 'centred $size $place');
+      } else if (place != NsEntryPlace.signIn) {
+        // 340x844 landing keeps start alignment (left padding 20 + 1 border).
+        expect(textRect.left - btnRect.left, 21, reason: 'start $size $place');
+      }
+    }
+
+    // Hover grounds for tonal across places, and fill.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final (place, hoverGround) in [
+      (NsEntryPlace.start, NsColors.dark.surface2),
+      (NsEntryPlace.team, NsColors.dark.surface),
+      (NsEntryPlace.signIn, NsColors.dark.royalTonal),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        NsEntryButton('Demo',
+            place: place,
+            icon: NsIcon.mic,
+            kind: NsButtonKind.tonal,
+            onPressed: () {}),
+      );
+      await mouse.moveTo(Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.byType(NsEntryButton)));
+      await tester.pumpAndSettle();
+      final box = tester.widget<AnimatedContainer>(find.descendant(
+          of: find.byType(NsEntryButton),
+          matching: find.byType(AnimatedContainer)));
+      expect((box.decoration! as BoxDecoration).color, hoverGround,
+          reason: 'hover $place');
+    }
+
+    await mouse.moveTo(Offset.zero);
+    await pump(
+      tester,
+      NsEntryButton('Demo pacient',
+          place: NsEntryPlace.start,
+          icon: NsIcon.mic,
+          onPressed: () {}),
+    );
+    final fillBox = tester.widget<AnimatedContainer>(find.descendant(
+        of: find.byType(NsEntryButton),
+        matching: find.byType(AnimatedContainer)));
+    expect((fillBox.decoration! as BoxDecoration).color, NsColors.dark.accent);
+  });
+
+  testWidgets('royal chips work in a dark band inside a light app',
+      (tester) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    for (final (size, fontSize, hPad) in [
+      (const Size(390, 844), 15.0, 12.0),
+      (const Size(1440, 900), 16.0, 18.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: nsTheme(Brightness.light),
+        home: Theme(
+          data: nsTheme(Brightness.dark),
+          child: Scaffold(
+            body: Center(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                NsChip('Ràtio',
+                    pressed: false, onRoyal: true, onPressed: () {}),
+                NsChip('Densitat',
+                    pressed: true, onRoyal: true, onPressed: () {}),
+              ]),
+            ),
+          ),
+        ),
+      ));
+
+      final idleChip = find.byType(NsChip).at(0);
+      final pressedChip = find.byType(NsChip).at(1);
+      Container boxOf(Finder f) => tester.widget<Container>(
+          find.descendant(of: f, matching: find.byType(Container)));
+
+      expect(tester.getSize(idleChip).height, 44);
+      expect(tester.widget<Text>(find.text('Ràtio')).style!.fontSize, fontSize);
+      expect(boxOf(idleChip).padding,
+          EdgeInsets.symmetric(horizontal: hPad, vertical: 8));
+      expect((boxOf(idleChip).decoration! as BoxDecoration).color, isNull);
+      expect((boxOf(idleChip).decoration! as BoxDecoration).border,
+          Border.all(color: NsColors.dark.outline));
+      expect(tester.widget<Text>(find.text('Ràtio')).style!.color,
+          NsColors.dark.ink);
+
+      expect((boxOf(pressedChip).decoration! as BoxDecoration).color,
+          NsColors.dark.accent);
+      expect((boxOf(pressedChip).decoration! as BoxDecoration).border,
+          Border.all(color: NsColors.dark.accent));
+      expect(tester.widget<Text>(find.text('Densitat')).style!.color,
+          NsColors.dark.onAccent);
+
+      await mouse.moveTo(tester.getCenter(idleChip));
+      await tester.pumpAndSettle();
+      expect((boxOf(idleChip).decoration! as BoxDecoration).color,
+          const Color.fromRGBO(255, 255, 255, .1));
+      await mouse.moveTo(Offset.zero);
+    }
   });
 }

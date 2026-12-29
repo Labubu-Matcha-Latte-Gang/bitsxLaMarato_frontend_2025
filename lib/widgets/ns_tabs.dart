@@ -8,7 +8,8 @@ import '../theme/type.dart';
 import 'buttons.dart';
 
 /// The rail. Only the selected tab is in the Tab order; arrows wrap, and the
-/// tab they reach is selected at once. It scrolls when the tabs do not fit.
+/// tab they reach is selected at once. It takes the full width of its parent
+/// (in a `Row` wrap it in `Expanded`) and scrolls when the tabs do not fit.
 class NsTabs<T> extends StatefulWidget {
   const NsTabs({
     super.key,
@@ -16,7 +17,6 @@ class NsTabs<T> extends StatefulWidget {
     required this.tabs,
     required this.value,
     required this.onChanged,
-    this.textSize = 16,
   });
 
   /// Name of the group for screen readers.
@@ -26,9 +26,6 @@ class NsTabs<T> extends StatefulWidget {
   final Map<T, String> tabs;
   final T value;
   final ValueChanged<T> onChanged;
-
-  /// Size of the tab text; patient screens use 18.
-  final double textSize;
 
   @override
   State<NsTabs<T>> createState() => _NsTabsState<T>();
@@ -121,25 +118,28 @@ class _NsTabsState<T> extends State<NsTabs<T>>
           const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _step(-1),
           const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(-1),
         },
-        child: DecoratedBox(
-          decoration:
-              BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-          child: SingleChildScrollView(
-            controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            child: CustomPaint(
-              foregroundPainter: _IndicatorPainter(
-                  () => _indicator(widget.value), c.accent, _slide),
-              child: Row(
-                key: _row,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, MapEntry(:key, value: text))
-                      in widget.tabs.entries.indexed) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    _tab(key, text, c),
+        child: SizedBox(
+          width: double.infinity,
+          child: DecoratedBox(
+            decoration:
+                BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: CustomPaint(
+                foregroundPainter: _IndicatorPainter(
+                    () => _indicator(widget.value), c.accent, _slide),
+                child: Row(
+                  key: _row,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, MapEntry(:key, value: text))
+                        in widget.tabs.entries.indexed) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      _tab(key, text, c, NsTextSize.of(context)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -148,7 +148,7 @@ class _NsTabsState<T> extends State<NsTabs<T>>
     );
   }
 
-  Widget _tab(T key, String text, NsColors c) {
+  Widget _tab(T key, String text, NsColors c, double size) {
     final selected = key == widget.value;
     final node = _nodes.putIfAbsent(key, FocusNode.new)
       ..skipTraversal = !selected;
@@ -171,7 +171,7 @@ class _NsTabsState<T> extends State<NsTabs<T>>
               widthFactor: 1,
               heightFactor: 1,
               child: Text(text,
-                  style: nsText(widget.textSize, 600, height: 1.5)
+                  style: nsText(size, 600, height: 1.5)
                       .copyWith(color: selected || hovered ? c.ink : c.ink2)),
             ),
           ),

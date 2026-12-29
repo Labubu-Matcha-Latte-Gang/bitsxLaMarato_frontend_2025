@@ -107,6 +107,40 @@ enum NsButtonKind {
   danger,
 }
 
+(Color ground, Color ink, Color border) _buttonStyle(
+  NsColors c,
+  NsButtonKind kind,
+  bool hovered,
+  bool enabled, {
+  Color? tonalGround,
+  bool tonalBorder = false,
+}) {
+  var (ground, ink) = switch (kind) {
+    NsButtonKind.fill => (
+        hovered ? Color.lerp(c.ink, c.accent, .88)! : c.accent,
+        c.onAccent,
+      ),
+    NsButtonKind.tonal => (
+        tonalGround ?? (hovered ? c.surface2 : c.accentSoft),
+        c.ink,
+      ),
+    NsButtonKind.line || NsButtonKind.text => (
+        hovered ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
+        c.accent,
+      ),
+    NsButtonKind.danger => (
+        hovered ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
+        hovered ? c.error : c.ink2,
+      ),
+  };
+  if (!enabled) (ground, ink) = (c.surface2, c.ink2);
+  final border =
+      kind == NsButtonKind.line || (tonalBorder && kind == NsButtonKind.tonal)
+          ? c.outline
+          : Colors.transparent;
+  return (ground, ink, border);
+}
+
 class NsButton extends StatelessWidget {
   const NsButton(
     this.label, {
@@ -115,7 +149,10 @@ class NsButton extends StatelessWidget {
     this.kind = NsButtonKind.fill,
     this.big = false,
     this.icon,
-    this.trailing,
+    this.minHeight,
+    this.textSize,
+    this.sidePadding,
+    this.iconGap,
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
@@ -126,10 +163,10 @@ class NsButton extends StatelessWidget {
   final NsButtonKind kind;
   final bool big;
   final NsIcon? icon;
-
-  /// With it the button is an entry: content from the start, this icon at the
-  /// far end, moving under the pointer. Needs a bounded width.
-  final NsIcon? trailing;
+  final double? minHeight;
+  final double? textSize;
+  final double? sidePadding;
+  final double? iconGap;
 
   /// Name for screen readers when the text says too little.
   final String? semanticLabel;
@@ -139,87 +176,212 @@ class NsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
-    final entry = trailing != null;
     final danger = kind == NsButtonKind.danger;
-    final plain = danger || kind == NsButtonKind.text;
+    final effectiveTextSize = textSize ?? (big ? 18 : NsTextSize.of(context));
+    final effectiveMinHeight = minHeight ??
+        (big
+            ? 60
+            : danger
+                ? 44
+                : 48);
+    final effectiveSidePadding = sidePadding ??
+        (big
+            ? 32
+            : danger
+                ? 12
+                : kind == NsButtonKind.text
+                    ? 14
+                    : 24);
+    final effectiveIconGap = iconGap ?? 10;
     return NsPressable(
       label: semanticLabel,
       onPressed: onPressed,
       focusNode: focusNode,
       autofocus: autofocus,
       builder: (context, hovered) {
-        var (ground, ink) = switch (kind) {
-          NsButtonKind.fill => (
-              hovered ? Color.lerp(c.ink, c.accent, .88)! : c.accent,
-              c.onAccent
-            ),
-          NsButtonKind.tonal => (hovered ? c.surface2 : c.accentSoft, c.ink),
-          NsButtonKind.line || NsButtonKind.text => (
-              hovered ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
-              c.accent
-            ),
-          NsButtonKind.danger => (
-              hovered ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
-              hovered ? c.error : c.ink2
-            ),
-        };
-        if (onPressed == null) (ground, ink) = (c.surface2, c.ink2);
-        final border =
-            kind == NsButtonKind.line || (entry && kind == NsButtonKind.tonal)
-                ? c.outline
-                : Colors.transparent;
+        final (ground, ink, border) =
+            _buttonStyle(c, kind, hovered, onPressed != null);
         final text = Text(
           label,
-          textAlign: entry ? TextAlign.start : TextAlign.center,
-          style: nsText(big || entry ? 18 : 16, danger ? 500 : 600, height: 1.5)
+          textAlign: TextAlign.center,
+          style: nsText(effectiveTextSize, danger ? 500 : 600, height: 1.5)
               .copyWith(color: ink),
         );
         final named =
             semanticLabel == null ? text : ExcludeSemantics(child: text);
         return AnimatedContainer(
           duration: calm(context) ? Duration.zero : NsDuration.hoverFill,
-          constraints: BoxConstraints(
-              minWidth: 48,
-              minHeight: big || entry
-                  ? 60
-                  : danger
-                      ? 44
-                      : 48),
+          constraints:
+              BoxConstraints(minWidth: 48, minHeight: effectiveMinHeight),
           padding: EdgeInsets.symmetric(
-              vertical: 10,
-              horizontal: entry
-                  ? 20
-                  : danger
-                      ? 12
-                      : plain
-                          ? 14
-                          : big
-                              ? 32
-                              : 24),
+              vertical: 10, horizontal: effectiveSidePadding),
           decoration: BoxDecoration(
             color: ground,
             border: Border.all(color: border),
             borderRadius: BorderRadius.circular(NsRadius.full),
           ),
           child: Row(
-            mainAxisSize: entry ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
                 NsIconView(icon!, color: ink),
-                const SizedBox(width: 10),
+                SizedBox(width: effectiveIconGap),
               ],
               // A given name replaces the text for a screen reader.
-              if (entry) Expanded(child: named) else Flexible(child: named),
-              if (trailing != null) ...[
-                const SizedBox(width: 10),
+              Flexible(child: named),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+enum NsEntryPlace { start, team, signIn }
+
+typedef _EntrySpec = ({
+  double height,
+  double textSize,
+  double padding,
+  double gap,
+  bool centred,
+  bool showIcon,
+  bool showChevron,
+});
+
+_EntrySpec _entrySpec(Size window, NsEntryPlace place) {
+  final w = window.width, h = window.height;
+  if (place == NsEntryPlace.signIn) {
+    if (w >= NsWidth.twoColumns) {
+      return (
+        height: h <= NsHeight.shortWideMax ? 52 : 60,
+        textSize: 18,
+        padding: 20,
+        gap: 10,
+        centred: false,
+        showIcon: true,
+        showChevron: true,
+      );
+    }
+    return (
+      height: 52,
+      textSize: 16,
+      padding: 8,
+      gap: 10,
+      centred: true,
+      showIcon: false,
+      showChevron: false,
+    );
+  }
+  // Below 360 px the landing buttons drop both icons at every height.
+  final noIcons = w < 360;
+  if (w >= NsWidth.twoColumns) {
+    return (
+      height: h <= NsHeight.shortWideMax ? 52 : 60,
+      textSize: 18,
+      padding: 20,
+      gap: 10,
+      centred: false,
+      showIcon: !noIcons,
+      showChevron: !noIcons,
+    );
+  }
+  if (h <= NsHeight.shortNarrowMax) {
+    return (
+      height: 50,
+      textSize: 16,
+      padding: 8,
+      gap: 6,
+      centred: true,
+      showIcon: !noIcons,
+      showChevron: false,
+    );
+  }
+  return (
+    height: w < NsWidth.entryTwoColumns ? 54 : 60,
+    textSize: 18,
+    padding: 20,
+    gap: 10,
+    centred: false,
+    showIcon: !noIcons,
+    showChevron: !noIcons,
+  );
+}
+
+/// The demo entry buttons on the landing and sign-in pages.
+class NsEntryButton extends StatelessWidget {
+  const NsEntryButton(
+    this.label, {
+    super.key,
+    required this.place,
+    required this.icon,
+    required this.onPressed,
+    this.kind = NsButtonKind.fill,
+  });
+
+  final String label;
+  final NsEntryPlace place;
+  final NsIcon icon;
+  final VoidCallback? onPressed;
+  final NsButtonKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NsColors.of(context);
+    final spec = _entrySpec(MediaQuery.sizeOf(context), place);
+    return NsPressable(
+      onPressed: onPressed,
+      builder: (context, hovered) {
+        final tonalGround = switch (place) {
+          NsEntryPlace.start => hovered ? c.surface2 : c.accentSoft,
+          NsEntryPlace.team => c.surface,
+          NsEntryPlace.signIn => c.royalTonal,
+        };
+        final (ground, ink, border) = _buttonStyle(
+          c,
+          kind,
+          hovered,
+          onPressed != null,
+          tonalGround: tonalGround,
+          tonalBorder: true,
+        );
+        final text = Text(
+          label,
+          textAlign: spec.centred ? TextAlign.center : TextAlign.start,
+          style: nsText(spec.textSize, 600, height: 1.5).copyWith(color: ink),
+        );
+        return AnimatedContainer(
+          duration: calm(context) ? Duration.zero : NsDuration.hoverFill,
+          constraints: BoxConstraints(minWidth: 48, minHeight: spec.height),
+          padding: EdgeInsets.symmetric(vertical: 10, horizontal: spec.padding),
+          decoration: BoxDecoration(
+            color: ground,
+            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(NsRadius.full),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment:
+                spec.centred ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: [
+              if (spec.showIcon) ...[
+                NsIconView(icon, color: ink),
+                SizedBox(width: spec.gap),
+              ],
+              if (spec.centred)
+                Flexible(child: text)
+              else
+                Expanded(child: text),
+              if (spec.showChevron) ...[
+                SizedBox(width: spec.gap),
                 // 4 px to the right: a sixth of the icon.
                 AnimatedSlide(
                   offset: Offset(hovered && !calm(context) ? 1 / 6 : 0, 0),
                   duration:
                       calm(context) ? Duration.zero : NsDuration.hoverMove,
                   curve: NsCurve.out,
-                  child: NsIconView(trailing!, color: ink),
+                  child: NsIconView(NsIcon.chev, color: ink),
                 ),
               ],
             ],

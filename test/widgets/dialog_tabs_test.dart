@@ -1,5 +1,6 @@
 import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/type.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/count_up.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/ns_dialog.dart';
@@ -182,13 +183,17 @@ void main() {
   testWidgets('a patient dialog is narrower, its text larger', (tester) async {
     await pump(
       tester,
-      Builder(
-        builder: (context) => NsButton('Obre',
-            onPressed: () => showNsDialog<void>(context,
-                width: 440,
-                textSize: 18,
-                builder: (_) =>
-                    const NsDialog(title: 'Títol', children: [Text('Cos')]))),
+      NsTextSize(
+        size: 18,
+        child: Builder(
+          builder: (context) => NsButton('Obre',
+              onPressed: () => showNsDialog<void>(context,
+                  width: 440,
+                  builder: (_) => NsDialog(title: 'Títol', children: [
+                        const Text('Cos'),
+                        NsButton('Dins', onPressed: () {}),
+                      ]))),
+        ),
       ),
     );
     await tester.tap(find.text('Obre'));
@@ -196,6 +201,30 @@ void main() {
     expect(tester.getSize(find.byType(SingleChildScrollView)).width, 440);
     expect(DefaultTextStyle.of(tester.element(find.text('Cos'))).style.fontSize,
         18);
+    expect(tester.widget<Text>(find.text('Dins')).style!.fontSize, 18);
+
+    await press(tester, LogicalKeyboardKey.escape);
+    await pump(
+      tester,
+      NsTextSize(
+        size: 18,
+        child: Builder(
+          builder: (context) => NsButton('Obre16',
+              onPressed: () => showNsDialog<void>(context,
+                  textSize: 16,
+                  builder: (_) => NsDialog(title: 'Títol', children: [
+                        const Text('Cos16'),
+                        NsButton('Dins16', onPressed: () {}),
+                      ]))),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Obre16'));
+    await tester.pumpAndSettle();
+    expect(
+        DefaultTextStyle.of(tester.element(find.text('Cos16'))).style.fontSize,
+        16);
+    expect(tester.widget<Text>(find.text('Dins16')).style!.fontSize, 16);
   });
 
   testWidgets('a tall dialog scrolls inside, at every size', (tester) async {
@@ -252,12 +281,14 @@ void main() {
   testWidgets('patient tabs have larger text', (tester) async {
     await pump(
       tester,
-      NsTabs<int>(
-        label: 'Informe',
-        tabs: const {0: 'QR'},
-        value: 0,
-        textSize: 18,
-        onChanged: (_) {},
+      NsTextSize(
+        size: 18,
+        child: NsTabs<int>(
+          label: 'Informe',
+          tabs: const {0: 'QR'},
+          value: 0,
+          onChanged: (_) {},
+        ),
       ),
     );
     expect(tester.widget<Text>(find.text('QR')).style!.fontSize, 18);
@@ -386,27 +417,46 @@ void main() {
 
   testWidgets('an error box is announced; empty ones are not', (tester) async {
     final handle = tester.ensureSemantics();
-    for (final error in [true, false]) {
-      await pump(
-        tester,
-        StateBox(
-          title: 'No s’han pogut carregar les activitats',
-          text: 'Comprova la connexió i torna-ho a provar.',
-          error: error,
-          actions: [NsButton('Torna-ho a provar', onPressed: () {})],
-        ),
-      );
-      expect(
-        tester.getSemantics(
-            find.text('Comprova la connexió i torna-ho a provar.')),
-        containsSemantics(
-          label: 'No s’han pogut carregar les activitats\n'
-              'Comprova la connexió i torna-ho a provar.',
-          isLiveRegion: error,
-          isHeader: true,
-        ),
-      );
-    }
+    await pump(
+      tester,
+      StateBox(
+        title: 'No s’han pogut carregar les activitats',
+        text: 'Comprova la connexió i torna-ho a provar.',
+        error: true,
+        actions: [NsButton('Torna-ho a provar', onPressed: () {})],
+      ),
+    );
+    expect(
+      tester.getSemantics(
+          find.text('Comprova la connexió i torna-ho a provar.')),
+      containsSemantics(
+        label: 'No s’han pogut carregar les activitats\n'
+            'Comprova la connexió i torna-ho a provar.',
+        isLiveRegion: true,
+        isHeader: true,
+      ),
+    );
+
+    await pump(
+      tester,
+      StateBox(
+        title: 'Cap activitat',
+        text: 'Prova una altra cerca.',
+        actions: [NsButton('Mostra-les totes', onPressed: () {})],
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Cap activitat')),
+      containsSemantics(
+          label: 'Cap activitat', isHeader: true, isLiveRegion: false),
+    );
+    expect(
+      tester.getSemantics(find.text('Prova una altra cerca.')),
+      containsSemantics(
+          label: 'Prova una altra cerca.',
+          isHeader: false,
+          isLiveRegion: false),
+    );
     handle.dispose();
   });
 
@@ -472,5 +522,28 @@ void main() {
       failure = e;
     }
     expect('$failure', contains('1440x900'));
+  });
+
+  testWidgets('tabs in a start-aligned Column of 600 px are 600 wide',
+      (tester) async {
+    await pump(
+      tester,
+      SizedBox(
+        width: 600,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            NsTabs<int>(
+              label: 'Dades',
+              tabs: const {0: 'Un', 1: 'Dos'},
+              value: 0,
+              onChanged: (_) {},
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(NsTabs<int>)).width, 600);
   });
 }

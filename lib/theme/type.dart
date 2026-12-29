@@ -3,6 +3,20 @@ import 'package:flutter/widgets.dart';
 
 import 'tokens.dart';
 
+/// Base text size of controls in the current area: 18 in the patient shell
+/// and its dialogs, 16 elsewhere.
+class NsTextSize extends InheritedWidget {
+  const NsTextSize({super.key, required this.size, required super.child});
+
+  final double size;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<NsTextSize>()?.size ?? 16;
+
+  @override
+  bool updateShouldNotify(NsTextSize old) => old.size != size;
+}
+
 /// An Inter style. [weight] is the value on the variable font's axis (450, 680
 /// and so on) and [tracking] is in em, as in the design.
 TextStyle nsText(double size, int weight,
