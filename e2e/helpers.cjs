@@ -45,4 +45,16 @@ async function semantics(page) {
   if (await placeholder.count()) await placeholder.dispatchEvent('click');
 }
 
-module.exports = Object.assign(checkBuild, { APP, ready, watch, semantics });
+/** Enters the demo as [role] ('patient' or 'doctor') using the current landing/auth buttons. */
+async function enterDemo(page, role) {
+  await page.goto('/');
+  await ready(page);
+  await semantics(page);
+  await page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" }).click();
+  const buttonName = role === 'doctor' ? 'DEMO METGE' : 'DEMO PACIENT';
+  const button = page.locator('flt-semantics-host').getByRole('button', { name: buttonName });
+  await expect(button).toBeVisible();
+  await button.click();
+}
+
+module.exports = Object.assign(checkBuild, { APP, ready, watch, semantics, enterDemo });

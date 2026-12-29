@@ -61,6 +61,34 @@ class SessionManager {
   /// The theme chosen since start-up, null before the first choice.
   static final ValueNotifier<bool?> themeDark = ValueNotifier(null);
 
+  static Map<String, dynamic>? _demoProfile;
+
+  /// Whether the in-memory demo layer is currently active.
+  static bool get isDemo => _demoProfile != null;
+
+  /// Activates the in-memory demo layer without touching persistent storage.
+  static void enterDemo(Map<String, dynamic> userData) {
+    _demoProfile = Map<String, dynamic>.from(userData);
+    profile.value = Map<String, dynamic>.from(_demoProfile!);
+    kind.value = _demoProfile?['user_type'] == 'doctor'
+        ? SessionKind.demoDoctor
+        : SessionKind.demoPatient;
+  }
+
+  /// Drops the in-memory demo layer and restores [kind] and [profile] from
+  /// the stored real session if one exists.
+  static Future<void> leaveDemo() async {
+    _demoProfile = null;
+    final token = await getToken();
+    if (token != null && token.isNotEmpty) {
+      final stored = await getUserData();
+      profile.value = stored;
+      kind.value = kindOf(stored);
+    } else {
+      _clearKind();
+    }
+  }
+
   /// The kind a stored profile stands for. Any signed-in type other than
   /// `doctor` counts as a patient, matching the existing screens.
   static SessionKind kindOf(Map<String, dynamic>? userData) =>
@@ -92,6 +120,14 @@ class SessionManager {
     String? refreshToken,
     Map<String, dynamic>? userData,
   }) async {
+    if (isDemo) {
+      if (userData != null) {
+        _demoProfile = Map<String, dynamic>.from(userData);
+        profile.value = Map<String, dynamic>.from(_demoProfile!);
+      }
+      return true;
+    }
+
     final tokenSaved = await saveToken(accessToken);
     if (!tokenSaved) {
       return false;
@@ -114,6 +150,7 @@ class SessionManager {
   }
 
   static Future<bool> saveToken(String token) async {
+    if (isDemo) return true;
     try {
       await _secureStore.write(_tokenKey, token);
       await _persistExpiryFromToken(token);
@@ -125,6 +162,7 @@ class SessionManager {
   }
 
   static Future<bool> saveRefreshToken(String? token) async {
+    if (isDemo) return true;
     try {
       if (token == null || token.isEmpty) {
         await _secureStore.delete(_refreshTokenKey);
@@ -139,6 +177,7 @@ class SessionManager {
   }
 
   static Future<String?> getToken() async {
+    if (isDemo) return 'demo';
     try {
       return _secureStore.read(_tokenKey);
     } catch (e) {
@@ -148,6 +187,7 @@ class SessionManager {
   }
 
   static Future<String?> getRefreshToken() async {
+    if (isDemo) return 'demo';
     try {
       return _secureStore.read(_refreshTokenKey);
     } catch (e) {
@@ -163,6 +203,11 @@ class SessionManager {
   }
 
   static Future<bool> saveUserData(Map<String, dynamic> userData) async {
+    if (isDemo) {
+      _demoProfile = Map<String, dynamic>.from(userData);
+      profile.value = Map<String, dynamic>.from(_demoProfile!);
+      return true;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = await prefs.setString(_userDataKey, json.encode(userData));
@@ -180,6 +225,7 @@ class SessionManager {
   }
 
   static Future<Map<String, dynamic>?> getUserData() async {
+    if (isDemo) return Map<String, dynamic>.from(_demoProfile!);
     try {
       final prefs = await SharedPreferences.getInstance();
       final userDataString = prefs.getString(_userDataKey);
@@ -215,6 +261,10 @@ class SessionManager {
   }
 
   static Future<bool> logout() async {
+    if (isDemo) {
+      await leaveDemo();
+      return true;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       await _secureStore
@@ -230,6 +280,10 @@ class SessionManager {
   }
 
   static Future<bool> clearSession() async {
+    if (isDemo) {
+      await leaveDemo();
+      return true;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       await _secureStore
@@ -249,6 +303,7 @@ class SessionManager {
   }
 
   static Future<DateTime?> getAccessTokenExpiry() async {
+    if (isDemo) return null;
     try {
       final raw = await _secureStore.read(_tokenExpiryKey);
       if (raw == null) return null;

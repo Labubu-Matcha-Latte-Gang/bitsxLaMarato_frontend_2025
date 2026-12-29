@@ -9,6 +9,7 @@ import '../models/user_models.dart';
 import '../models/transcription_models.dart';
 import '../models/flashcard_models.dart';
 import '../config.dart';
+import 'demo_mode.dart';
 import 'session_manager.dart';
 
 typedef _AuthorizedRequest = Future<http.Response> Function(
@@ -19,6 +20,7 @@ typedef _AuthorizedRequest = Future<http.Response> Function(
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   late http.Client _client;
+  http.Client? _demoClient;
   String? _baseUrlOverride;
 
   ApiService._internal() {
@@ -29,7 +31,8 @@ class ApiService {
     return _instance;
   }
 
-  static http.Client get _sharedClient => _instance._client;
+  static http.Client get _sharedClient =>
+      _instance._demoClient ?? _instance._client;
   static String get _baseUrl =>
       '${_instance._baseUrlOverride ?? Config.apiUrl}/api/v1';
 
@@ -45,17 +48,23 @@ class ApiService {
     }
   }
 
+  static void setDemoClient(http.Client? client) {
+    _instance._demoClient = client;
+  }
+
   static void reset({bool closeExistingClient = false}) {
     if (closeExistingClient) {
       try {
         _instance._client.close();
       } catch (_) {}
     }
+    _instance._demoClient = null;
     _instance._client = http.Client();
     _instance._baseUrlOverride = null;
   }
 
   static Future<bool> restoreSession() async {
+    if (SessionManager.isDemo) return true;
     final storedToken = await SessionManager.getToken();
     if (storedToken == null || storedToken.isEmpty) {
       return false;
@@ -72,6 +81,9 @@ class ApiService {
   static Future<PatientRegistrationResponse> registerPatient(
     PatientRegistrationRequest request,
   ) async {
+    if (DemoMode.isActive || SessionManager.isDemo) {
+      await DemoMode.deactivate();
+    }
     try {
       final requestBody = json.encode(request.toJson());
 
@@ -479,6 +491,9 @@ class ApiService {
   static Future<DoctorRegistrationResponse> registerDoctor(
     DoctorRegistrationRequest request,
   ) async {
+    if (DemoMode.isActive || SessionManager.isDemo) {
+      await DemoMode.deactivate();
+    }
     try {
       final requestBody = json.encode(request.toJson());
 
@@ -563,6 +578,9 @@ class ApiService {
   }
 
   static Future<LoginResponse> loginUser(LoginRequest request) async {
+    if (DemoMode.isActive || SessionManager.isDemo) {
+      await DemoMode.deactivate();
+    }
     try {
       final requestBody = json.encode(request.toJson());
 
@@ -1071,14 +1089,28 @@ class ApiService {
     _AuthorizedRequest requestFn, {
     bool retryOnUnauthorized = true,
   }) async {
+    final client = _sharedClient;
+    final wasDemo = SessionManager.isDemo;
     var token = await _requireValidAccessToken();
-    var response = await requestFn(token, _sharedClient);
+    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
+      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    }
+    var response = await requestFn(token, client);
+    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
+      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    }
     if (response.statusCode != 401 || !retryOnUnauthorized) {
       return response;
     }
 
     token = await _refreshAccessToken();
-    response = await requestFn(token, _sharedClient);
+    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
+      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    }
+    response = await requestFn(token, client);
+    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
+      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    }
     if (response.statusCode == 401) {
       await SessionManager.handleExpiredSession();
       throw ApiException(
@@ -1090,6 +1122,7 @@ class ApiService {
   }
 
   static Future<String> _requireValidAccessToken() async {
+    if (SessionManager.isDemo) return 'demo';
     var token = await SessionManager.getToken();
     if (token == null || token.isEmpty) {
       await SessionManager.handleExpiredSession();

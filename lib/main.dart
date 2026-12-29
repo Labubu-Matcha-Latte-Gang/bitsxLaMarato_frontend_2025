@@ -2,6 +2,7 @@ import 'package:bitsxlamarato_frontend_2025/app_state.dart';
 import 'package:bitsxlamarato_frontend_2025/platform/platform.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
 import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/motion.dart';
@@ -16,21 +17,27 @@ Future<AppState> startUp() async {
     NavigationService.redirectToLogin,
   );
 
-  final restored = await ApiService.restoreSession();
-  Map<String, dynamic>? userData = await SessionManager.getUserData();
-  if (restored && (userData == null || userData['user_type'] == null)) {
-    try {
-      await ApiService.getAndCacheCurrentUser();
-      userData = await SessionManager.getUserData();
-    } catch (_) {}
+  await DemoMode.dropOldToken();
+  final demoRole = sessionGet('ns.demo');
+  if (demoRole == 'patient' || demoRole == 'doctor') {
+    await DemoMode.activate(role: demoRole!);
+  } else {
+    final restored = await ApiService.restoreSession();
+    Map<String, dynamic>? userData = await SessionManager.getUserData();
+    if (restored && (userData == null || userData['user_type'] == null)) {
+      try {
+        await ApiService.getAndCacheCurrentUser();
+        userData = await SessionManager.getUserData();
+      } catch (_) {}
+    }
+    // The profile fallback can expire the session, so check the token again.
+    final hasSession =
+        restored && ((await SessionManager.getToken())?.isNotEmpty ?? false);
+    // A profile left in storage without a session stands for nobody.
+    SessionManager.profile.value = hasSession ? userData : null;
+    SessionManager.kind.value =
+        hasSession ? SessionManager.kindOf(userData) : SessionKind.none;
   }
-  // The profile fallback can expire the session, so check the token again.
-  final hasSession =
-      restored && ((await SessionManager.getToken())?.isNotEmpty ?? false);
-  // A profile left in storage without a session stands for nobody.
-  SessionManager.profile.value = hasSession ? userData : null;
-  SessionManager.kind.value =
-      hasSession ? SessionManager.kindOf(userData) : SessionKind.none;
   final appState = await AppState.load();
   setHtmlLang(appState.language);
   return appState;
