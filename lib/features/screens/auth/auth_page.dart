@@ -14,6 +14,7 @@ import '../../../widgets/panel.dart';
 import '../../../widgets/segmented.dart';
 import '../../../widgets/shell/theme_button.dart';
 import 'login_form.dart';
+import 'register_form.dart';
 
 enum AuthTab { login, register }
 
@@ -29,11 +30,32 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   late AuthTab _tab = widget.initialTab;
+  int _regStep = 0;
+  RegisterRole _regRole = RegisterRole.patient;
   final FocusNode _headingFocus = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+
+  void _scrollToTopAndFocusHeading() {
+    _headingFocus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    });
+  }
+
+  String get _heading {
+    if (_tab == AuthTab.login) return 'Benvingut de nou!';
+    if (_regStep == 0) return 'Crea un compte';
+    return _regRole == RegisterRole.doctor
+        ? 'Registre de metge'
+        : 'Registre de pacient';
+  }
 
   @override
   void dispose() {
     _headingFocus.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -83,7 +105,7 @@ class _AuthPageState extends State<AuthPage> {
           child: Focus(
             focusNode: _headingFocus,
             child: Text(
-              _tab == AuthTab.login ? 'Benvingut de nou!' : 'Crea un compte',
+              _heading,
               style: nsText(
                 authTitleSize(size),
                 650,
@@ -103,16 +125,27 @@ class _AuthPageState extends State<AuthPage> {
           value: _tab,
           onChanged: (next) {
             if (next == _tab) return;
-            if (next == AuthTab.register) {
-              Navigator.of(context).pushReplacementNamed('/auth/register');
-              return;
-            }
-            setState(() => _tab = next);
-            _headingFocus.requestFocus();
+            setState(() {
+              _tab = next;
+              _regStep = 0;
+              _regRole = RegisterRole.patient;
+            });
+            _scrollToTopAndFocusHeading();
           },
         ),
         SizedBox(height: formTop),
-        const LoginForm(),
+        if (_tab == AuthTab.login)
+          const LoginForm()
+        else
+          RegisterForm(
+            onHeadingChanged: (step, role) {
+              setState(() {
+                _regStep = step;
+                _regRole = role;
+              });
+              _scrollToTopAndFocusHeading();
+            },
+          ),
       ],
     );
 
@@ -174,6 +207,7 @@ class _AuthPageState extends State<AuthPage> {
                       );
 
             return SingleChildScrollView(
+              controller: _scrollController,
               padding: EdgeInsets.symmetric(horizontal: sidePadding),
               child: Center(
                 child: ConstrainedBox(

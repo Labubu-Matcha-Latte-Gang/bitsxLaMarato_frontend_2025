@@ -25,7 +25,6 @@ import '../features/screens/micro/mic.dart';
 import '../features/screens/patient/diary.dart';
 import '../features/screens/patient/flashcards.dart';
 import '../features/screens/patient/qr_generate_page.dart';
-import '../features/screens/register/registerLobby.dart';
 import '../models/activity_models.dart';
 import '../services/session_manager.dart';
 import '../widgets/shell/patient_shell.dart';
@@ -251,7 +250,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
     '/equip' =>
       LandingPage(initialDarkMode: dark),
     '/auth' => const AuthPage(),
-    '/auth/register' => RegisterLobby(isDarkMode: dark),
+    '/auth/register' => const AuthPage(initialTab: AuthTab.register),
     '/patient' => PatientShell(
         currentRoute: uri.path,
         child: const MicScreen(),
