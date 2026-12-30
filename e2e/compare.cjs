@@ -48,9 +48,10 @@ async function runSteps(page, steps, { isApp, width }) {
     const rawRole = step.role || 'button';
     // Plan 3.12: Flutter web exposes tabs as buttons, while design uses role=tab.
     const role = isApp && rawRole === 'tab' ? 'button' : rawRole;
-    const locator = step.name
-      ? scope.getByRole(role, { name: step.name }).first()
-      : scope.getByRole(role).first();
+    const matches = step.name
+      ? scope.getByRole(role, { name: step.name })
+      : scope.getByRole(role);
+    const locator = step.nth != null ? matches.nth(step.nth) : matches.first();
     if (step.action === 'fill') {
       await locator.fill(step.value ?? '');
     } else {

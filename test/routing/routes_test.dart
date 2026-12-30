@@ -306,10 +306,20 @@ void main() {
       '/auth',
     );
     expect(
-      NavigationService.takeMessage(),
-      'La sessió ha caducat. Torna a iniciar sessió.',
+      find.text(NavigationService.sessionExpiredMessage),
+      findsOneWidget,
     );
     expect(NavigationService.takeMessage(), isNull);
+
+    // Leaving /auth and coming back must not show the one-time message again.
+    final nav = NavigationService.navigatorKey.currentState!;
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    nav.pushNamed('/auth');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(NavigationService.sessionExpiredMessage), findsNothing);
   });
 
   testWidgets('page transition direction, durations, calm and focus',

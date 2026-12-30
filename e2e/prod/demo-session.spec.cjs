@@ -55,14 +55,16 @@ test('patient demo stays in memory, calls no API and clears on sign out', async 
 
   await enterDemo(page, 'patient');
 
-  const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
-  await expect(logoutButton).toBeVisible();
+  const host = page.locator('flt-semantics-host');
+  await expect(host.getByRole('button', { name: 'Permetre micròfon' })).toBeVisible();
+  expect(page.url()).toContain('#/patient');
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
 
-  await logoutButton.click();
-  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' }).click();
+  await host.getByRole('button', { name: 'Més' }).click();
+  await host.getByRole('button', { name: 'Tanca la sessió' }).click();
+  await host.getByRole('button', { name: 'Tanca la sessió' }).click();
   await expect(
-    page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
+    host.getByRole('button', { name: "ENTRA A L'APP" })
   ).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
@@ -75,24 +77,24 @@ test('patient demo survives reload onto patient home without API or outside requ
 
   await enterDemo(page, 'patient');
 
-  const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
-  await expect(logoutButton).toBeVisible();
+  const host = page.locator('flt-semantics-host');
+  await expect(host.getByRole('button', { name: 'Permetre micròfon' })).toBeVisible();
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
 
   await page.reload();
   await ready(page);
   await expect(
-    page.locator('flt-semantics-host').getByRole('button', { name: 'Permetre micròfon' })
+    host.getByRole('button', { name: 'Permetre micròfon' })
   ).toBeVisible();
   expect(page.url()).toContain('#/patient');
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
 
   // Sign out after reload through PatientShell ("Més" on phone viewport -> "Tanca la sessió").
-  await page.locator('flt-semantics-host').getByRole('button', { name: 'Més' }).click();
-  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tanca la sessió' }).click();
-  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tanca la sessió' }).click();
+  await host.getByRole('button', { name: 'Més' }).click();
+  await host.getByRole('button', { name: 'Tanca la sessió' }).click();
+  await host.getByRole('button', { name: 'Tanca la sessió' }).click();
   await expect(
-    page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
+    host.getByRole('button', { name: "ENTRA A L'APP" })
   ).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);

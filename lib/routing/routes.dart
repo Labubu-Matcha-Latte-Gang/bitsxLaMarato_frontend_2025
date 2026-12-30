@@ -17,10 +17,10 @@ import '../features/screens/activities/games/wordle_easy.dart';
 import '../features/screens/activities/games/wordle_hard.dart';
 import '../features/screens/activities/games/wordle_med.dart';
 import '../features/screens/activities/recommended_activities_page.dart';
+import '../features/screens/auth/auth_page.dart';
 import '../features/screens/doctor/doctor_home_page.dart';
 import '../features/screens/doctor/doctor_patient_detail_page.dart';
 import '../features/screens/landing/landing_page.dart';
-import '../features/screens/login/login.dart';
 import '../features/screens/micro/mic.dart';
 import '../features/screens/patient/diary.dart';
 import '../features/screens/patient/flashcards.dart';
@@ -250,7 +250,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
     '/com' ||
     '/equip' =>
       LandingPage(initialDarkMode: dark),
-    '/auth' => LoginScreen(isDarkMode: dark),
+    '/auth' => const AuthPage(),
     '/auth/register' => RegisterLobby(isDarkMode: dark),
     '/patient' => PatientShell(
         currentRoute: uri.path,
