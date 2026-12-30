@@ -1,11 +1,12 @@
+import '../demo/demo_http_client.dart';
+import '../demo/demo_store.dart';
 import '../platform/platform.dart';
 import 'api_service.dart';
-import 'demo_http_client.dart';
 import 'session_manager.dart';
 
 /// Singleton that tracks whether the app is running in demo mode.
 /// In demo mode, all API calls are intercepted by [DemoHttpClient]
-/// and return hardcoded data — nothing is sent to the real backend.
+/// and return in-memory sample data — nothing is sent to the real backend.
 class DemoMode {
   DemoMode._();
   static final DemoMode _instance = DemoMode._();
@@ -17,7 +18,7 @@ class DemoMode {
   static bool get isActive => _instance._active;
   static String get role => _instance._role;
 
-  // Fake JWT suffix left by older builds, recognised only so start-up drops it.
+  // Kept only so start-up recognises and clears tokens from older builds.
   static const String fakeToken =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'
       '.eyJzdWIiOiJkZW1vQG5ldXJvc2lnaHQuYXBwIiwiZXhwIjoxODkzNDU2MDAwfQ'
@@ -29,9 +30,10 @@ class DemoMode {
     _instance._role = role;
     _instance._active = true;
 
-    ApiService.setDemoClient(DemoHttpClient());
+    final store = DemoStore.instance;
+    ApiService.setDemoClient(DemoHttpClient(role: role, store: store));
     sessionSet('ns.demo', role);
-    SessionManager.enterDemo(_buildFakeUserData(role));
+    SessionManager.enterDemo(store.currentProfile(role));
   }
 
   /// Deactivates demo mode and restores any stored real session without calling
@@ -52,43 +54,5 @@ class DemoMode {
     if (token != null && token.endsWith('.demo_signature')) {
       await SessionManager.logout();
     }
-  }
-
-  static Map<String, dynamic> _buildFakeUserData(String role) {
-    if (role == 'doctor') {
-      return {
-        'user_type': 'doctor',
-        'already_responded_today': true,
-        'email': 'dr.demo@neurosight.app',
-        'name': 'Demo',
-        'surname': 'Doctor',
-        'role': {
-          'gender': 'other',
-          'patients': [
-            'pacient.demo@neurosight.app',
-            'maria.garcia@neurosight.app',
-            'joan.martinez@neurosight.app',
-          ],
-          'doctors': [],
-        },
-      };
-    }
-    return {
-      'user_type': 'patient',
-      'already_responded_today': true,
-      'email': 'pacient.demo@neurosight.app',
-      'name': 'Demo',
-      'surname': 'Pacient',
-      'role': {
-        'ailments': 'Mild cognitive impairment',
-        'gender': 'other',
-        'age': 45,
-        'treatments': 'Cognitive rehabilitation',
-        'height_cm': 170.0,
-        'weight_kg': 70.0,
-        'doctors': ['dr.demo@neurosight.app'],
-        'patients': [],
-      },
-    };
   }
 }

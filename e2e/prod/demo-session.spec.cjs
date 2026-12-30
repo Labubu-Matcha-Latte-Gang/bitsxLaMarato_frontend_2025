@@ -70,7 +70,7 @@ test('patient demo stays in memory, calls no API and clears on sign out', async 
   expect(api).toEqual([]);
 });
 
-test('patient demo survives reload onto activities without API or outside requests', async ({ page, context }) => {
+test('patient demo survives reload onto patient home without API or outside requests', async ({ page, context }) => {
   const { outside, api } = await watch(context);
 
   await enterDemo(page, 'patient');
@@ -82,9 +82,9 @@ test('patient demo survives reload onto activities without API or outside reques
   await page.reload();
   await ready(page);
   await expect(
-    page.locator('flt-semantics-host').getByRole('button', { name: 'Obrir filtres' })
+    page.locator('flt-semantics-host').getByRole('button', { name: 'Permetre micròfon' })
   ).toBeVisible();
-  expect(page.url()).toContain('#/activities');
+  expect(page.url()).toContain('#/patient');
 
   // Signing out after a reload is asserted from T15 on, when the patient shell has the control.
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
