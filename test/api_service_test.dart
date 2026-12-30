@@ -356,6 +356,102 @@ void main() {
     expect(response.scores.single.activityTitle, 'Walk');
     expect(response.questions.single.analysis['mood'], 0.9);
     expect(response.graphFiles.single.filename, 'graph.png');
+    expect(response.sessions, isEmpty);
+  });
+
+  test('getPatientData with graphs false queries graphs=false and parses sessions',
+      () async {
+    await SessionManager.saveToken('token');
+    ApiService.configure(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/v1/user/pat@example.com');
+        expect(request.url.queryParameters['graphs'], 'false');
+        return http.Response(
+          jsonEncode({
+            'patient': {
+              'email': 'pat@example.com',
+              'name': 'Pat',
+              'surname': 'Test',
+              'role': <String, dynamic>{},
+            },
+            'scores': <dynamic>[],
+            'questions': <dynamic>[],
+            'graph_files': <dynamic>[],
+            'sessions': [
+              {
+                'created_at': '2025-12-22T08:00:00Z',
+                'metrics': {'topic_adherence': 0.88},
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+
+    final response =
+        await ApiService.getPatientData('pat@example.com', graphs: false);
+
+    expect(response.graphFiles, isEmpty);
+    expect(response.sessions, hasLength(1));
+    expect(response.sessions.single.createdAt, '2025-12-22T08:00:00Z');
+    expect(response.sessions.single.metrics['topic_adherence'], 0.88);
+  });
+
+  test('getDoctorPatientsWithActivity queries include=activity and parses activity',
+      () async {
+    await SessionManager.saveToken('token');
+    ApiService.configure(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/v1/user/doctor/patients/mine');
+        expect(request.url.queryParameters['include'], 'activity');
+        return http.Response(
+          jsonEncode([
+            {
+              'email': 'pat@example.com',
+              'name': 'Pat',
+              'surname': 'One',
+              'role': {'age': 60},
+              'activity': {
+                'scores': [
+                  {
+                    'activity_title': 'Memory Animals',
+                    'activity_type': 'multitasking',
+                    'completed_at': '2025-12-22T08:00:00Z',
+                    'score': 8.5,
+                    'seconds_to_finish': 120.0,
+                  }
+                ],
+                'sessions': ['2025-12-22T08:00:00Z'],
+                'last_activity_at': '2025-12-22T08:00:00Z',
+                'answers': 2,
+              },
+            },
+            {
+              'email': 'plain@example.com',
+              'name': 'Plain',
+              'surname': 'Two',
+              'role': {'age': 50},
+            },
+          ]),
+          200,
+        );
+      }),
+    );
+
+    final patients = await ApiService.getDoctorPatientsWithActivity();
+
+    expect(patients, hasLength(2));
+    expect(patients[0].profile.email, 'pat@example.com');
+    expect(patients[0].activity, isNotNull);
+    expect(patients[0].activity!.scores.single.score, 8.5);
+    expect(patients[0].activity!.sessions, ['2025-12-22T08:00:00Z']);
+    expect(patients[0].activity!.lastActivityAt, '2025-12-22T08:00:00Z');
+    expect(patients[0].activity!.answers, 2);
+    expect(patients[1].profile.email, 'plain@example.com');
+    expect(patients[1].activity, isNull);
   });
 
   test('uploadTranscriptionChunk sends multipart data and parses response',

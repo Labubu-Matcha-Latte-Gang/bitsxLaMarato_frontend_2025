@@ -58,6 +58,8 @@ Map<String, Future<void> Function()> _demoSafeCalls() => {
           ),
       'deleteCurrentUser': () async => ApiService.deleteCurrentUser(),
       'getDoctorPatients': () async => ApiService.getDoctorPatients(),
+      'getDoctorPatientsWithActivity': () async =>
+          ApiService.getDoctorPatientsWithActivity(),
       'getPatientData': () async =>
           ApiService.getPatientData('demo@exemple.test'),
       'uploadTranscriptionChunk': () async => ApiService.uploadTranscriptionChunk(

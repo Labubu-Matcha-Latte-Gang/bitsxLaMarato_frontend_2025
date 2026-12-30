@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../models/patient_models.dart';
+import '../models/patient_activity.dart';
 import '../models/activity_models.dart';
 import '../models/question_models.dart';
 import '../models/user_models.dart';
@@ -824,11 +825,49 @@ class ApiService {
     }
   }
 
-  static Future<PatientDataResponse> getPatientData(String email) async {
+  static Future<List<DoctorPatient>> getDoctorPatientsWithActivity() async {
     try {
       final response = await _sendAuthorizedRequest(
         (token, client) => client.get(
-          Uri.parse('$_baseUrl/user/$email'),
+          Uri.parse('$_baseUrl/user/doctor/patients/mine')
+              .replace(queryParameters: const {'include': 'activity'}),
+          headers: _jsonHeaders(token),
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> responseData = json.decode(response.body);
+        return responseData
+            .whereType<Map<String, dynamic>>()
+            .map(DoctorPatient.fromJson)
+            .toList();
+      }
+
+      throw _apiExceptionFromResponse(
+        response,
+        'No s\'han pogut recuperar els pacients del metge.',
+      );
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(
+        'Error de connexió amb el servidor: ${e.toString()}',
+        0,
+      );
+    }
+  }
+
+  static Future<PatientDataResponse> getPatientData(
+    String email, {
+    bool graphs = true,
+  }) async {
+    try {
+      final base = Uri.parse('$_baseUrl/user/$email');
+      final uri = graphs
+          ? base
+          : base.replace(queryParameters: const {'graphs': 'false'});
+      final response = await _sendAuthorizedRequest(
+        (token, client) => client.get(
+          uri,
           headers: _jsonHeaders(token),
         ),
       );
