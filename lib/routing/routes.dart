@@ -28,6 +28,7 @@ import '../features/screens/patient/qr_generate_page.dart';
 import '../features/screens/register/registerLobby.dart';
 import '../models/activity_models.dart';
 import '../services/session_manager.dart';
+import '../widgets/shell/patient_shell.dart';
 import 'page_transition.dart';
 
 const _aliases = {
@@ -251,12 +252,30 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       LandingPage(initialDarkMode: dark),
     '/auth' => LoginScreen(isDarkMode: dark),
     '/auth/register' => RegisterLobby(isDarkMode: dark),
-    '/patient' => const MicScreen(),
-    '/diary' => DiaryPage(initialDarkMode: dark),
-    '/recommended' => RecommendedActivitiesPage(initialDarkMode: dark),
-    '/superat' => Flashcards(initialDarkMode: dark),
-    '/activities' => activities_page.AllActivitiesPage(initialDarkMode: dark),
-    '/tests' => tests_page.AllActivitiesPage(initialDarkMode: dark),
+    '/patient' => PatientShell(
+        currentRoute: uri.path,
+        child: const MicScreen(),
+      ),
+    '/diary' => PatientShell(
+        currentRoute: uri.path,
+        child: DiaryPage(initialDarkMode: dark),
+      ),
+    '/recommended' => PatientShell(
+        currentRoute: uri.path,
+        child: RecommendedActivitiesPage(initialDarkMode: dark),
+      ),
+    '/superat' => PatientShell(
+        currentRoute: uri.path,
+        child: Flashcards(initialDarkMode: dark),
+      ),
+    '/activities' => PatientShell(
+        currentRoute: uri.path,
+        child: activities_page.AllActivitiesPage(initialDarkMode: dark),
+      ),
+    '/tests' => PatientShell(
+        currentRoute: uri.path,
+        child: tests_page.AllActivitiesPage(initialDarkMode: dark),
+      ),
     '/activities/memory-animals' => MemoryGameAnimals(isDarkMode: dark),
     '/activities/memory-monuments' => MemoryGameMonuments(isDarkMode: dark),
     '/activities/sudoku' => switch (level) {
@@ -274,7 +293,10 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
         initialDarkMode: dark,
       ),
     '/tests/stroop' => SroopTestPage(isDarkMode: dark),
-    '/qr' => QRGeneratePage(initialDarkMode: dark),
+    '/qr' => PatientShell(
+        currentRoute: uri.path,
+        child: QRGeneratePage(initialDarkMode: dark),
+      ),
     '/doctor' => DoctorHomePage(initialDarkMode: dark),
     '/doctor/patient' => DoctorPatientDetailPage(
         patientEmail: arguments is String ? arguments : '',

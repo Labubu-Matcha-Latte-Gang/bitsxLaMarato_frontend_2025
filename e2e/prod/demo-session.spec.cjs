@@ -85,9 +85,17 @@ test('patient demo survives reload onto patient home without API or outside requ
     page.locator('flt-semantics-host').getByRole('button', { name: 'Permetre micròfon' })
   ).toBeVisible();
   expect(page.url()).toContain('#/patient');
-
-  // Signing out after a reload is asserted from T15 on, when the patient shell has the control.
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
+
+  // Sign out after reload through PatientShell ("Més" on phone viewport -> "Tanca la sessió").
+  await page.locator('flt-semantics-host').getByRole('button', { name: 'Més' }).click();
+  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tanca la sessió' }).click();
+  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tanca la sessió' }).click();
+  await expect(
+    page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
+  ).toBeVisible();
+
+  expectCleanStorage(await readStorage(page), []);
   expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
   expect(api).toEqual([]);
 });

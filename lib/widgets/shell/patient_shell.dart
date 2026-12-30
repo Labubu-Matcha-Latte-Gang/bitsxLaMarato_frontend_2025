@@ -1,0 +1,395 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../services/demo_mode.dart';
+import '../../services/session_manager.dart';
+import '../../theme/tokens.dart';
+import '../../theme/type.dart';
+import '../buttons.dart';
+import '../icons.dart';
+import '../ns_dialog.dart';
+import 'demo_strip.dart';
+import 'nav_items.dart';
+import 'theme_button.dart';
+
+/// Shared patient frame: optional demo strip, responsive sidebar (>=840 px) or
+/// bottom bar (<840 px), floating theme button and 18 px base content size
+/// (D223-237, D416-431, D628-632, D657, D667).
+class PatientShell extends StatelessWidget {
+  const PatientShell({
+    super.key,
+    required this.currentRoute,
+    required this.child,
+  });
+
+  final String currentRoute;
+  final Widget child;
+
+  void _go(BuildContext context, String route) {
+    if (route == currentRoute) return;
+    Navigator.of(context).pushReplacementNamed(route);
+  }
+
+  /// Sign-out confirmation dialog (D657, Appendix B; 16 px text and 560 width).
+  static Future<void> showSignOutDialog(BuildContext context) {
+    final isDemo = DemoMode.isActive || SessionManager.isDemo;
+    final body = isDemo
+        ? 'Sortiràs de la demo i tornaràs a la pàgina d’inici.'
+        : 'Tornaràs a la pàgina d’inici.';
+
+    return showNsDialog<void>(
+      context,
+      width: 560,
+      textSize: 16,
+      builder: (dialogContext) => NsDialog(
+        title: 'Vols tancar la sessió?',
+        children: [Text(body)],
+        actions: [
+          NsButton(
+            'Cancel·la',
+            kind: NsButtonKind.line,
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+          NsButton(
+            'Tanca la sessió',
+            kind: NsButtonKind.fill,
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              if (DemoMode.isActive || SessionManager.isDemo) {
+                await DemoMode.deactivate();
+              } else {
+                await SessionManager.logout();
+              }
+              if (context.mounted) {
+                Navigator.of(context, rootNavigator: true)
+                    .pushNamedAndRemoveUntil('/', (_) => false);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "Més opcions" dialog on narrow screens (D667; 16 px text and 560 width).
+  static Future<void> showMoreDialog(
+    BuildContext context, {
+    required String currentRoute,
+    required void Function(String route) onNavigate,
+  }) {
+    final c = NsColors.of(context);
+    return showNsDialog<void>(
+      context,
+      width: 560,
+      textSize: 16,
+      builder: (dialogContext) => NsDialog(
+        title: 'Més opcions',
+        children: [
+          Column(
+            children: [
+              for (final item in patientMoreItems)
+                _MoreMenuRow(
+                  label: item.label,
+                  icon: item.icon,
+                  current: currentRoute == item.route,
+                  dividerColor: c.line,
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    onNavigate(item.route);
+                  },
+                ),
+              _MoreMenuRow(
+                label: 'Tanca la sessió',
+                icon: NsIcon.out,
+                current: false,
+                dividerColor: null,
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  showSignOutDialog(context);
+                },
+              ),
+            ],
+          ),
+        ],
+        actions: [
+          NsButton(
+            'Tanca',
+            kind: NsButtonKind.line,
+            big: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NsColors.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= NsWidth.sidebar;
+    final bottomPadding = math.max(8.0, MediaQuery.paddingOf(context).bottom);
+
+    final content = Stack(
+      children: [
+        Positioned.fill(
+          child: NsTextSize(
+            size: 18,
+            child: DefaultTextStyle(
+              style: nsText(18, 400, height: 1.5).copyWith(color: c.ink),
+              child: child,
+            ),
+          ),
+        ),
+        Positioned(
+          top: wide ? 20 : 8,
+          right: wide ? 40 : 12,
+          child: const ThemeButton(),
+        ),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const DemoStrip(),
+            Expanded(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _PatientSidebar(
+                          currentRoute: currentRoute,
+                          onNavigate: (r) => _go(context, r),
+                          onSignOut: () => showSignOutDialog(context),
+                        ),
+                        Expanded(child: content),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Expanded(child: content),
+                        _PatientBottomBar(
+                          currentRoute: currentRoute,
+                          bottomPadding: bottomPadding,
+                          onNavigate: (r) => _go(context, r),
+                          onMore: () => showMoreDialog(
+                            context,
+                            currentRoute: currentRoute,
+                            onNavigate: (r) => _go(context, r),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PatientSidebar extends StatelessWidget {
+  const _PatientSidebar({
+    required this.currentRoute,
+    required this.onNavigate,
+    required this.onSignOut,
+  });
+
+  final String currentRoute;
+  final void Function(String route) onNavigate;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NsColors.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final short = size.height <= NsHeight.sidebarShortMax;
+    final veryShort = size.height <= NsHeight.shortWideTightMax;
+    final padV = (size.height * 0.02).clamp(8.0, 20.0);
+    final gap = veryShort ? 2.0 : (size.height * 0.014).clamp(2.0, 14.0);
+    final logoGap = veryShort ? 0.0 : (size.height * 0.016).clamp(2.0, 20.0);
+
+    return Semantics(
+      label: 'Principal',
+      container: true,
+      explicitChildNodes: true,
+      child: Container(
+        width: 116,
+        decoration: BoxDecoration(
+          color: c.surface,
+          border: Border(right: BorderSide(color: c.line)),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(4, padV, 4, 8),
+                child: Column(
+                  children: [
+                    NsPressable(
+                      label: 'NeuroSight, inici',
+                      radius: NsRadius.m,
+                      onPressed: () => onNavigate('/patient'),
+                      builder: (context, _) => Padding(
+                        padding: EdgeInsets.only(bottom: logoGap),
+                        child: NsMark(width: short ? 36 : 48),
+                      ),
+                    ),
+                    for (final (i, item) in patientSidebarItems.indexed) ...[
+                      if (i > 0) SizedBox(height: gap),
+                      PatientNavTile(
+                        label: item.label,
+                        icon: item.icon,
+                        current: isPatientNavCurrent(
+                          currentRoute,
+                          item.route,
+                          wide: true,
+                        ),
+                        wide: true,
+                        onPressed: () => onNavigate(item.route),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(top: BorderSide(color: c.line)),
+              ),
+              padding: EdgeInsets.fromLTRB(4, 6, 4, padV),
+              child: PatientNavTile(
+                label: 'Tanca la sessió',
+                icon: NsIcon.out,
+                current: false,
+                wide: true,
+                onPressed: onSignOut,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PatientBottomBar extends StatelessWidget {
+  const _PatientBottomBar({
+    required this.currentRoute,
+    required this.bottomPadding,
+    required this.onNavigate,
+    required this.onMore,
+  });
+
+  final String currentRoute;
+  final double bottomPadding;
+  final void Function(String route) onNavigate;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NsColors.of(context);
+    return Semantics(
+      label: 'Principal',
+      container: true,
+      explicitChildNodes: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          border: Border(top: BorderSide(color: c.line)),
+        ),
+        padding: EdgeInsets.fromLTRB(6, 8, 6, bottomPadding),
+        child: Row(
+          children: [
+            for (final item in patientBottomItems)
+              Expanded(
+                child: PatientNavTile(
+                  label: item.label,
+                  icon: item.icon,
+                  current: isPatientNavCurrent(
+                    currentRoute,
+                    item.route,
+                    wide: false,
+                  ),
+                  wide: false,
+                  compactBottom: true,
+                  onPressed: () => onNavigate(item.route),
+                ),
+              ),
+            Expanded(
+              child: PatientNavTile(
+                label: 'Més',
+                icon: NsIcon.dots,
+                current: isMoreMenuCurrent(currentRoute),
+                wide: false,
+                compactBottom: true,
+                onPressed: onMore,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreMenuRow extends StatelessWidget {
+  const _MoreMenuRow({
+    required this.label,
+    required this.icon,
+    required this.current,
+    required this.onPressed,
+    this.dividerColor,
+  });
+
+  final String label;
+  final NsIcon icon;
+  final bool current;
+  final VoidCallback onPressed;
+  final Color? dividerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NsColors.of(context);
+    return NsPressable(
+      radius: NsRadius.s,
+      onPressed: onPressed,
+      builder: (context, hovered) {
+        final labelColor = current ? c.accent : c.ink;
+        return Container(
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: BoxDecoration(
+            color: hovered ? c.surface2 : null,
+            borderRadius: hovered ? BorderRadius.circular(NsRadius.s) : null,
+            border: !hovered && dividerColor != null
+                ? Border(bottom: BorderSide(color: dividerColor!))
+                : null,
+          ),
+          child: Row(
+            children: [
+              NsIconView(icon, size: 28, color: c.accent),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  label,
+                  style: nsText(16, 600, height: 1.3)
+                      .copyWith(color: labelColor),
+                ),
+              ),
+              NsIconView(NsIcon.chev, color: c.ink2),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

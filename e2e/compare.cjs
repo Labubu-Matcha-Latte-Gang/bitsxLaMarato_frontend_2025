@@ -35,10 +35,12 @@ function designHashFor(row, lang, theme) {
   return `${parts[0]}/${parts[1]}/${theme}`;
 }
 
-async function runSteps(page, steps, { isApp }) {
+async function runSteps(page, steps, { isApp, width }) {
   if (!steps || steps.length === 0) return;
   const scope = isApp ? page.locator('flt-semantics-host') : page;
   for (const step of steps) {
+    if (step.minWidth != null && width < step.minWidth) continue;
+    if (step.maxWidth != null && width > step.maxWidth) continue;
     if (step.action === 'wait') {
       await page.waitForTimeout(step.ms || 300);
       continue;
@@ -199,10 +201,11 @@ async function collectNamedBoxes(page, { isApp }) {
     for (const row of selectedRows) {
       const themes = (row.themes || ['dark']).filter((t) => !themeFilter || themeFilter.includes(t));
       const languages = (row.languages || ['ca']).filter((l) => !langFilter || langFilter.includes(l));
+      const rowSizes = sizeFilter.filter((s) => !row.sizes || row.sizes.includes(s));
 
       for (const theme of themes) {
         for (const lang of languages) {
-          for (const size of sizeFilter) {
+          for (const size of rowSizes) {
             const [width, height] = size.split('x').map(Number);
             const phone = width < 600 || height < 500;
             const slug = row.name.replace(/[^a-zA-Z0-9_-]+/g, '_');
@@ -231,7 +234,7 @@ async function collectNamedBoxes(page, { isApp }) {
             await appPage.locator('flt-glass-pane, flutter-view').first().waitFor({ state: 'attached', timeout: 90000 });
             await ready(appPage);
             await semantics(appPage);
-            await runSteps(appPage, row.steps, { isApp: true });
+            await runSteps(appPage, row.steps, { isApp: true, width });
             await appPage.waitForTimeout(2500);
             const appShot = path.join(outDir, `${prefix}-app.png`);
             await appPage.screenshot({ path: appShot });
@@ -257,7 +260,7 @@ async function collectNamedBoxes(page, { isApp }) {
               if (typeof theme === 'function') theme(t);
               dispatchEvent(new Event('resize'));
             }, theme);
-            await runSteps(designPage, row.designSteps || row.steps, { isApp: false });
+            await runSteps(designPage, row.designSteps || row.steps, { isApp: false, width });
             await designPage.waitForTimeout(1300);
             const designShot = path.join(outDir, `${prefix}-design.png`);
             await designPage.screenshot({ path: designShot });

@@ -21,4 +21,26 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca', 'en'],
   },
+  {
+    name: 'd-out',
+    app: '/patient',
+    role: 'patient',
+    steps: [
+      { action: 'click', role: 'button', name: 'Més', maxWidth: 839 },
+      { action: 'click', role: 'button', name: 'Tanca la sessió' },
+    ],
+    design: 'patient',
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  },
+  {
+    name: 'd-more',
+    app: '/patient',
+    role: 'patient',
+    sizes: ['768x1024', '390x844', '360x740'],
+    steps: [{ action: 'click', role: 'button', name: 'Més' }],
+    design: 'patient',
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  },
 ];
