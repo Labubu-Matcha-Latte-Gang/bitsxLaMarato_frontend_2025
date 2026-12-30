@@ -270,11 +270,91 @@ void main() {
         ]),
         size: size,
       );
-      expect(tester.getSize(find.byType(TextField)).height, height,
-          reason: '$size');
+      final textBox = find.descendant(
+        of: find.byType(NsTextField),
+        matching: find.byWidgetPredicate(
+            (w) => w is Container && w.decoration is BoxDecoration),
+      );
+      expect(tester.getSize(textBox).height, height, reason: '$size');
       expect(
           tester.getSize(find.byType(DropdownButton<int>)).height + 2, height,
           reason: '$size');
+    }
+  });
+
+  testWidgets('text field border box keeps target height and centres icon and text',
+      (tester) async {
+    for (final textScale in [1.0, 2.0]) {
+      for (final password in [false, true]) {
+        for (final errorText in [null, 'Escriu un email vàlid.']) {
+          for (final filled in [false, true]) {
+            final controller =
+                TextEditingController(text: filled ? 'prova@exemple.cat' : '');
+            addTearDown(controller.dispose);
+            tester.view.physicalSize = const Size(1440, 900);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+
+            await tester.pumpWidget(MaterialApp(
+              theme: nsTheme(Brightness.dark),
+              builder: (context, app) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: app!,
+              ),
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 360,
+                    child: NsTextField(
+                      label: 'Camp',
+                      controller: controller,
+                      password: password,
+                      error: errorText,
+                    ),
+                  ),
+                ),
+              ),
+            ));
+
+            final field = find.byType(NsTextField);
+            final ring = find
+                .descendant(of: field, matching: find.byType(FocusRing))
+                .first;
+            final borderBox = find.descendant(
+              of: ring,
+              matching: find.byWidgetPredicate((w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).border != null),
+            );
+            expect(borderBox, findsOneWidget,
+                reason:
+                    'scale=$textScale pw=$password err=$errorText filled=$filled');
+            final boxRect = tester.getRect(borderBox);
+            if (textScale == 1.0) {
+              expect(boxRect.height, 52.0,
+                  reason:
+                      'scale=$textScale pw=$password err=$errorText filled=$filled');
+            } else {
+              expect(boxRect.height, greaterThanOrEqualTo(52.0));
+            }
+            expect(boxRect.height, tester.getSize(ring).height);
+
+            final editableRect =
+                tester.getRect(find.descendant(of: field, matching: find.byType(EditableText)));
+            expect(editableRect.center.dy, closeTo(boxRect.center.dy, 1.0),
+                reason: 'editable vertical centre');
+
+            if (password) {
+              final iconRect = tester.getRect(
+                  find.descendant(of: field, matching: find.byType(NsIconButton)));
+              expect(iconRect.center.dy, closeTo(boxRect.center.dy, 0.5),
+                  reason: 'icon vertical centre');
+            }
+          }
+        }
+      }
     }
   });
 

@@ -77,35 +77,77 @@ class _NsTextFieldState extends State<NsTextField> {
   @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
+    final error = widget.error;
     final height = nsFieldHeight(MediaQuery.sizeOf(context));
+    final borderWidth = error == null ? 1.0 : 2.0;
+    final vPad = (height - 24.0) / 2;
+    final rightPad = widget.password ? 60.0 : 16.0;
+
     return _Labelled(
       label: widget.label,
-      error: widget.error,
+      error: error,
       field: (name) => Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
           // A field in a browser shows its ring however it got the focus.
           FocusRing(
             show: _focus.hasFocus,
             radius: NsRadius.s,
-            child: MergeSemantics(
-              child: Semantics(
-                label: name,
-                child: TextField(
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  obscureText: widget.password && !_show,
-                  keyboardType: widget.keyboardType,
-                  textInputAction: widget.textInputAction,
-                  autofillHints: widget.autofillHints,
-                  inputFormatters: widget.inputFormatters,
-                  onSubmitted: widget.onSubmitted,
-                  cursorColor: c.accent,
-                  style: nsText(16, 400).copyWith(color: c.ink),
-                  decoration: _decoration(c, widget.error).copyWith(
-                    isDense: true,
-                    constraints: BoxConstraints(minHeight: height),
-                    contentPadding: EdgeInsets.fromLTRB(
-                        16, 10, widget.password ? 60 : 16, 10),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _focus.requestFocus,
+              child: Container(
+                constraints: BoxConstraints(minHeight: height),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.bg,
+                  borderRadius: BorderRadius.circular(NsRadius.s),
+                ),
+                foregroundDecoration: BoxDecoration(
+                  border: Border.all(
+                    color: error == null ? c.outline : c.error,
+                    width: borderWidth,
+                  ),
+                  borderRadius: BorderRadius.circular(NsRadius.s),
+                ),
+                child: MergeSemantics(
+                  child: Semantics(
+                    label: name,
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: _focus,
+                      obscureText: widget.password && !_show,
+                      keyboardType: widget.keyboardType,
+                      textInputAction: widget.textInputAction,
+                      autofillHints: widget.autofillHints,
+                      inputFormatters: widget.inputFormatters,
+                      onSubmitted: widget.onSubmitted,
+                      textAlignVertical: TextAlignVertical.center,
+                      cursorColor: c.accent,
+                      style:
+                          nsText(16, 400, height: 1.5).copyWith(color: c.ink),
+                      strutStyle: const StrutStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        height: 1.5,
+                        forceStrutHeight: true,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        isDense: true,
+                        hoverColor: Colors.transparent,
+                        constraints: BoxConstraints(minHeight: height),
+                        contentPadding: EdgeInsets.fromLTRB(
+                          16,
+                          vPad,
+                          rightPad,
+                          vPad,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -240,22 +282,6 @@ class _NsSelectState<T> extends State<NsSelect<T>> {
   }
 }
 
-InputDecoration _decoration(NsColors c, String? error) {
-  final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(NsRadius.s),
-    borderSide: error == null
-        ? BorderSide(color: c.outline)
-        : BorderSide(color: c.error, width: 2),
-  );
-  return InputDecoration(
-    filled: true,
-    fillColor: c.bg,
-    hoverColor: Colors.transparent,
-    enabledBorder: border,
-    focusedBorder: border,
-  );
-}
-
 /// Label, field and error. Screen readers get all three from the field itself:
 /// [field] takes its name, which ends with the error. (A browser drops the hint
 /// of a text field, so the error cannot go there.)
@@ -280,7 +306,8 @@ class _Labelled extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Text(label,
-              style: nsText(16, 600, height: 1.5).copyWith(color: c.ink)),
+              style: nsText(NsTextSize.of(context), 600, height: 1.5)
+                  .copyWith(color: c.ink)),
         ),
         const SizedBox(height: 6),
         field(error == null ? label : '$label\n$error'),
