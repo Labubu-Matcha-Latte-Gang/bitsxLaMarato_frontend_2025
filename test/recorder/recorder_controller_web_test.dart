@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
 import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
+import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
@@ -48,9 +49,13 @@ class _FakeWebRecorder implements WebAudioRecorderClient {
 
 class _FakeWebApiClient implements TranscriptionClient {
   final List<TranscriptionChunkRequest> uploads = [];
+  final List<TranscriptionChunkRequest> attemptedUploads = [];
+  final Set<String> storedKeys = {};
   final List<TranscriptionCompleteRequest> completions = [];
   final List<String> order = [];
   bool failNextUpload = false;
+  bool failAllUploads = false;
+  bool dropResponseNextUpload = false;
   Completer<void>? uploadGate;
   String transcript = 'Transcripció web.';
 
@@ -58,13 +63,23 @@ class _FakeWebApiClient implements TranscriptionClient {
   Future<TranscriptionResponse> uploadChunk(
     TranscriptionChunkRequest request,
   ) async {
-    order.add('upload:${request.sessionId}/${request.chunkIndex}:${request.filename}');
+    final key = '${request.sessionId}/${request.chunkIndex}';
+    attemptedUploads.add(request);
+    order.add('upload:$key:${request.filename}');
     if (uploadGate != null) {
       await uploadGate!.future;
     }
-    if (failNextUpload) {
+    if (failAllUploads || failNextUpload) {
       failNextUpload = false;
       throw StateError('upload error');
+    }
+    if (!storedKeys.add(key)) {
+      throw ApiException('Duplicate chunk ($key)', 422);
+    }
+    if (dropResponseNextUpload) {
+      dropResponseNextUpload = false;
+      uploads.add(request);
+      throw StateError('connection dropped after server stored chunk');
     }
     uploads.add(request);
     return TranscriptionResponse(status: 'ok');
@@ -187,6 +202,95 @@ void main() {
   });
 
   test(
+      'web reserves index before upload on failure and concurrent uploads and retries cleanly',
+      () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      c.start();
+      async.flushMicrotasks();
+
+      // Chunk 0 fails; chunk 1 arrives and gets index 1 (no collision).
+      api.failNextUpload = true;
+      webRecorder.emit(_wavBytes());
+      async.flushMicrotasks();
+
+      // Two pieces in flight concurrently must reserve distinct indexes 1 and 2.
+      final gate = Completer<void>();
+      api.uploadGate = gate;
+      unawaited(webRecorder.emit(_webmBytes()));
+      unawaited(webRecorder.emit(_oggBytes()));
+      async.flushMicrotasks();
+
+      expect(
+        api.attemptedUploads
+            .map((r) => '${r.sessionId}/${r.chunkIndex}:${r.filename}')
+            .toList(),
+        ['S-web/0:chunk_0.wav', 'S-web/1:chunk_1.webm', 'S-web/2:chunk_2.ogg'],
+      );
+
+      gate.complete();
+      api.uploadGate = null;
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.failed);
+      expect(api.completions, isEmpty);
+
+      c.retry();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.uploads
+            .map((r) => '${r.sessionId}/${r.chunkIndex}')
+            .toList(),
+        ['S-web/1', 'S-web/2', 'S-web/0'],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S-web']);
+
+      c.dispose();
+    });
+  });
+
+  test(
+      'four failed web pieces are all retried in order once each with same session id',
+      () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      c.start();
+      async.flushMicrotasks();
+
+      api.failAllUploads = true;
+      for (var i = 0; i < 4; i++) {
+        webRecorder.emit(_wavBytes());
+        async.flushMicrotasks();
+      }
+      api.failAllUploads = false;
+
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.failed);
+
+      c.retry();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.uploads.map((r) => '${r.sessionId}/${r.chunkIndex}').toList(),
+        ['S-web/0', 'S-web/1', 'S-web/2', 'S-web/3'],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S-web']);
+
+      c.dispose();
+    });
+  });
+
+  test(
       'single MP4 or MP3 piece under 10 KB waits; second piece sends both combined',
       () {
     fakeAsync((async) {
@@ -231,6 +335,119 @@ void main() {
       async.flushMicrotasks();
       expect(api.uploads, hasLength(3));
       expect(api.uploads[2].audioBytes, solo);
+
+      c.dispose();
+    });
+  });
+
+  test(
+      'MP4 buffer clears before await so mid-upload arrivals and stop tail are flushed cleanly and failures do not duplicate',
+      () {
+    fakeAsync((async) {
+      // Mid-upload arrival + tail flush before completion.
+      final c = makeWebController();
+      c.start();
+      async.flushMicrotasks();
+
+      final p1 = _m4aBytes(4000, 0x11);
+      final p2 = _m4aBytes(3000, 0x22);
+      final p3 = _m4aBytes(2000, 0x55);
+
+      webRecorder.emit(p1);
+      async.flushMicrotasks();
+
+      final gate = Completer<void>();
+      api.uploadGate = gate;
+      unawaited(webRecorder.emit(p2));
+      async.flushMicrotasks();
+
+      // Arrive while p1+p2 flush is awaiting upload.
+      webRecorder.emit(p3);
+      async.flushMicrotasks();
+
+      gate.complete();
+      api.uploadGate = null;
+      async.flushMicrotasks();
+
+      // p3 is still waiting in buffer (< 10 KB, single chunk) and must flush at stop().
+      expect(api.uploads, hasLength(1));
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.uploads
+            .map((r) => '${r.sessionId}/${r.chunkIndex}:${r.audioBytes.length}')
+            .toList(),
+        ['S-web/0:7000', 'S-web/1:2000'],
+      );
+      expect(api.uploads[1].audioBytes, p3);
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S-web']);
+      c.dispose();
+
+      // Failed flush clears buffer before await so retry sends those bytes once only.
+      api = _FakeWebApiClient();
+      final c2 = makeWebController();
+      c2.start();
+      async.flushMicrotasks();
+
+      webRecorder.emit(p1);
+      async.flushMicrotasks();
+      api.failNextUpload = true;
+      webRecorder.emit(p2);
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 10));
+      c2.stop();
+      async.flushMicrotasks();
+
+      expect(c2.state, RecorderState.failed);
+      c2.retry();
+      async.flushMicrotasks();
+
+      expect(c2.state, RecorderState.done);
+      expect(
+        api.uploads
+            .map((r) => '${r.sessionId}/${r.chunkIndex}:${r.audioBytes.length}')
+            .toList(),
+        ['S-web/0:7000'],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S-web']);
+      c2.dispose();
+    });
+  });
+
+  test(
+      'lost web upload response gets 422 on retry, treats piece as already stored and completes',
+      () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      c.start();
+      async.flushMicrotasks();
+
+      api.dropResponseNextUpload = true;
+      webRecorder.emit(_wavBytes());
+      async.flushMicrotasks();
+
+      webRecorder.emit(_oggBytes());
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.failed);
+
+      c.retry();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.attemptedUploads.map((r) => '${r.sessionId}/${r.chunkIndex}').toList(),
+        ['S-web/0', 'S-web/1', 'S-web/0'],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S-web']);
 
       c.dispose();
     });
