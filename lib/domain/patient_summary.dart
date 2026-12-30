@@ -242,6 +242,8 @@ PatientSummary summarizeRaw({
       final prev = s[prevIdx];
       if (curr == null || prev == null) continue;
       final diff = curr - prev;
+      // Only consider areas moving in the same direction as the global change.
+      if (change4Weeks < 0 ? diff >= 0 : diff <= 0) continue;
       if (topArea == null ||
           (change4Weeks < 0 ? diff < topAreaChange! : diff > topAreaChange!)) {
         topArea = area;
@@ -268,7 +270,9 @@ PatientSummary summarizeRaw({
 
   final String sentence;
   if (daysSinceLast != null && daysSinceLast >= idleDays) {
-    if (change4Weeks == null || change4Weeks.abs() < dropPoints) {
+    if (change4Weeks == null) {
+      sentence = 'Fa $daysSinceLast dies que no hi ha activitat.';
+    } else if (change4Weeks.abs() < dropPoints) {
       sentence =
           'Fa $daysSinceLast dies que no hi ha activitat. Fins llavors, la puntuació global era estable.';
     } else if (change4Weeks < 0) {

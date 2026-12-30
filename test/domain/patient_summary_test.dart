@@ -148,7 +148,25 @@ void main() {
     expect(b02Idle70.reviewReason, 'Fa 70 dies sense activitat');
     expect(
       b02Idle70.sentence,
-      'Fa 70 dies que no hi ha activitat. Fins llavors, la puntuació global era estable.',
+      'Fa 70 dies que no hi ha activitat.',
+    );
+
+    // Inactive with a measured flat change (< 5) keeps "era estable".
+    final idle7Flat = summarizeRaw(
+      scores: [
+        _score(title: 'Memory Animals', at: prevAt, points: 80),
+        _score(
+          title: 'Memory Animals',
+          at: DateTime(2025, 12, 22 - 7, 10, 0),
+          points: 82,
+        ),
+      ],
+      now: refNow,
+    );
+    expect(idle7Flat.change4Weeks, 2);
+    expect(
+      idle7Flat.sentence,
+      'Fa 7 dies que no hi ha activitat. Fins llavors, la puntuació global era estable.',
     );
 
     // 70 days idle via B03 PatientDataResponse (full scores present, all older than 8 weeks).
@@ -169,6 +187,26 @@ void main() {
     expect(b03Idle70.latestScore, isNull);
     expect(b03Idle70.daysSinceLast, 70);
     expect(b03Idle70.reviewReason, 'Fa 70 dies sense activitat');
+    expect(b03Idle70.sentence, 'Fa 70 dies que no hi ha activitat.');
+
+    // Global drops via Sorting (counts in Global only) while Memòria moves up/flat: no topArea.
+    final fourWeeksAgo = DateTime(2025, 12, 22 - 28, 10, 0);
+    final noMatchingArea = summarizeRaw(
+      scores: [
+        _score(title: 'Memory Animals', at: fourWeeksAgo, points: 80),
+        _score(title: 'Sorting', at: fourWeeksAgo, points: 90),
+        _score(title: 'Memory Animals', at: DateTime(2025, 12, 22, 10, 0), points: 82),
+        _score(title: 'Sorting', at: DateTime(2025, 12, 22, 10, 30), points: 70),
+      ],
+      now: refNow,
+    );
+    expect(noMatchingArea.change4Weeks, -9);
+    expect(noMatchingArea.topArea, isNull);
+    expect(noMatchingArea.topAreaChange, isNull);
+    expect(
+      noMatchingArea.sentence,
+      'La puntuació global ha baixat 9 punts en 4 setmanes.',
+    );
 
     // Never active patient is never flagged for review.
     final neverActive = summarizePatientActivity(
