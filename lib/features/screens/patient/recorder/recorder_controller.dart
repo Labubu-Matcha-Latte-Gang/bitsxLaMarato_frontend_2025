@@ -153,6 +153,9 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   static const int minRecordingSeconds = 10;
   static const int _maxMobileChunkSizeBytes = 10 * 1024 * 1024;
   static const int _minMobileMiddleChunkBytes = 1000;
+  static const int _maxMp4BufferChunks = 5;
+  static const Duration _mp4BufferFlushInterval = Duration(seconds: 3);
+  static const int _minFirstMp4FlushBytes = 10 * 1024;
 
   static Future<String> _defaultTempDirPath() async =>
       (await getTemporaryDirectory()).path;
@@ -177,6 +180,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   WebAudioRecorderClient? _webRecorder;
   Timer? _timer;
   Timer? _chunkTimer;
+  final List<Uint8List> _mp4ChunkBuffer = [];
+  Timer? _mp4BufferFlushTimer;
   String? _currentChunkPath;
   String? _currentSessionId;
   int _nextChunkIndex = 0;
@@ -293,12 +298,50 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _retrySessionId = null;
     _failedChunks.clear();
     _failedChunkFilePath = null;
+    _mp4BufferFlushTimer?.cancel();
+    _mp4BufferFlushTimer = null;
+    _mp4ChunkBuffer.clear();
     _currentSessionId = _createSessionId();
     _nextChunkIndex = 0;
     _pendingChunkUploads.clear();
 
     if (_isWeb) {
-      throw UnimplementedError('Web recording path moves in T18b.');
+      _webRecorder ??= _webRecorderFactory((maxChunkSeconds + 1) * 1000);
+
+      _state = RecorderState.recording;
+      _elapsed = Duration.zero;
+      _notify();
+
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_disposed || _state != RecorderState.recording) return;
+        _elapsed += const Duration(seconds: 1);
+        _notify();
+      });
+
+      try {
+        await _webRecorder!.start((Uint8List bytes) async {
+          if (_disposed || _currentSessionId == null) return;
+
+          final future = _sendWebChunk(bytes);
+          _pendingChunkUploads.add(future);
+          try {
+            await future;
+          } finally {
+            _pendingChunkUploads.remove(future);
+          }
+        });
+      } catch (_) {
+        if (_disposed) return;
+        _timer?.cancel();
+        _timer = null;
+        _currentSessionId = null;
+        _state = RecorderState.idle;
+        _elapsed = Duration.zero;
+        _message = "No s'ha pogut accedir al micròfon.";
+        _notify();
+      }
+      return;
     }
 
     final hasPermission = await _recorder.hasPermission();
@@ -368,22 +411,24 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _chunkTimer?.cancel();
     _chunkTimer = null;
 
-    if (_isWeb) {
-      throw UnimplementedError('Web recording path moves in T18b.');
-    }
-
     _state = RecorderState.sending;
     _elapsed = Duration.zero;
     _message = null;
     _notify();
 
-    try {
-      final future = _sendCurrentMobileChunk(restart: false);
-      _pendingChunkUploads.add(future);
-      await future;
-      _pendingChunkUploads.remove(future);
-    } catch (_) {
-      // Errors are recorded inside _sendCurrentMobileChunk.
+    if (_isWeb) {
+      try {
+        await _webRecorder?.stop();
+      } catch (_) {}
+    } else {
+      try {
+        final future = _sendCurrentMobileChunk(restart: false);
+        _pendingChunkUploads.add(future);
+        await future;
+        _pendingChunkUploads.remove(future);
+      } catch (_) {
+        // Errors are recorded inside _sendCurrentMobileChunk.
+      }
     }
 
     if (_disposed) return;
@@ -689,6 +734,9 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       _isUploading = false;
       _currentSessionId = null;
       _nextChunkIndex = 0;
+      _mp4BufferFlushTimer?.cancel();
+      _mp4BufferFlushTimer = null;
+      _mp4ChunkBuffer.clear();
       if (!_disposed) {
         if (success && !_hasUploadError) {
           _state = RecorderState.done;
@@ -697,6 +745,194 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
           _state = RecorderState.failed;
           _message ??= "Error en enviar l'àudio. Torna-ho a provar.";
         }
+        _notify();
+      }
+    }
+  }
+
+  Future<void> _sendWebChunk(Uint8List bytes) async {
+    if (_disposed || _currentSessionId == null) return;
+
+    try {
+      var detectedFormat = 'wav';
+      var contentType = 'audio/wav';
+
+      if (bytes.length > 4) {
+        if (bytes.length > 12 &&
+            bytes[0] == 0x52 &&
+            bytes[1] == 0x49 &&
+            bytes[2] == 0x46 &&
+            bytes[3] == 0x46 &&
+            bytes[8] == 0x57 &&
+            bytes[9] == 0x41 &&
+            bytes[10] == 0x56 &&
+            bytes[11] == 0x45) {
+          detectedFormat = 'wav';
+          contentType = 'audio/wav';
+        } else if (bytes[0] == 0x1A &&
+            bytes[1] == 0x45 &&
+            bytes[2] == 0xDF &&
+            bytes[3] == 0xA3) {
+          detectedFormat = 'webm';
+          contentType = 'audio/webm';
+        } else if ((bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0) ||
+            (bytes.length > 3 &&
+                bytes[0] == 0x49 &&
+                bytes[1] == 0x44 &&
+                bytes[2] == 0x33)) {
+          detectedFormat = 'mp3';
+          contentType = 'audio/mpeg';
+        } else if (bytes.length > 8 &&
+            bytes[4] == 0x66 &&
+            bytes[5] == 0x74 &&
+            bytes[6] == 0x79 &&
+            bytes[7] == 0x70) {
+          detectedFormat = 'm4a';
+          contentType = 'audio/mp4';
+        } else if (bytes.length > 4 &&
+            bytes[0] == 0x4F &&
+            bytes[1] == 0x67 &&
+            bytes[2] == 0x67 &&
+            bytes[3] == 0x53) {
+          detectedFormat = 'ogg';
+          contentType = 'audio/ogg';
+        }
+      }
+
+      if (detectedFormat == 'webm') {
+        await _sendChunkDirect(bytes, 'webm', 'audio/webm');
+      } else if (detectedFormat == 'mp3' || detectedFormat == 'm4a') {
+        await _handleMp4Chunk(bytes, detectedFormat, contentType);
+      } else {
+        await _sendChunkDirect(bytes, detectedFormat, contentType);
+      }
+    } catch (_) {
+      if (_disposed) return;
+      _hasUploadError = true;
+      _message = "Error en enviar l'àudio. Torna-ho a provar.";
+      _notify();
+    }
+  }
+
+  Future<void> _handleMp4Chunk(
+    Uint8List bytes,
+    String format,
+    String contentType,
+  ) async {
+    _mp4ChunkBuffer.add(bytes);
+    _mp4BufferFlushTimer?.cancel();
+
+    final combinedSize =
+        _mp4ChunkBuffer.fold<int>(0, (sum, chunk) => sum + chunk.length);
+    final shouldFlushNow = _mp4ChunkBuffer.length >= 2 ||
+        combinedSize >= _minFirstMp4FlushBytes ||
+        _mp4ChunkBuffer.length >= _maxMp4BufferChunks;
+
+    if (shouldFlushNow) {
+      await _flushMp4Buffer(format, contentType);
+    } else {
+      _mp4BufferFlushTimer = Timer(_mp4BufferFlushInterval, () {
+        if (_disposed || _currentSessionId == null) return;
+        final size =
+            _mp4ChunkBuffer.fold<int>(0, (sum, chunk) => sum + chunk.length);
+        final canFlush = _mp4ChunkBuffer.length >= 2 ||
+            size >= _minFirstMp4FlushBytes ||
+            _mp4ChunkBuffer.length >= _maxMp4BufferChunks;
+        if (canFlush) {
+          _triggerScheduledMp4Flush(format, contentType);
+        } else {
+          _mp4BufferFlushTimer = Timer(_mp4BufferFlushInterval, () {
+            if (_disposed || _currentSessionId == null) return;
+            final size2 = _mp4ChunkBuffer.fold<int>(
+                0, (sum, chunk) => sum + chunk.length);
+            final canFlush2 = _mp4ChunkBuffer.length >= 2 ||
+                size2 >= _minFirstMp4FlushBytes ||
+                _mp4ChunkBuffer.length >= _maxMp4BufferChunks;
+            if (canFlush2) {
+              _triggerScheduledMp4Flush(format, contentType);
+            } else {
+              _mp4BufferFlushTimer = Timer(_mp4BufferFlushInterval, () {
+                _triggerScheduledMp4Flush(format, contentType);
+              });
+            }
+          });
+        }
+      });
+    }
+  }
+
+  void _triggerScheduledMp4Flush(String format, String contentType) {
+    if (_disposed || _currentSessionId == null) return;
+    final future = _flushMp4Buffer(format, contentType);
+    _pendingChunkUploads.add(future);
+    unawaited(future.whenComplete(() => _pendingChunkUploads.remove(future)));
+  }
+
+  Future<void> _flushMp4Buffer(String format, String contentType) async {
+    if (_disposed || _mp4ChunkBuffer.isEmpty || _currentSessionId == null) {
+      return;
+    }
+
+    _mp4BufferFlushTimer?.cancel();
+    _mp4BufferFlushTimer = null;
+    _isUploading = true;
+    _notify();
+
+    try {
+      final totalSize =
+          _mp4ChunkBuffer.fold<int>(0, (sum, chunk) => sum + chunk.length);
+      final combinedChunk = Uint8List(totalSize);
+
+      var offset = 0;
+      for (final chunk in _mp4ChunkBuffer) {
+        combinedChunk.setRange(offset, offset + chunk.length, chunk);
+        offset += chunk.length;
+      }
+
+      await _sendChunkDirect(combinedChunk, format, contentType);
+      _mp4ChunkBuffer.clear();
+    } catch (_) {
+      if (_disposed) return;
+      _hasUploadError = true;
+      _message = "Error en enviar l'àudio MP4. Torna-ho a provar.";
+    } finally {
+      if (!_disposed) {
+        _isUploading = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> _sendChunkDirect(
+    Uint8List bytes,
+    String format,
+    String contentType,
+  ) async {
+    if (_disposed || _currentSessionId == null) return;
+
+    _isUploading = true;
+    _notify();
+
+    final chunkRequest = TranscriptionChunkRequest(
+      sessionId: _currentSessionId!,
+      chunkIndex: _nextChunkIndex,
+      audioBytes: bytes,
+      filename: 'chunk_$_nextChunkIndex.$format',
+      contentType: contentType,
+    );
+
+    try {
+      await _apiClient.uploadChunk(chunkRequest);
+      if (_disposed) return;
+      _nextChunkIndex += 1;
+    } catch (_) {
+      if (!_disposed) {
+        _failedChunks.add(chunkRequest);
+      }
+      rethrow;
+    } finally {
+      if (!_disposed) {
+        _isUploading = false;
         _notify();
       }
     }
@@ -715,6 +951,9 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _timer = null;
     _chunkTimer?.cancel();
     _chunkTimer = null;
+    _mp4BufferFlushTimer?.cancel();
+    _mp4BufferFlushTimer = null;
+    _mp4ChunkBuffer.clear();
     if (!_isWeb) {
       try {
         _nativeRecorder?.dispose();

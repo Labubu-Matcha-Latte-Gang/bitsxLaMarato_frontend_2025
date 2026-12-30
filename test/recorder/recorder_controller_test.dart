@@ -484,7 +484,7 @@ void main() {
     });
   });
 
-  test('isWeb start throws UnimplementedError until T18b and skips native recorder',
+  test('isWeb uses WebAudioRecorderClient without touching native recorder',
       () async {
     final webCtrl = RecorderController(
       questionId: 'q-web',
@@ -493,7 +493,8 @@ void main() {
       apiClient: api,
     );
     addTearDown(webCtrl.dispose);
-    await expectLater(webCtrl.start(), throwsUnimplementedError);
+    await webCtrl.start();
+    expect(webCtrl.state, RecorderState.recording);
   });
 }
 
