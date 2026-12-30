@@ -1,0 +1,512 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/demo_recorder.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
+import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:record/record.dart';
+
+class _MemoryAudioFileStore implements AudioFileStore {
+  final Map<String, Uint8List> files = {};
+
+  @override
+  Future<bool> exists(String path) async => files.containsKey(path);
+
+  @override
+  Future<List<int>> readBytes(String path) async => files[path]!;
+
+  @override
+  Future<void> delete(String path) async {
+    files.remove(path);
+  }
+}
+
+class _FakeNativeRecorder implements NativeAudioRecorder {
+  _FakeNativeRecorder({this.fileStore, this.tempDir});
+
+  final _MemoryAudioFileStore? fileStore;
+  final Directory? tempDir;
+  bool granted = true;
+  bool throwOnPermission = false;
+  bool throwOnStart = false;
+  int hasPermissionCalls = 0;
+  int startCalls = 0;
+  int stopCalls = 0;
+  int disposeCalls = 0;
+  String? currentPath;
+  int nextFileSizeBytes = 1500;
+  Completer<bool>? permissionCompleter;
+
+  @override
+  Future<bool> hasPermission() async {
+    hasPermissionCalls++;
+    if (throwOnPermission) {
+      throw StateError('permission error');
+    }
+    if (permissionCompleter != null) {
+      return permissionCompleter!.future;
+    }
+    return granted;
+  }
+
+  @override
+  Future<void> start(RecordConfig config, {required String path}) async {
+    startCalls++;
+    if (throwOnStart) {
+      throw StateError('start error');
+    }
+    currentPath = path;
+  }
+
+  @override
+  Future<String?> stop() async {
+    stopCalls++;
+    final path = currentPath;
+    if (path != null && nextFileSizeBytes > 0) {
+      final bytes = Uint8List(nextFileSizeBytes);
+      if (fileStore != null) {
+        fileStore!.files[path] = bytes;
+      } else {
+        final file = File(path);
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes);
+      }
+    }
+    return path;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposeCalls++;
+  }
+}
+
+class _RecordedUpload {
+  _RecordedUpload(this.request);
+  final TranscriptionChunkRequest request;
+}
+
+class _FakeApiClient implements TranscriptionClient {
+  final List<_RecordedUpload> uploads = [];
+  final List<TranscriptionCompleteRequest> completions = [];
+  final List<String> eventOrder = [];
+
+  bool failNextUpload = false;
+  bool failAllUploads = false;
+  bool failNextComplete = false;
+  Completer<void>? uploadGate;
+  Completer<void>? completeGate;
+  String responseTranscript = 'Transcripció de prova.';
+
+  @override
+  Future<TranscriptionResponse> uploadChunk(
+    TranscriptionChunkRequest request,
+  ) async {
+    eventOrder.add('upload:${request.sessionId}/${request.chunkIndex}');
+    if (uploadGate != null) {
+      await uploadGate!.future;
+    }
+    if (failAllUploads || failNextUpload) {
+      failNextUpload = false;
+      throw StateError('network upload failure');
+    }
+    uploads.add(_RecordedUpload(request));
+    return TranscriptionResponse(status: 'ok');
+  }
+
+  @override
+  Future<TranscriptionResponse> completeSession(
+    TranscriptionCompleteRequest request,
+  ) async {
+    eventOrder.add('complete:${request.sessionId}');
+    if (completeGate != null) {
+      await completeGate!.future;
+    }
+    if (failNextComplete) {
+      failNextComplete = false;
+      throw StateError('network complete failure');
+    }
+    completions.add(request);
+    return TranscriptionResponse(
+      status: 'completed',
+      transcription: responseTranscript,
+    );
+  }
+}
+
+void main() {
+  late Directory tempDir;
+  late _MemoryAudioFileStore fileStore;
+  late _FakeNativeRecorder recorder;
+  late _FakeApiClient api;
+
+  RecorderController makeController({
+    bool oneSession = false,
+    String questionId = 'q-1',
+    List<String> sessionIds = const ['S', 'new-1', 'new-2', 'new-3'],
+  }) {
+    var idIndex = 0;
+    return RecorderController(
+      questionId: questionId,
+      oneSession: oneSession,
+      isWeb: false,
+      nativeRecorder: recorder,
+      apiClient: api,
+      fileStore: fileStore,
+      tempDirPath: () async => tempDir.path,
+      createSessionId: () =>
+          idIndex < sessionIds.length ? sessionIds[idIndex++] : 'extra-$idIndex',
+      now: () => DateTime(2026, 12, 30, 12, 0, idIndex),
+    );
+  }
+
+  setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('neurosight_rec_test_');
+    fileStore = _MemoryAudioFileStore();
+    recorder = _FakeNativeRecorder(fileStore: fileStore, tempDir: tempDir);
+    api = _FakeApiClient();
+  });
+
+  tearDown(() {
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  test('refused permission sets denied state and does not start recording',
+      () async {
+    recorder.granted = false;
+    final c = makeController();
+    addTearDown(c.dispose);
+
+    await c.start();
+
+    expect(c.state, RecorderState.denied);
+    expect(c.message, isNotEmpty);
+    expect(recorder.startCalls, 0);
+    expect(api.uploads, isEmpty);
+
+    // Granting permission later allows recording on next start.
+    recorder.granted = true;
+    await c.start();
+    expect(c.state, RecorderState.recording);
+    expect(recorder.startCalls, 1);
+  });
+
+  test('9 s cannot stop and stays recording; 10 s stops and completes', () {
+    fakeAsync((async) {
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.recording);
+
+      async.elapse(const Duration(seconds: 9));
+      expect(c.elapsed, const Duration(seconds: 9));
+      expect(c.hasReachedMinimumDuration, isFalse);
+
+      c.stop();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.recording);
+      expect(c.message, contains('10 segons'));
+      expect(api.completions, isEmpty);
+
+      async.elapse(const Duration(seconds: 1));
+      expect(c.elapsed, const Duration(seconds: 10));
+      expect(c.hasReachedMinimumDuration, isTrue);
+
+      c.stop();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.done);
+      expect(c.transcript, 'Transcripció de prova.');
+      expect(api.completions, hasLength(1));
+
+      c.dispose();
+    });
+  });
+
+  test(
+      'phone path with two middle pieces (oneSession: false) sends S/0, new/0, new/0, S/3, completion S',
+      () {
+    fakeAsync((async) {
+      final c = makeController(
+        oneSession: false,
+        sessionIds: const ['S', 'new-1', 'new-2'],
+      );
+      c.start();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.recording);
+
+      // 5s -> piece 0, 10s -> piece 1, 15s -> piece 2, then stop -> piece 3.
+      async.elapse(const Duration(seconds: 15));
+      expect(api.uploads, hasLength(3));
+
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.uploads
+            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
+            .toList(),
+        ['S/0', 'new-1/0', 'new-2/0', 'S/3'],
+      );
+      expect(
+        api.uploads.map((u) => u.request.filename).toList(),
+        ['chunk_0.webm', 'chunk_1.webm', 'chunk_2.webm', 'chunk_3.webm'],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
+
+      c.dispose();
+    });
+  });
+
+  test(
+      'phone path with two middle pieces (oneSession: true) sends S/0, S/1, S/2, S/3, completion S',
+      () {
+    fakeAsync((async) {
+      final c = makeController(
+        oneSession: true,
+        questionId: 'diary-q-1',
+        sessionIds: const ['S', 'unused-1', 'unused-2'],
+      );
+      c.start();
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 15));
+      expect(api.uploads, hasLength(3));
+
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.uploads
+            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
+            .toList(),
+        ['S/0', 'S/1', 'S/2', 'S/3'],
+      );
+      expect(
+        api.completions.map((r) => '${r.sessionId}:${r.questionId}').toList(),
+        ['S:diary-q-1'],
+      );
+
+      c.dispose();
+    });
+  });
+
+  test('completion waits until after the last piece upload settles', () {
+    fakeAsync((async) {
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 10));
+      final gate = Completer<void>();
+      api.uploadGate = gate;
+
+      var stopFinished = false;
+      c.stop().then((_) => stopFinished = true);
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.sending);
+      expect(api.completions, isEmpty);
+      expect(stopFinished, isFalse);
+
+      gate.complete();
+      api.uploadGate = null;
+      async.flushMicrotasks();
+
+      expect(stopFinished, isTrue);
+      expect(c.state, RecorderState.done);
+      expect(api.completions, hasLength(1));
+      final lastUploadIndex = api.eventOrder.lastIndexWhere(
+        (e) => e.startsWith('upload:'),
+      );
+      final completeIndex = api.eventOrder.indexWhere(
+        (e) => e.startsWith('complete:'),
+      );
+      expect(completeIndex, greaterThan(lastUploadIndex));
+
+      c.dispose();
+    });
+  });
+
+  test('upload failure moves controller to failed and retry succeeds', () {
+    fakeAsync((async) {
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 10));
+      api.failNextUpload = true;
+
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.failed);
+      expect(c.message, isNotEmpty);
+      expect(api.completions, isEmpty);
+
+      c.retry();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(c.transcript, 'Transcripció de prova.');
+      expect(api.uploads.last.request.chunkIndex, 2);
+      expect(api.completions, hasLength(1));
+
+      c.dispose();
+    });
+  });
+
+  test('no notifications are emitted after dispose', () {
+    fakeAsync((async) {
+      final c = makeController();
+      var notifications = 0;
+      c.addListener(() => notifications++);
+
+      c.start();
+      async.flushMicrotasks();
+      expect(notifications, greaterThan(0));
+
+      final gate = Completer<void>();
+      api.uploadGate = gate;
+      async.elapse(const Duration(seconds: 5));
+
+      final beforeDispose = notifications;
+      c.dispose();
+
+      gate.complete();
+      async.elapse(const Duration(seconds: 30));
+      async.flushMicrotasks();
+
+      expect(notifications, beforeDispose);
+    });
+  });
+
+  test(
+      'DemoRecorder counts seconds, enforces 10s, sends for 1.8s, guards dispose, and never touches recorder plugin',
+      () {
+    fakeAsync((async) {
+      final demo = DemoRecorder();
+      var notifications = 0;
+      demo.addListener(() => notifications++);
+
+      demo.start();
+      async.flushMicrotasks();
+      expect(demo.state, RecorderState.recording);
+      expect(recorder.hasPermissionCalls, 0);
+      expect(recorder.startCalls, 0);
+
+      async.elapse(const Duration(seconds: 9));
+      expect(demo.elapsed, const Duration(seconds: 9));
+      demo.stop();
+      async.flushMicrotasks();
+      expect(demo.state, RecorderState.recording);
+      expect(demo.message, 'Encara falten 1 segons per poder aturar.');
+
+      async.elapse(const Duration(seconds: 1));
+      demo.stop();
+      async.flushMicrotasks();
+      expect(demo.state, RecorderState.sending);
+
+      async.elapse(const Duration(milliseconds: 1700));
+      expect(demo.state, RecorderState.sending);
+
+      async.elapse(const Duration(milliseconds: 100));
+      expect(demo.state, RecorderState.done);
+      expect(demo.transcript, DemoRecorder.defaultSampleTranscript);
+      expect(recorder.hasPermissionCalls, 0);
+      expect(recorder.startCalls, 0);
+
+      // Guard notifications after dispose during recording/sending.
+      demo.start();
+      async.elapse(const Duration(seconds: 10));
+      demo.stop();
+      final countAtDispose = notifications;
+      demo.dispose();
+      async.elapse(const Duration(seconds: 15));
+      expect(notifications, countAtDispose);
+    });
+  });
+
+  test('three consecutive middle chunk errors reset session id and index', () {
+    fakeAsync((async) {
+      final c = makeController(
+        oneSession: true,
+        sessionIds: const ['S1', 'S2'],
+      );
+      c.start();
+      async.flushMicrotasks();
+
+      api.failAllUploads = true;
+      async.elapse(const Duration(seconds: 15));
+      expect(c.state, RecorderState.recording);
+
+      api.failAllUploads = false;
+      async.elapse(const Duration(seconds: 5));
+      expect(api.uploads.last.request.sessionId, 'S2');
+      expect(api.uploads.last.request.chunkIndex, 0);
+
+      c.dispose();
+    });
+  });
+
+  test('large final chunk splits into 10 MB pieces and small middle chunk skips',
+      () {
+    fakeAsync((async) {
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+
+      // Middle chunk <= 1000 bytes is skipped without advancing index.
+      recorder.nextFileSizeBytes = 500;
+      async.elapse(const Duration(seconds: 5));
+      expect(api.uploads, isEmpty);
+
+      // Large final chunk (> 10 MB) splits into 2 pieces with rising index.
+      async.elapse(const Duration(seconds: 5));
+      recorder.nextFileSizeBytes = 10 * 1024 * 1024 + 512;
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(api.uploads, hasLength(2));
+      expect(api.uploads[0].request.chunkIndex, 0);
+      expect(api.uploads[0].request.audioBytes.length, 10 * 1024 * 1024);
+      expect(api.uploads[1].request.chunkIndex, 1);
+      expect(api.uploads[1].request.audioBytes.length, 512);
+
+      c.dispose();
+    });
+  });
+
+  test('isWeb start throws UnimplementedError until T18b and skips native recorder',
+      () async {
+    final webCtrl = RecorderController(
+      questionId: 'q-web',
+      isWeb: true,
+      webRecorderFactory: (_) => _DummyWebRecorder(),
+      apiClient: api,
+    );
+    addTearDown(webCtrl.dispose);
+    await expectLater(webCtrl.start(), throwsUnimplementedError);
+  });
+}
+
+class _DummyWebRecorder implements WebAudioRecorderClient {
+  @override
+  Future<bool> ensurePermission() async => true;
+
+  @override
+  Future<void> start(Future<void> Function(Uint8List bytes) onChunk) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  void dispose() {}
+}
