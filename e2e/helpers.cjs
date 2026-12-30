@@ -2,13 +2,41 @@ const { expect } = require('@playwright/test');
 
 const APP = process.env.APP || 'http://localhost:4431';
 
-/** globalSetup: a build made without the API_URL define would call localhost:5000 and prove nothing. */
-async function checkBuild() {
-  const res = await fetch(new URL('main.dart.js', APP));
+/**
+ * Verifies the served build at [APP] before running a Playwright project:
+ * - catches network/connection errors when nothing is served
+ * - requires the production API origin define (API_URL=https://apibits.kire.ovh)
+ * - checks whether `ns-qa-marker` matches [expectQa] (`false` for prod, `true` for qa)
+ */
+async function checkBuild({ expectQa } = {}) {
+  let res;
+  try {
+    res = await fetch(new URL('main.dart.js', APP));
+  } catch (error) {
+    throw new Error(
+      `Cannot reach ${APP}: nothing is served there (${error.message}). ` +
+        'Start the server first (for example, dev.sh serve).'
+    );
+  }
   const js = res.ok ? await res.text() : '';
   if (!js.includes('https://apibits.kire.ovh')) {
-    throw new Error(`Wrong build at ${APP}: main.dart.js (HTTP ${res.status}) has no https://apibits.kire.ovh. ` +
-      'Build with --dart-define=API_URL=https://apibits.kire.ovh.');
+    throw new Error(
+      `Wrong build at ${APP}: main.dart.js (HTTP ${res.status}) has no https://apibits.kire.ovh. ` +
+        'Build with --dart-define=API_URL=https://apibits.kire.ovh.'
+    );
+  }
+  const hasQa = js.includes('ns-qa-marker');
+  if (expectQa === false && hasQa) {
+    throw new Error(
+      `Wrong build for prod at ${APP}: main.dart.js contains ns-qa-marker (QA build). ` +
+        'Rebuild without --dart-define=QA=true.'
+    );
+  }
+  if (expectQa === true && !hasQa) {
+    throw new Error(
+      `Wrong build for qa at ${APP}: main.dart.js has no ns-qa-marker (production build). ` +
+        'Rebuild with --dart-define=QA=true --dart-define=DEMO_NOW=2025-12-22T12:00.'
+    );
   }
 }
 
@@ -57,4 +85,4 @@ async function enterDemo(page, role) {
   await button.click();
 }
 
-module.exports = Object.assign(checkBuild, { APP, ready, watch, semantics, enterDemo });
+module.exports = { APP, checkBuild, ready, watch, semantics, enterDemo };

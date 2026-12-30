@@ -1,5 +1,6 @@
 import 'package:bitsxlamarato_frontend_2025/app_state.dart';
 import 'package:bitsxlamarato_frontend_2025/platform/platform.dart';
+import 'package:bitsxlamarato_frontend_2025/qa/qa.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
@@ -13,6 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 Future<AppState> startUp() async {
+  if (kQa) {
+    debugPrint(qaMarker());
+  }
   SessionManager.registerSessionExpiredCallback(
     NavigationService.redirectToLogin,
   );
