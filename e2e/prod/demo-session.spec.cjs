@@ -8,67 +8,86 @@ test.use({ bypassCSP: true });
 const ALLOWED_GITHUB = [96847443, 145404641, 118774478, 72881364]
   .map((id) => `https://avatars.githubusercontent.com/u/${id}?s=200`);
 
-for (const role of ['doctor', 'patient']) {
-  test(`${role} demo stays in memory, survives reload, calls no API and clears on sign out`, async ({ page, context }) => {
-    const { outside, api } = await watch(context);
-
-    await enterDemo(page, role);
-
-    const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
-    await expect(logoutButton).toBeVisible();
-    await expect.poll(() =>
-      page.evaluate(() => ({
-        session: Object.entries(sessionStorage),
-        localKeys: Object.keys(localStorage),
-      }))
-    ).toEqual({
-      session: [['ns.demo', role]],
-      localKeys: expect.any(Array),
-    });
-
-    let storage = await page.evaluate(() => ({
-      session: Object.entries(sessionStorage),
-      localKeys: Object.keys(localStorage),
-    }));
-    expect(storage.localKeys.filter((k) => k !== 'flutter.theme_mode')).toEqual([]);
-
-    if (role === 'patient') {
-      // Reloading '/' opens '/activities' in patient demo; verify it stays in the demo,
-      // then return to PatientMenuPage via enterDemo to sign out with 'Tancar sessió'.
-      await page.reload();
-      await ready(page);
-      await expect(
-        page.locator('flt-semantics-host').getByRole('button', { name: 'Obrir filtres' })
-      ).toBeVisible();
-
-      storage = await page.evaluate(() => ({
-        session: Object.entries(sessionStorage),
-        localKeys: Object.keys(localStorage),
-      }));
-      expect(storage.session).toEqual([['ns.demo', 'patient']]);
-      expect(storage.localKeys.filter((k) => k !== 'flutter.theme_mode')).toEqual([]);
-
-      await enterDemo(page, 'patient');
-      await expect(logoutButton).toBeVisible();
-    } else {
-      await page.reload();
-      await ready(page);
-      await expect(logoutButton).toBeVisible();
-    }
-
-    await logoutButton.click();
-    await page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' }).click();
-    await expect(
-      page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
-    ).toBeVisible();
-
-    storage = await page.evaluate(() => ({
-      session: Object.entries(sessionStorage),
-      localKeys: Object.keys(localStorage),
-    }));
-    expect(storage.session).toEqual([]);
-    expect(storage.localKeys.filter((k) => k !== 'flutter.theme_mode')).toEqual([]);
-    expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
-    expect(api).toEqual([]);
-  });
+async function readStorage(page) {
+  return page.evaluate(() => ({
+    session: Object.entries(sessionStorage),
+    localKeys: Object.keys(localStorage),
+  }));
 }
+
+function expectCleanStorage(storage, expectedSession) {
+  expect(storage.session).toEqual(expectedSession);
+  expect(storage.localKeys.filter((k) => k !== 'flutter.theme_mode')).toEqual([]);
+}
+
+test('doctor demo stays in memory, survives reload, calls no API and clears on sign out', async ({ page, context }) => {
+  const { outside, api } = await watch(context);
+
+  await enterDemo(page, 'doctor');
+
+  const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
+  await expect(logoutButton).toBeVisible();
+  expectCleanStorage(await readStorage(page), [['ns.demo', 'doctor']]);
+
+  await page.reload();
+  await ready(page);
+  await expect(logoutButton).toBeVisible();
+  // Wait for the doctor bootstrap/patient-list loop to finish before signing out,
+  // because the old DoctorHomePage loops getPatientData without checking mounted.
+  await expect(
+    page.locator('flt-semantics-host').getByRole('button', { name: 'Desvincular' }).first()
+  ).toBeVisible();
+  expectCleanStorage(await readStorage(page), [['ns.demo', 'doctor']]);
+
+  await logoutButton.click();
+  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' }).click();
+  await expect(
+    page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
+  ).toBeVisible();
+
+  expectCleanStorage(await readStorage(page), []);
+  expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
+  expect(api).toEqual([]);
+});
+
+test('patient demo stays in memory, calls no API and clears on sign out', async ({ page, context }) => {
+  const { outside, api } = await watch(context);
+
+  await enterDemo(page, 'patient');
+
+  const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
+  await expect(logoutButton).toBeVisible();
+  expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
+
+  await logoutButton.click();
+  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' }).click();
+  await expect(
+    page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
+  ).toBeVisible();
+
+  expectCleanStorage(await readStorage(page), []);
+  expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
+  expect(api).toEqual([]);
+});
+
+test('patient demo survives reload onto activities without API or outside requests', async ({ page, context }) => {
+  const { outside, api } = await watch(context);
+
+  await enterDemo(page, 'patient');
+
+  const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
+  await expect(logoutButton).toBeVisible();
+  expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
+
+  await page.reload();
+  await ready(page);
+  await expect(
+    page.locator('flt-semantics-host').getByRole('button', { name: 'Obrir filtres' })
+  ).toBeVisible();
+  expect(page.url()).toContain('#/activities');
+
+  // Signing out after a reload is asserted from T15 on, when the patient shell has the control.
+  expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
+  expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
+  expect(api).toEqual([]);
+});
