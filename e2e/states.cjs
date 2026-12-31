@@ -119,4 +119,21 @@ module.exports = [
       themes: ['dark', 'light'],
       languages: ['ca'],
     }))),
+
+  // The design fills `med` and `hard` like `mid`.
+  ...[
+    ['', 'easy', ''],
+    ['mid', 'easy', 'mid'],
+    ['med', 'med', 'mid'],
+    ['hard', 'hard', 'mid'],
+    ['check', 'easy', 'check'],
+    ['won', 'easy', 'won'],
+  ].map(([state, level, qa]) => ({
+    name: ['sudoku', state].filter(Boolean).join('/'),
+    app: `/activities/sudoku?level=${level}${qa && `&qa=${qa}`}`,
+    role: 'patient',
+    design: ['sudoku', state].filter(Boolean).join('/'),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];

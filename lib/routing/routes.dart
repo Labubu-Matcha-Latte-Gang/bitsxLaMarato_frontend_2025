@@ -10,9 +10,7 @@ import '../features/screens/activities/games/memory_page.dart';
 import '../features/screens/activities/games/memory_sets.dart';
 import '../features/screens/activities/games/sorting.dart';
 import '../features/screens/activities/games/stroop.dart';
-import '../features/screens/activities/games/sudoku_easy.dart';
-import '../features/screens/activities/games/sudoku_hard.dart';
-import '../features/screens/activities/games/sudoku_med.dart';
+import '../features/screens/activities/games/sudoku_page.dart';
 import '../features/screens/activities/games/wordle_easy.dart';
 import '../features/screens/activities/games/wordle_hard.dart';
 import '../features/screens/activities/games/wordle_med.dart';
@@ -280,11 +278,9 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       MemoryPage(key: const ValueKey('animals'), set: memoryAnimals),
     '/activities/memory-monuments' =>
       MemoryPage(key: const ValueKey('monuments'), set: memoryMonuments),
-    '/activities/sudoku' => switch (level) {
-        'med' => SudokuMedPage(isDarkMode: dark),
-        'hard' => SudokuHardPage(isDarkMode: dark),
-        _ => SudokuEasyPage(isDarkMode: dark),
-      },
+    // Keyed: without it one level's board would serve another.
+    '/activities/sudoku' =>
+      SudokuPage(key: ValueKey('sudoku-$level'), level: level),
     '/activities/wordle' => switch (level) {
         'med' => WordleMedScreen(isDarkMode: dark),
         'hard' => WordleHardScreen(isDarkMode: dark),
