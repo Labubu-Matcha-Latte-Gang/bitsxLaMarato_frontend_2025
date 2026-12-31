@@ -323,6 +323,9 @@ class _CataloguePageState extends State<CataloguePage> {
         actions: [NsButton('Torna-ho a provar', kind: NsButtonKind.fill, onPressed: _load)],
       );
     }
+    if (_items.isEmpty && _query.text.trim().isEmpty) {
+      return const StateBox(title: 'Cap activitat coincideix amb la cerca');
+    }
     final query = foldActivityTitle(_query.text);
     if (_query.text.trim().isNotEmpty) {
       final categories = _items.map((item) => item.category).where((category) => category.isNotEmpty).toSet();
@@ -382,7 +385,7 @@ class _CataloguePageState extends State<CataloguePage> {
                 : null,
             art: item.pictureKey == 'stroop'
                 ? const StroopPictureBlock()
-                : GamePicture(item.pictureKey, width: MediaQuery.sizeOf(context).width < 1200 ? 120 : 168),
+                : _ScaledTestPicture(item.pictureKey, width: MediaQuery.sizeOf(context).width < 1200 ? 120 : 168),
             onPressed: () => _open(context, item),
           );
         },
@@ -492,9 +495,9 @@ class _TileLayout extends StatelessWidget {
     final rows = (count / columns).ceil();
     final gap = shortDesktop ? 14.0 : wide ? 20.0 : 10.0;
     final minimum = compactPhone ? 66.0 : shortDesktop ? 0.0 : 84.0;
-    final height = wide || !tests
-        ? ((room - (rows - 1) * gap) / rows).clamp(minimum, wide ? 290.0 : double.infinity)
-        : minimum;
+    final trackHeight =
+        wide ? math.max(minimum, (room - (rows - 1) * gap) / rows) : minimum;
+    final height = math.min(trackHeight, 290.0);
     return Column(
       children: [
         for (var row = 0; row < rows; row++) ...[
@@ -502,13 +505,16 @@ class _TileLayout extends StatelessWidget {
           if (!wide)
             builder(row, height)
           else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: builder(row * 2, height)),
-                SizedBox(width: gap),
-                Expanded(child: row * 2 + 1 < count ? builder(row * 2 + 1, height) : const SizedBox.shrink()),
-              ],
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: trackHeight),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: builder(row * 2, height)),
+                  SizedBox(width: gap),
+                  Expanded(child: row * 2 + 1 < count ? builder(row * 2 + 1, height) : const SizedBox.shrink()),
+                ],
+              ),
             ),
         ],
       ],
@@ -551,8 +557,8 @@ class _CatalogueTile extends StatelessWidget {
     final compactPhone = size.width < 600 && size.height <= 770;
     final isLight = Theme.of(context).brightness == Brightness.light;
     final radius = wide ? NsRadius.l : NsRadius.familyTile;
-    final subtitleSize = wide && !shortDesktop ? tests ? 17.0 : 18.0 : 16.0;
-    final titleSize = wide && !shortDesktop ? tests ? 23.0 : 28.0 : shortDesktop ? 24.0 : 21.0;
+    final subtitleSize = wide ? tests ? 17.0 : 18.0 : 16.0;
+    final titleSize = wide && tests ? 23.0 : shortDesktop ? 24.0 : wide ? 28.0 : 21.0;
     final detailText = [
       if (tests || size.width >= 600) description,
       if (familyDetail != null) familyDetail!,
@@ -582,7 +588,7 @@ class _CatalogueTile extends StatelessWidget {
                   Text(title, style: nsText(titleSize, 650, height: 1.25).copyWith(color: colors.ink)),
                   if (wide) SizedBox(height: tests ? 4 : 8),
                   for (final detail in detailText)
-                    Text(detail, style: nsText(subtitleSize, 400, height: 1.35).copyWith(color: colors.ink2)),
+                    Text(detail, style: nsText(subtitleSize, 400, height: wide ? 1.35 : 27 / 16).copyWith(color: colors.ink2)),
                   if (unavailable != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -640,9 +646,23 @@ class StroopPictureBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(small ? NsRadius.smallPictureBlock : NsRadius.familyTile),
         color: NsColors.of(context).stage,
       ),
-      child: GamePicture('stroop', width: artWidth),
+      child: _ScaledTestPicture('stroop', width: artWidth),
     );
   }
+}
+
+class _ScaledTestPicture extends StatelessWidget {
+  const _ScaledTestPicture(this.keyName, {required this.width});
+
+  final String keyName;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        height: width * .7,
+        child: FittedBox(child: GamePicture(keyName, width: 120)),
+      );
 }
 
 class _FamilyArt extends StatelessWidget {
@@ -694,7 +714,7 @@ class _WordleArt extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(NsRadius.s),
               ),
-              child: Text(word[i], style: nsText(18, 700).copyWith(
+              child: Text(word[i], textScaler: TextScaler.noScaling, style: nsText(18, 700).copyWith(
                 color: switch (i) {
                   0 || 3 => colors.onAccent,
                   2 => colors.ink,

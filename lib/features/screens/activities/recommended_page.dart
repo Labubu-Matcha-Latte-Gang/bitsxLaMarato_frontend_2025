@@ -258,14 +258,18 @@ class _Recommendation extends StatelessWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text.rich(TextSpan(text: 'Tipus: ', style: muted, children: [
-              TextSpan(text: type, style: regular.copyWith(fontWeight: FontWeight.w600)),
-            ])),
+            Wrap(
+              spacing: 7,
+              children: [
+                Text('Tipus', style: muted),
+                Text(type, style: nsText(18, 600, height: 1.5).copyWith(color: colors.ink)),
+              ],
+            ),
             Wrap(
               spacing: 7,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Dificultat:', style: muted),
+                Text('Dificultat', style: muted),
                 ExcludeSemantics(child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -325,7 +329,7 @@ class _Recommendation extends StatelessWidget {
                   ? Row(children: [Expanded(child: details), const SizedBox(width: 40), artwork])
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [details, SizedBox(height: compactPhone ? 10 : 20), artwork],
+                      children: [details, SizedBox(height: compactPhone ? 10 : 20), Center(child: artwork)],
                     ),
         ),
         Padding(

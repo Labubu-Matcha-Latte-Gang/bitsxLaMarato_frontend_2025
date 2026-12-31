@@ -3,9 +3,12 @@ import 'package:bitsxlamarato_frontend_2025/demo/demo_data.dart';
 import 'package:bitsxlamarato_frontend_2025/domain/activity_registry.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/catalogue_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/memory_page.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sorting.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/stroop.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sudoku_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/wordle_page.dart';
 import 'package:bitsxlamarato_frontend_2025/models/activity_models.dart';
+import 'package:bitsxlamarato_frontend_2025/routing/page_transition.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
@@ -13,6 +16,7 @@ import 'package:bitsxlamarato_frontend_2025/theme/type.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/ns_dialog.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/shell/patient_shell.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/state_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,18 +52,40 @@ void main() {
   setUp(() => SessionManager.configure(secureStore: InMemorySecureStore()));
   tearDown(SessionManager.leaveDemo);
 
-  test('every playable registry entry resolves to its registered patient route', () {
+  testWidgets('every playable registry entry has a route that builds its game',
+      (tester) async {
+    SessionManager.enterDemo({'name': 'Demo', 'user_type': 'patient'});
+    final state = AppState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    const pages = {
+      '/activities/memory-animals': MemoryPage,
+      '/activities/memory-monuments': MemoryPage,
+      '/activities/sudoku': SudokuPage,
+      '/activities/wordle': WordlePage,
+      // The old pages until T29b and T30.
+      '/activities/sorting': SortingActivityPage,
+      '/tests/stroop': SroopTestPage,
+    };
     for (final entry in allRegisteredActivities) {
       if (!entry.available) {
         expect(entry.route, isNull, reason: entry.displayName);
         continue;
       }
-      final route = entry.route!;
-      expect(resolveRoute(route, SessionKind.demoPatient, respondedToday: true),
-          route, reason: entry.displayName);
-      expect(resolveRoute(route, SessionKind.patient, respondedToday: true),
-          route, reason: entry.displayName);
+      final route = buildRoute(RouteSettings(name: entry.route), state, calm: true)
+          as NsPageRoute<dynamic>;
+      expect(route.settings.name, entry.route, reason: entry.displayName);
+      final page = route.pageBuilder(
+          context, kAlwaysCompleteAnimation, kAlwaysDismissedAnimation);
+      expect(page.runtimeType, pages[Uri.parse(entry.route!).path],
+          reason: entry.displayName);
     }
+  });
+
+  testWidgets('an empty list from the server leaves a state box', (tester) async {
+    await _open(tester, load: () async => []);
+    expect(find.byType(StateBox), findsOneWidget);
   });
 
   for (final scale in [1.0, 2.0]) {
