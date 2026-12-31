@@ -1,6 +1,7 @@
 // The two bars over the landing: logo, language and theme above, the dock of
 // places and the next button below.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import '../../../app_state.dart';
 import '../../../l10n/landing_strings.dart';
@@ -244,10 +245,21 @@ class LandingDock extends StatelessWidget {
               ? [
                   segments,
                   Expanded(
-                    child: Align(
-                        alignment: Alignment.centerRight,
-                        heightFactor: 1,
-                        child: nextButton),
+                    // As in the design, a name too long for the room left
+                    // runs into the margin instead of being cut off.
+                    child: LayoutBuilder(
+                      builder: (context, box) => OverflowBox(
+                        alignment: Alignment.centerLeft,
+                        minWidth: box.maxWidth,
+                        maxWidth: box.maxWidth + side,
+                        fit: OverflowBoxFit.deferToChild,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [Flexible(child: nextButton)],
+                        ),
+                      ),
+                    ),
                   ),
                 ]
               : [
