@@ -88,13 +88,12 @@ class ChartPanel extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final phone = size.width < NsWidth.tablet;
     final tiny = phone && size.height <= NsHeight.recoFanHiddenMax;
-    final shortNarrow = size.width < NsWidth.twoColumns &&
-        size.height <= NsHeight.shortNarrowMax;
+    final shortPhone = phone && size.height <= NsHeight.shortNarrowMax;
     final shortWide = size.width >= NsWidth.twoColumns &&
         size.height <= NsHeight.shortWideMax;
     final lowest = tiny
         ? 112.0
-        : shortNarrow
+        : shortPhone
             ? 150.0
             : shortWide
                 ? 140.0
@@ -104,7 +103,6 @@ class ChartPanel extends StatelessWidget {
     final chips = [
       for (final (i, name) in series.indexed)
         NsChip(name,
-            dense: true,
             pressed: i == selected,
             onPressed: () => onSelected(i)),
     ];
@@ -124,12 +122,17 @@ class ChartPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            NsButton(
-              table ? 'Gràfic' : 'Taula',
-              kind: NsButtonKind.text,
-              icon: table ? NsIcon.up : NsIcon.grid,
-              minHeight: 44,
-              onPressed: onTable,
+            // On phones its padding hangs into the margin, so the words
+            // end at the content's edge (L527).
+            Transform.translate(
+              offset: Offset(phone ? 10 : 0, 0),
+              child: NsButton(
+                table ? 'Gràfic' : 'Taula',
+                kind: NsButtonKind.text,
+                icon: table ? NsIcon.up : NsIcon.grid,
+                minHeight: 44,
+                onPressed: onTable,
+              ),
             ),
           ],
         ),
@@ -140,15 +143,19 @@ class ChartPanel extends StatelessWidget {
           explicitChildNodes: true,
           label: seriesLabel,
           child: phone
-              // One row that scrolls sideways.
-              ? SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
-                    for (final (i, chip) in chips.indexed) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      chip,
-                    ],
-                  ]),
+              // One row that scrolls sideways, out to the screen's edges.
+              ? _Bleed(
+                  by: 20,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(children: [
+                      for (final (i, chip) in chips.indexed) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        chip,
+                      ],
+                    ]),
+                  ),
                 )
               : Wrap(spacing: 8, runSpacing: 8, children: chips),
         ),
@@ -160,25 +167,65 @@ class ChartPanel extends StatelessWidget {
       ],
     );
 
-    return CustomScrollView(slivers: [
-      SliverToBoxAdapter(child: head),
-      if (table)
-        SliverToBoxAdapter(
-          child: DoctorTable(
-              label: tableLabel, header: header, rows: rows, rowPadding: 9),
-        )
-      else
-        SliverLayoutBuilder(
-          builder: (context, sliver) => SliverToBoxAdapter(
-            child: SizedBox(
-              height: math.max(lowest,
-                  sliver.viewportMainAxisExtent - sliver.precedingScrollExtent),
-              child: chart,
+    // The chips and the button's focus ring reach into the page's margins,
+    // which the scroll view's own clip would cut off.
+    return ClipRect(
+      clipper: const _IntoMargins(),
+      child: CustomScrollView(clipBehavior: Clip.none, slivers: [
+        SliverToBoxAdapter(child: head),
+        if (table)
+          SliverToBoxAdapter(
+            child: DoctorTable(
+                label: tableLabel, header: header, rows: rows, rowPadding: 9),
+          )
+        else
+          SliverLayoutBuilder(
+            builder: (context, sliver) => SliverToBoxAdapter(
+              child: SizedBox(
+                height: math.max(
+                    lowest,
+                    sliver.viewportMainAxisExtent -
+                        sliver.precedingScrollExtent),
+                child: chart,
+              ),
             ),
           ),
-        ),
-    ]);
+      ]),
+    );
   }
+}
+
+/// The box and 20 px beside it, with room for a focus ring above.
+class _IntoMargins extends CustomClipper<Rect> {
+  const _IntoMargins();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-20, -6, size.width + 20, size.height);
+
+  @override
+  bool shouldReclip(_IntoMargins oldClipper) => false;
+}
+
+/// Lets [child] reach [by] beyond the box on both sides.
+class _Bleed extends StatelessWidget {
+  const _Bleed({required this.by, required this.child});
+
+  final double by;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => SizedBox(
+          // A chip is 44 px high, more with larger text.
+          height: math.max(44, MediaQuery.textScalerOf(context).scale(24) + 18),
+          child: OverflowBox(
+            minWidth: box.maxWidth + 2 * by,
+            maxWidth: box.maxWidth + 2 * by,
+            child: child,
+          ),
+        ),
+      );
 }
 
 /// Weekly points, overall and by area.

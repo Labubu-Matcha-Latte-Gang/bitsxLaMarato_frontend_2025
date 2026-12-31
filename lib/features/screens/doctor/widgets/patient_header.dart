@@ -14,23 +14,28 @@ const headerOutdent = 12.0;
 
 /// A heading that takes focus after a page change.
 class PatientHeading extends StatelessWidget {
-  const PatientHeading(this.text, {super.key, this.end = 0});
+  const PatientHeading(this.text,
+      {super.key, this.end = 0, this.page = false});
 
   final String text;
 
   /// Room to keep free at the right.
   final double end;
 
+  /// Over a page without the patient's header: the size of every page's title.
+  final bool page;
+
   @override
   Widget build(BuildContext context) {
-    final size = detailTitleSize(MediaQuery.sizeOf(context));
+    final window = MediaQuery.sizeOf(context);
+    final size = page ? doctorTitleSize(window) : detailTitleSize(window);
     return Padding(
       padding: EdgeInsets.only(right: end),
       child: Semantics(
         header: true,
         child: Focus(
           child: Text(text,
-              style: nsText(size, 650, height: 48 / size, tracking: -.026)
+              style: nsText(size, 650, height: page ? 1.2 : 48 / size, tracking: -.026)
                   .copyWith(color: NsColors.of(context).ink)),
         ),
       ),
@@ -89,7 +94,11 @@ class PatientHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
-        const SizedBox(height: 10),
+        SizedBox(
+            height: size.width < NsWidth.tablet &&
+                    size.height <= NsHeight.shortNarrowMax
+                ? 6
+                : 10),
         Padding(
           padding: const EdgeInsets.only(left: headerOutdent),
           child: actions,
@@ -159,13 +168,13 @@ class PatientHeader extends StatelessWidget {
   Widget _actions(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < NsWidth.tablet;
     NsButton button(String label, NsIcon icon, VoidCallback onPressed,
-            {bool fill = false}) =>
+            {bool fill = false, double side = 10}) =>
         NsButton(
           label,
           kind: fill ? NsButtonKind.fill : NsButtonKind.line,
           icon: icon,
           onPressed: onPressed,
-          sidePadding: phone ? 10 : 18,
+          sidePadding: phone ? side : 18,
           textSize: phone ? 15 : null,
           minHeight: phone ? 44 : null,
           iconGap: phone ? 6 : null,
@@ -190,14 +199,21 @@ class PatientHeader extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final first = natural('Codi QR'), second = natural('Descarrega l’informe');
       final spare = box.maxWidth - 10 - first - second;
-      if (spare < 0) {
+      // A little too wide gives up padding before it gives up the row.
+      final side = spare < 0 ? 10 + spare / 4 : 10.0;
+      if (side < 8) {
         return Wrap(spacing: 10, runSpacing: 10, children: [qr, report]);
       }
-      final width = math.min(box.maxWidth, first + spare / 2);
+      final width = math.min(box.maxWidth,
+          spare < 0 ? first - 2 * (10 - side) : first + spare / 2);
       return Row(children: [
-        SizedBox(width: width, child: qr),
+        SizedBox(
+            width: width,
+            child: button('Codi QR', NsIcon.qr, onQr!, side: side)),
         const SizedBox(width: 10),
-        Expanded(child: report),
+        Expanded(
+            child: button('Descarrega l’informe', NsIcon.doc, onReport!,
+                fill: true, side: side)),
       ]);
     });
   }

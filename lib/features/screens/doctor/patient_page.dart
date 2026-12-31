@@ -11,6 +11,7 @@ import '../../../services/api_service.dart';
 import '../../../services/patient_repository.dart';
 import '../../../services/session_manager.dart';
 import '../../../theme/tokens.dart';
+import '../../../theme/type.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/ns_tabs.dart';
 import '../../../widgets/shell/doctor_shell.dart';
@@ -188,7 +189,7 @@ class _PatientPageState extends State<PatientPage> {
 
     if (failed) {
       return page([
-        inset(const PatientHeading('Detall del pacient')),
+        inset(const PatientHeading('Detall del pacient', page: true)),
         inset(StateBox(
           error: true,
           title: 'No s’ha pogut carregar el pacient',
@@ -206,15 +207,14 @@ class _PatientPageState extends State<PatientPage> {
     if (entry == null || data == null) {
       return page([
         if (entry == null)
-          inset(const PatientHeading('Detall del pacient'))
+          inset(const PatientHeading('Detall del pacient', page: true))
         else
           PatientHeader(profile: entry.profile, onBack: _back),
         const SizedBox(height: 12),
         inset(Semantics(
           liveRegion: true,
           child: Text('S’està carregant el pacient…',
-              style: DefaultTextStyle.of(context)
-                  .style
+              style: nsText(16, 400, height: 1.5)
                   .copyWith(color: NsColors.of(context).ink2)),
         )),
         const SizedBox(height: 24),
@@ -222,12 +222,25 @@ class _PatientPageState extends State<PatientPage> {
       ]);
     }
 
+    final phone = size.width < NsWidth.tablet;
+    // A short phone (L563) and a short wide window (L567) sit tighter.
+    final shortPhone = phone && size.height <= NsHeight.shortNarrowMax;
+    final shortWide = size.width >= NsWidth.twoColumns &&
+        size.height <= NsHeight.shortWideMax;
+    final headerGap = SizedBox(
+        height: shortWide
+            ? 4
+            : shortPhone
+                ? 6
+                : 12);
+
     final now = widget.now();
     final summary = summarizePatientData(data, now: now);
     final profile = data.patient.email.isEmpty ? entry.profile : data.patient;
     if (!summary.hasAnyActivity) {
       return page([
         PatientHeader(profile: profile, onBack: _back),
+        headerGap,
         inset(const StateBox(
           muted: true,
           title: 'Encara no hi ha dades',
@@ -237,11 +250,6 @@ class _PatientPageState extends State<PatientPage> {
       ]);
     }
 
-    final phone = size.width < NsWidth.tablet;
-    final shortNarrow = size.width < NsWidth.twoColumns &&
-        size.height <= NsHeight.shortNarrowMax;
-    final shortWide = size.width >= NsWidth.twoColumns &&
-        size.height <= NsHeight.shortWideMax;
     return page(
       [
         PatientHeader(
@@ -251,12 +259,7 @@ class _PatientPageState extends State<PatientPage> {
           onQr: () {},
           onReport: () {},
         ),
-        SizedBox(
-            height: shortWide
-                ? 4
-                : shortNarrow
-                    ? 6
-                    : 12),
+        headerGap,
         inset(PatientSummaryView(summary: summary, now: now)),
         inset(NsTabs<PatientTab>(
           label: 'Dades del pacient',
@@ -272,7 +275,7 @@ class _PatientPageState extends State<PatientPage> {
           padding: EdgeInsets.only(
               top: shortWide
                   ? 10
-                  : shortNarrow
+                  : shortPhone
                       ? 8
                       : phone
                           ? 12

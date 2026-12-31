@@ -52,22 +52,30 @@ class _DoctorTableState extends State<DoctorTable> {
         .copyWith(
             color: c.ink,
             fontFeatures: const [FontFeature.tabularFigures()]);
-    double width(String text, bool strong) => (TextPainter(
-          text: TextSpan(text: text, style: style(strong)),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-        )..layout())
-            .width;
+    // The width of a text set on one line, or of its longest word.
+    double width(String text, bool strong, {required bool wrapped}) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style(strong)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final result =
+          wrapped ? painter.minIntrinsicWidth : painter.maxIntrinsicWidth;
+      painter.dispose();
+      return result;
+    }
+
     final all = [widget.header, ...widget.rows];
-    // Spare room goes to the columns in proportion to their widest text, as an
-    // HTML table shares it out.
-    final widest = [
-      for (var i = 0; i < widget.header.length; i++)
-        [
-          for (final (r, row) in all.indexed) width(row[i], r == 0 || i == 0),
-        ].reduce((a, b) => a > b ? a : b) +
-            14,
-    ];
+    List<double> columns({required bool wrapped}) => [
+          for (var i = 0; i < widget.header.length; i++)
+            [
+              for (final (r, row) in all.indexed)
+                width(row[i], r == 0 || i == 0, wrapped: wrapped),
+            ].reduce((a, b) => a > b ? a : b).ceilToDouble() +
+                14,
+        ];
+    final widest = columns(wrapped: false);
+    final narrowest = columns(wrapped: true);
     TableRow line(List<String> cells, bool head) => TableRow(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: c.line)),
@@ -102,18 +110,16 @@ class _DoctorTableState extends State<DoctorTable> {
               builder: (context, box) => SingleChildScrollView(
                 controller: _scroll,
                 scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: box.maxWidth),
-                  child: Table(
-                    columnWidths: {
-                      for (final (i, w) in widest.indexed)
-                        i: IntrinsicColumnWidth(flex: w),
-                    },
-                    children: [
-                      line(widget.header, true),
-                      for (final row in widget.rows) line(row, false),
-                    ],
-                  ),
+                child: Table(
+                  columnWidths: {
+                    for (final (i, w)
+                        in _share(narrowest, widest, box.maxWidth).indexed)
+                      i: FixedColumnWidth(w),
+                  },
+                  children: [
+                    line(widget.header, true),
+                    for (final row in widget.rows) line(row, false),
+                  ],
                 ),
               ),
             ),
@@ -122,4 +128,18 @@ class _DoctorTableState extends State<DoctorTable> {
       ),
     );
   }
+}
+
+/// The column widths an HTML table takes in [room]: spare room is shared in
+/// proportion to the widest texts; without it the columns wrap, down to their
+/// longest words.
+List<double> _share(List<double> narrowest, List<double> widest, double room) {
+  double sum(List<double> values) => values.fold(0, (a, b) => a + b);
+  final low = sum(narrowest), high = sum(widest);
+  if (high <= room) return [for (final w in widest) w * room / high];
+  if (low >= room) return narrowest;
+  final part = (room - low) / (high - low);
+  return [
+    for (final (i, w) in narrowest.indexed) w + (widest[i] - w) * part,
+  ];
 }

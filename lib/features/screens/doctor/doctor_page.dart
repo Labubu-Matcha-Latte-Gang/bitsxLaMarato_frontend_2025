@@ -240,8 +240,9 @@ class _DoctorPageState extends State<DoctorPage> {
           ),
           if (selected.isNotEmpty)
             Padding(
+              // 16 px above the page's own padding, as a sticky bar stands.
               padding: EdgeInsets.fromLTRB(
-                  padding.left, 0, padding.right, 16),
+                  padding.left, 0, padding.right, 16 + padding.bottom),
               child: _compareBar(context, selected),
             ),
         ],

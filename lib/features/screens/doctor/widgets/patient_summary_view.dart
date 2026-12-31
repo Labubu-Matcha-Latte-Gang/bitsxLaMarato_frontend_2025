@@ -25,9 +25,9 @@ class PatientSummaryView extends StatelessWidget {
     final landscape = size.width >= NsWidth.landscapePhone &&
         size.width < NsWidth.twoColumns &&
         size.height <= NsHeight.landscapePhoneMax;
-    final sentenceSize = shortWide
-        ? 17.0
-        : phone || landscape
+    // The design's later rules win over its short wide ones, so a short wide
+    // window keeps the large sentence and the wide gaps (L405-407).
+    final sentenceSize = phone || landscape
             ? 16.0
             : 19.0;
     final last = summary.lastActivity;
@@ -81,7 +81,7 @@ class PatientSummaryView extends StatelessWidget {
           // As wide as the facts, and never so wide that no sentence fits.
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: box.maxWidth * .65),
-            child: Wrap(spacing: 28, runSpacing: 8, children: facts),
+            child: Wrap(spacing: 48, runSpacing: 10, children: facts),
           ),
         ]),
       );
@@ -111,9 +111,7 @@ class PatientSummaryView extends StatelessWidget {
       explicitChildNodes: true,
       label: 'Resum',
       child: Container(
-        padding: shortWide
-            ? const EdgeInsets.fromLTRB(0, 6, 0, 4)
-            : phone
+        padding: phone
                 ? const EdgeInsets.fromLTRB(0, 8, 0, 10)
                 : landscape
                     ? const EdgeInsets.symmetric(vertical: 6)
@@ -191,9 +189,12 @@ class PatientSummaryView extends StatelessWidget {
     final phone = MediaQuery.sizeOf(context).width < NsWidth.tablet;
     final gap = SizedBox(width: phone ? 8 : 12);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Text('$score',
-          style: nsText(20, 650, height: 1.5)
-              .copyWith(color: c.ink, fontFeatures: tabular)),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 30),
+        child: Text('$score',
+            style: nsText(20, 650, height: 1.5)
+                .copyWith(color: c.ink, fontFeatures: tabular)),
+      ),
       gap,
       // The row's picture, scaled into 36 of its 44 px.
       SizedBox(
