@@ -138,7 +138,13 @@ class _GameFrameState extends State<GameFrame> {
     final progress = widget.progress;
     final done = progress?.call().clamp(0.0, 1.0);
     return Padding(
-      padding: EdgeInsets.only(bottom: _shortPhone(window) ? 10 : 18),
+      padding: EdgeInsets.only(
+          bottom: _shortPhone(window)
+              ? 10
+              : window.width >= NsWidth.twoColumns &&
+                      window.height <= NsHeight.shortWideMax
+                  ? 8
+                  : 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -186,8 +192,15 @@ class _GameFrameState extends State<GameFrame> {
     final c = NsColors.of(context);
     final window = MediaQuery.sizeOf(context);
     final phone = _phone(window);
-    final top = phone ? 8.0 : 12.0, bottom = phone ? 10.0 : 16.0;
-    final width = (window.width - 40).clamp(0.0, 1120.0);
+    // With the window wide enough for the sidebar the design pads more.
+    final wide = window.width >= NsWidth.sidebar;
+    final top = phone
+        ? 8.0
+        : wide
+            ? 16.0
+            : 12.0;
+    final bottom = phone ? 10.0 : 16.0;
+    final width = (window.width - (wide ? 96 : 40)).clamp(0.0, 1120.0);
     final side = (window.width - width) / 2;
     return CustomScrollView(
       slivers: [

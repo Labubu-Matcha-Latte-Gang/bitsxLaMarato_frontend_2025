@@ -11,6 +11,7 @@ import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/icons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/ns_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -404,6 +405,7 @@ void main() {
         expect(tester.getSize(send).width, width);
         expect(tester.getSize(again).width, width);
         expect(tester.getSize(send).height, greaterThanOrEqualTo(60));
+        expect(tester.getSize(again).height, 60);
         expect(tester.getTopLeft(again).dy - tester.getBottomLeft(send).dy, 10);
         await _end(tester);
       });
@@ -595,6 +597,53 @@ void main() {
           tester.state<ScrollableState>(find.byType(Scrollable)).position
               .maxScrollExtent,
           0);
+    });
+
+    testWidgets('the gap under the statistics', (tester) async {
+      addTearDown(tester.view.reset);
+      for (final (size, gap) in const [
+        (Size(1440, 900), 18.0),
+        (Size(1366, 650), 8.0),
+        (Size(360, 740), 10.0),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(_gameApp(GameFrame(
+          title: 'T',
+          level: 'L',
+          stats: () => const [('Temps', '1')],
+          builder: (_, __) => const SizedBox(key: Key('board'), height: 1000),
+        )));
+        expect(
+            tester.getTopLeft(find.byKey(const Key('board'))).dy -
+                tester.getBottomLeft(find.byType(GameStats)).dy,
+            gap,
+            reason: '$size');
+      }
+    });
+
+    testWidgets('the content keeps the margins of the design', (tester) async {
+      addTearDown(tester.view.reset);
+      // Window, then left edge, top and width of the content.
+      const margins = [
+        (Size(1440, 900), 160.0, 16.0, 1120.0),
+        (Size(844, 390), 48.0, 16.0, 748.0),
+        (Size(768, 1024), 20.0, 12.0, 728.0),
+        (Size(360, 740), 20.0, 8.0, 320.0),
+      ];
+      for (final (size, x, y, width) in margins) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(_gameApp(playing()));
+        await _settle(tester);
+        final back = find.byWidgetPredicate(
+            (w) => w is NsIconButton && w.icon == NsIcon.back);
+        expect(tester.getTopLeft(back), Offset(x, y), reason: '$size');
+        expect(tester.getSize(find.byType(GameStats)).width, width,
+            reason: '$size');
+      }
     });
 
     for (final scale in [1.0, 2.0]) {
