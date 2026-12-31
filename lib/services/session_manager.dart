@@ -332,6 +332,27 @@ class SessionManager {
     return isTokenExpired(token, tolerance: tolerance);
   }
 
+  /// The account [token] belongs to (its `sub` claim). It stays when the token
+  /// is refreshed. Null for a token without one, the demo's included.
+  static String? subjectOf(String? token) {
+    try {
+      final payload = base64Url.normalize(token!.split('.')[1]);
+      final claims = json.decode(utf8.decode(base64Url.decode(payload)));
+      return (claims as Map)['sub']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [subjectOf] the stored token.
+  static Future<String?> storedSubject() async {
+    try {
+      return subjectOf(await getToken());
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> _persistExpiryFromToken(String token) async {
     try {
       final expiry = _extractExpiry(token);

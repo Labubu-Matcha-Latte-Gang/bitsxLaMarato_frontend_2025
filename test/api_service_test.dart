@@ -518,4 +518,75 @@ void main() {
     expect(response.status, 'done');
     expect(response.transcription, 'hello world');
   });
+
+  group('a repeated request after a 401', () {
+    String jwt(Map<String, Object> claims) =>
+        'h.${base64Url.encode(utf8.encode(jsonEncode(claims)))}.s';
+
+    // Answers the first list request 401, after [between] ran; the refresh
+    // returns [refreshed].
+    Future<List<String>> run({
+      required String first,
+      required String refreshed,
+      Future<void> Function()? between,
+      required Matcher outcome,
+    }) async {
+      final sent = <String>[];
+      await SessionManager.saveToken(first);
+      ApiService.configure(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/user/login')) {
+            return http.Response(
+                jsonEncode(
+                    {'access_token': refreshed, 'role': {}, 'user': {}}),
+                200);
+          }
+          sent.add(request.headers['Authorization']!);
+          if (sent.length > 1) return http.Response('[]', 200);
+          await between?.call();
+          return http.Response('{}', 401);
+        }),
+      );
+      await expectLater(ApiService.listActivities(), outcome);
+      return sent;
+    }
+
+    final changed = throwsA(isA<ApiException>().having((e) => e.message,
+        'message', 'La sessió ha canviat durant la sol·licitud.'));
+
+    test('is not sent when another account signed in meanwhile', () async {
+      final other = jwt({'sub': 'b'});
+      final sent = await run(
+        first: jwt({'sub': 'a'}),
+        refreshed: other,
+        between: () async => SessionManager.saveToken(other),
+        outcome: changed,
+      );
+      expect(sent, ['Bearer ${jwt({'sub': 'a'})}']);
+    });
+
+    test('goes out with the refreshed token of the same account', () async {
+      final next = jwt({'sub': 'a', 'n': 2});
+      final sent = await run(
+          first: jwt({'sub': 'a'}), refreshed: next, outcome: completes);
+      expect(sent.last, 'Bearer $next');
+      expect(sent, hasLength(2));
+    });
+
+    test('goes out as before with tokens that name no account', () async {
+      final sent =
+          await run(first: 'old', refreshed: 'new', outcome: completes);
+      expect(sent, ['Bearer old', 'Bearer new']);
+    });
+
+    test('is not even sent once when the first refresh changes the account',
+        () async {
+      final sent = await run(
+        first: jwt({'sub': 'a', 'exp': 1}),
+        refreshed: jwt({'sub': 'b'}),
+        outcome: changed,
+      );
+      expect(sent, isEmpty);
+    });
+  });
 }

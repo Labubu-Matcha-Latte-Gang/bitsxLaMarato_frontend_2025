@@ -1130,10 +1130,12 @@ class ApiService {
   }) async {
     final client = _sharedClient;
     final wasDemo = SessionManager.isDemo;
+    final account = await SessionManager.storedSubject();
     var token = await _requireValidAccessToken();
     if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
       throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
     }
+    _requireSameAccount(account, token);
     var response = await requestFn(token, client);
     if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
       throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
@@ -1142,10 +1144,12 @@ class ApiService {
       return response;
     }
 
+    final used = SessionManager.subjectOf(token);
     token = await _refreshAccessToken();
     if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
       throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
     }
+    _requireSameAccount(used, token);
     response = await requestFn(token, client);
     if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
       throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
@@ -1158,6 +1162,15 @@ class ApiService {
       );
     }
     return response;
+  }
+
+  // Signing in as another account keeps the client, so the token tells. One
+  // without an account claim is not judged.
+  static void _requireSameAccount(String? account, String token) {
+    final next = SessionManager.subjectOf(token);
+    if (account != null && next != null && account != next) {
+      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    }
   }
 
   static Future<String> _requireValidAccessToken() async {

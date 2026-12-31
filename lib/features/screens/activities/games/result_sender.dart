@@ -1,6 +1,4 @@
 // Sending the result of one finished game.
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import '../../../../models/activity_models.dart';
@@ -28,7 +26,7 @@ class ResultSender extends ValueNotifier<SendState> {
   })  : _id = id,
         _kind = SessionManager.kind.value,
         _email = SessionManager.profile.value?['email'],
-        _account = _tokenSubject(),
+        _account = SessionManager.storedSubject(),
         super(SendState.sending) {
     _run();
   }
@@ -59,26 +57,13 @@ class ResultSender extends ValueNotifier<SendState> {
 
   Future<bool> _sameSession() async {
     final account = await _account;
-    final current = await _tokenSubject();
+    final current = await SessionManager.storedSubject();
     if (SessionManager.kind.value != _kind ||
         SessionManager.profile.value?['email'] != _email ||
         current != account) {
       _end();
     }
     return !_over;
-  }
-
-  // The account a token belongs to. It stays when the token is refreshed, and
-  // changes before the new profile is saved. Null for the demo's token.
-  static Future<String?> _tokenSubject() async {
-    try {
-      final token = await SessionManager.getToken();
-      final payload = base64Url.normalize(token!.split('.')[1]);
-      final claims = json.decode(utf8.decode(base64Url.decode(payload)));
-      return (claims as Map)['sub']?.toString();
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<void> _run() async {
