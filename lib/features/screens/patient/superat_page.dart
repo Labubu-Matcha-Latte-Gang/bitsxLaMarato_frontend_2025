@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../models/flashcard_models.dart';
 import '../../../qa/qa.dart';
@@ -97,7 +98,9 @@ class _SuperatPageState extends State<SuperatPage> {
           ),
         );
 
-    final Widget body;
+    Widget? body;
+    Widget? face;
+    Widget? footer;
     if (_loading) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,37 +136,66 @@ class _SuperatPageState extends State<SuperatPage> {
         ],
       );
     } else {
-      body = Column(
+      face = Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: TweenAnimationBuilder<double>(
+            duration: calm(context) ? Duration.zero : NsDuration.flipCard,
+            curve: NsCurve.turn,
+            tween: Tween(end: _back ? 1 : 0),
+            builder: (context, amount, _) {
+              final showBack = amount >= .5;
+              final angle = math.pi * (showBack ? 1 - amount : -amount);
+              return Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 1 / 1600)
+                  ..rotateY(angle),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(NsRadius.l),
+                    border: Border.all(color: colors.line),
+                    color: showBack ? colors.accentSoft : colors.surface,
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Both faces are laid out, so the card has the height of
+                      // the taller one. Not Visibility: in Flutter 3.27 it does
+                      // not tell the screen reader when a face comes back.
+                      for (final side in [false, true])
+                        IgnorePointer(
+                          ignoring: side != showBack,
+                          child: ExcludeFocus(
+                            excluding: side != showBack,
+                            child: ExcludeSemantics(
+                              excluding: side != showBack,
+                              child: Opacity(
+                                opacity: side == showBack ? 1 : 0,
+                                child: _RecommendationFace(
+                                  card: card,
+                                  back: side,
+                                  compactPhone: compactPhone,
+                                  shortDesktop: shortDesktop,
+                                  tightDesktop: tightDesktop,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      footer = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: TweenAnimationBuilder<double>(
-                duration: calm(context) ? Duration.zero : NsDuration.flipCard,
-                curve: NsCurve.turn,
-                tween: Tween(end: _back ? 1 : 0),
-                builder: (context, amount, _) {
-                  final showBack = amount >= .5;
-                  final angle = math.pi * (showBack ? 1 - amount : -amount);
-                  return Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 1 / 1600)
-                      ..rotateY(angle),
-                    child: _RecommendationFace(
-                      card: card,
-                      back: showBack,
-                      compactPhone: compactPhone,
-                      shortDesktop: shortDesktop,
-                      tightDesktop: tightDesktop,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
           SizedBox(height: tightDesktop ? 8 : compactPhone ? 10 : 16),
           Center(
             child: NsButton(
@@ -228,12 +260,13 @@ class _SuperatPageState extends State<SuperatPage> {
                 constraints: BoxConstraints(minHeight: math.max(0.0, remaining)),
                 child: Padding(
                   padding: EdgeInsets.only(bottom: bottom),
-                  child: Align(
-                    alignment: !_failed && !_loading && card != null
-                        ? Alignment.center
-                        : Alignment.topCenter,
-                    child: wrap(body),
-                  ),
+                  child: face == null
+                      ? Align(alignment: Alignment.topCenter, child: wrap(body!))
+                      : wrap(_CardLayout(
+                          minHeight: math.max(0.0, remaining - bottom),
+                          face: face,
+                          footer: footer!,
+                        )),
                 ),
               ),
             );
@@ -242,6 +275,69 @@ class _SuperatPageState extends State<SuperatPage> {
       ],
     );
   }
+}
+
+/// Positions the card between the heading and a footer pinned to the content bottom.
+/// Both children keep their natural height, so a short viewport can scroll.
+class _CardLayout extends MultiChildRenderObjectWidget {
+  _CardLayout({
+    required this.minHeight,
+    required Widget face,
+    required Widget footer,
+  }) : super(children: [face, footer]);
+
+  final double minHeight;
+
+  @override
+  _RenderCardLayout createRenderObject(BuildContext context) => _RenderCardLayout(minHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderCardLayout renderObject) {
+    renderObject.minHeight = minHeight;
+  }
+}
+
+class _CardParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderCardLayout extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _CardParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _CardParentData> {
+  _RenderCardLayout(this._minHeight);
+
+  double _minHeight;
+
+  set minHeight(double value) {
+    if (_minHeight == value) return;
+    _minHeight = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _CardParentData) child.parentData = _CardParentData();
+  }
+
+  @override
+  void performLayout() {
+    final face = firstChild!;
+    final footer = lastChild!;
+    final childConstraints = BoxConstraints.tightFor(width: constraints.maxWidth);
+    face.layout(childConstraints, parentUsesSize: true);
+    footer.layout(childConstraints, parentUsesSize: true);
+    final occupied = face.size.height + footer.size.height;
+    size = constraints.constrain(Size(constraints.maxWidth, math.max(_minHeight, occupied)));
+    (face.parentData! as _CardParentData).offset =
+        Offset(0, (size.height - occupied) / 2);
+    (footer.parentData! as _CardParentData).offset =
+        Offset(0, size.height - footer.size.height);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 class _RecommendationFace extends StatelessWidget {
@@ -286,20 +382,20 @@ class _RecommendationFace extends StatelessWidget {
             ? const EdgeInsets.symmetric(vertical: 12, horizontal: 32)
             : shortDesktop
                 ? const EdgeInsets.symmetric(vertical: 24, horizontal: 40)
-                : EdgeInsets.all((size.width * .04).clamp(24.0, 48.0));
+                : size.width < 600
+                    ? const EdgeInsets.all(20)
+                    : EdgeInsets.all((size.width * .04).clamp(24.0, 48.0));
     final gap = compactPhone || tightDesktop ? 6.0 : 14.0;
     final total = card.cognitiveAreas.fold(0.0, (sum, area) => sum + area.percentage);
+    final cardWidth = math.min(760.0, size.width - (size.width >= 840 ? 212 : 40));
+    final compactBars =
+        cardWidth - padding.horizontal < 10 * MediaQuery.textScalerOf(context).scale(18) + 72;
     final body = nsText(compactPhone ? 16 : 18, 400, height: compactPhone ? 1.4 : 1.5)
         .copyWith(color: colors.ink);
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(minHeight: minHeight),
       padding: padding,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(NsRadius.l),
-        border: Border.all(color: colors.line),
-        color: back ? colors.accentSoft : colors.surface,
-      ),
       alignment: AlignmentDirectional.centerStart,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -327,7 +423,9 @@ class _RecommendationFace extends StatelessWidget {
               for (final (i, area) in card.cognitiveAreas.indexed) ...[
                 if (i > 0) SizedBox(height: compactPhone ? 6 : tightDesktop ? 8 : 14),
                 _AreaShare(
+                  index: i,
                   name: _areaName(area.name),
+                  stacked: compactBars,
                   value: total > 0 ? area.percentage / total : area.percentage / 100,
                 ),
               ],
@@ -340,18 +438,29 @@ class _RecommendationFace extends StatelessWidget {
 }
 
 class _AreaShare extends StatelessWidget {
-  const _AreaShare({required this.name, required this.value});
+  const _AreaShare({
+    required this.index,
+    required this.name,
+    required this.value,
+    required this.stacked,
+  });
 
+  final int index;
   final String name;
   final double value;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
     final colors = NsColors.of(context);
+    // Spec 3.2: the bars grow from zero, each 70 ms after the one above.
+    final delay = Duration(milliseconds: 70 * index);
+    final duration = NsDuration.areaBar + delay;
     final bar = TweenAnimationBuilder<double>(
-      duration: calm(context) ? Duration.zero : NsDuration.areaBar,
-      curve: NsCurve.out,
-      tween: Tween(end: value.clamp(0.0, 1.0)),
+      duration: calm(context) ? Duration.zero : duration,
+      curve: Interval(delay.inMilliseconds / duration.inMilliseconds, 1,
+          curve: NsCurve.out),
+      tween: Tween(begin: 0, end: value.clamp(0.0, 1.0)),
       builder: (context, fraction, _) => Container(
         height: 10,
         alignment: AlignmentDirectional.centerStart,
@@ -368,25 +477,21 @@ class _AreaShare extends StatelessWidget {
     final number = Text('${(100 * value).toStringAsFixed(0)}%',
         textAlign: TextAlign.end,
         style: nsText(18, 650, height: 1.5).copyWith(color: colors.ink));
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = MediaQuery.textScalerOf(context).scale(18);
-        final title = Text(name, style: nsText(18, 400, height: 1.5).copyWith(color: colors.ink));
-        if (constraints.maxWidth < 10 * size + 72) {
-          return Column(children: [
-            Row(children: [Expanded(child: title), number]),
-            const SizedBox(height: 4),
-            bar,
-          ]);
-        }
-        return Row(children: [
-          SizedBox(width: 7 * size, child: title),
-          const SizedBox(width: 12),
-          Expanded(child: bar),
-          const SizedBox(width: 12),
-          SizedBox(width: 2.6 * size, child: number),
-        ]);
-      },
-    );
+    final size = MediaQuery.textScalerOf(context).scale(18);
+    final title = Text(name, style: nsText(18, 400, height: 1.5).copyWith(color: colors.ink));
+    if (stacked) {
+      return Column(children: [
+        Row(children: [Expanded(child: title), number]),
+        const SizedBox(height: 4),
+        bar,
+      ]);
+    }
+    return Row(children: [
+      SizedBox(width: 7 * size, child: title),
+      const SizedBox(width: 12),
+      Expanded(child: bar),
+      const SizedBox(width: 12),
+      SizedBox(width: 2.6 * size, child: number),
+    ]);
   }
 }
