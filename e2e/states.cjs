@@ -162,4 +162,13 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  ...['', 'back', 'loading', 'empty'].map((state) => ({
+    name: ['superat', state].filter(Boolean).join('/'),
+    app: state ? `/superat?qa=${state}` : '/superat',
+    role: 'patient',
+    design: ['superat', state].filter(Boolean).join('/'),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];

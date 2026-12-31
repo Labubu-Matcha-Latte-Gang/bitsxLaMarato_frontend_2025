@@ -18,7 +18,7 @@ import '../features/screens/doctor/doctor_home_page.dart';
 import '../features/screens/doctor/doctor_patient_detail_page.dart';
 import '../features/screens/landing/landing_page.dart';
 import '../features/screens/patient/diary_page.dart';
-import '../features/screens/patient/flashcards.dart';
+import '../features/screens/patient/superat_page.dart';
 import '../features/screens/patient/home_page.dart';
 import '../features/screens/patient/qr_generate_page.dart';
 import '../models/activity_models.dart';
@@ -261,7 +261,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       ),
     '/superat' => PatientShell(
         currentRoute: uri.path,
-        child: Flashcards(initialDarkMode: dark),
+        child: const SuperatPage(),
       ),
     '/activities' => PatientShell(
         currentRoute: uri.path,
