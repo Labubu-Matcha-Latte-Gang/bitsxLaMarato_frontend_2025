@@ -13,7 +13,7 @@ import '../features/screens/activities/games/wordle_page.dart';
 import '../features/screens/activities/recommended_page.dart';
 import '../features/screens/auth/auth_page.dart';
 import '../features/screens/doctor/doctor_page.dart';
-import '../features/screens/doctor/doctor_patient_detail_page.dart';
+import '../features/screens/doctor/patient_page.dart';
 import '../features/screens/landing/landing_screen.dart';
 import '../features/screens/patient/diary_page.dart';
 import '../features/screens/patient/superat_page.dart';
@@ -226,14 +226,13 @@ NsPageRoute<dynamic> _routeFor(
 }) {
   return NsPageRoute<dynamic>(
     settings: settings,
-    builder: (_) => _screenFor(uri, settings.arguments, state),
+    builder: (_) => _screenFor(uri),
     direction: direction,
     calm: calm,
   );
 }
 
-Widget _screenFor(Uri uri, Object? arguments, AppState state) {
-  final dark = state.isDark;
+Widget _screenFor(Uri uri) {
   final level = uri.queryParameters['level'];
   return switch (uri.path) {
     '/' ||
@@ -286,10 +285,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
         child: const QrPage(),
       ),
     '/doctor' => const DoctorPage(),
-    '/doctor/patient' => DoctorPatientDetailPage(
-        patientEmail: arguments is String ? arguments : '',
-        initialDarkMode: dark,
-      ),
+    '/doctor/patient' => PatientPage(id: uri.queryParameters['p'] ?? ''),
     _ => const LandingScreen(),
   };
 }

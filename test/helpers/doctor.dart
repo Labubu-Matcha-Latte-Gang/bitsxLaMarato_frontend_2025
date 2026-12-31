@@ -68,6 +68,9 @@ class FakeBackend {
   int open = 0;
   int maxOpen = 0;
 
+  /// A patient's own record in place of the empty one, by id.
+  final records = <String, Map<String, dynamic>>{};
+
   /// A request whose path ends with a key waits for its completer.
   final gates = <String, Completer<void>>{};
 
@@ -135,7 +138,8 @@ class FakeBackend {
     }
     if (path.startsWith('/user/') && path.contains('@')) {
       final id = path.substring('/user/'.length).split('@').first;
-      return _json(recordJson(id, people[id]!.$1, people[id]!.$2));
+      return _json(
+          records[id] ?? recordJson(id, people[id]!.$1, people[id]!.$2));
     }
     return _json({}, 401);
   }

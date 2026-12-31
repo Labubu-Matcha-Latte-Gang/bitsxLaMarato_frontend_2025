@@ -1,0 +1,289 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../demo/clock.dart' as app_clock;
+import '../../../domain/patient_summary.dart';
+import '../../../models/user_models.dart';
+import '../../../qa/qa.dart';
+import '../../../routing/patient_key.dart';
+import '../../../services/api_service.dart';
+import '../../../services/patient_repository.dart';
+import '../../../services/session_manager.dart';
+import '../../../theme/tokens.dart';
+import '../../../widgets/buttons.dart';
+import '../../../widgets/ns_tabs.dart';
+import '../../../widgets/shell/doctor_shell.dart';
+import '../../../widgets/skeleton.dart';
+import '../../../widgets/state_box.dart';
+import 'widgets/patient_header.dart';
+import 'widgets/patient_summary_view.dart';
+
+enum PatientTab {
+  scores('Puntuacions'),
+  speed('Velocitat'),
+  speech('Parla'),
+  answers('Respostes'),
+  results('Resultats');
+
+  const PatientTab(this.label);
+  final String label;
+}
+
+/// One patient of the doctor's list (D355-356, D953-955, D972-976). The header
+/// comes from the list at once, the record after it. Nothing of a session that
+/// has ended stays on the screen.
+class PatientPage extends StatefulWidget {
+  const PatientPage({
+    super.key,
+    required this.id,
+    this.repository,
+    this.now = app_clock.now,
+  });
+
+  /// The [patientKey] of the patient's email, from the address.
+  final String id;
+  final PatientRepository? repository;
+  final DateTime Function() now;
+
+  @override
+  State<PatientPage> createState() => _PatientPageState();
+}
+
+class _PatientPageState extends State<PatientPage> {
+  late final _repository = widget.repository ?? PatientRepository.instance;
+  PatientTab _tab = PatientTab.scores;
+  PatientEntry? _entry;
+  PatientDataResponse? _data;
+  bool _failed = false;
+  bool _opened = false;
+
+  /// The repository's session that [_entry] and [_data] belong to.
+  int _session = 0;
+
+  /// A state a QA build was asked to show.
+  String? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = _repository.session;
+    _repository.addListener(_changed);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opened) return;
+    _opened = true;
+    if (kQa && SessionManager.isDemo) {
+      _preview = qaState(ModalRoute.of(context)?.settings);
+    }
+    if (_preview == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _repository.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (_session == _repository.session) return;
+    setState(() {
+      _session = _repository.session;
+      _entry = null;
+      _data = null;
+      _failed = true;
+    });
+  }
+
+  /// Only the list says which patient a key stands for.
+  PatientEntry? _find() {
+    for (final entry in _repository.patients ?? const <PatientEntry>[]) {
+      if (patientKey(entry.email) == widget.id) return entry;
+    }
+    return null;
+  }
+
+  Future<void> _load() async {
+    _preview = null;
+    final session = _session = _repository.session;
+    bool current() => mounted && session == _repository.session;
+    setState(() {
+      _failed = false;
+      _data = null;
+      _entry = _find();
+    });
+    try {
+      if (_entry == null) {
+        await _repository.load();
+        if (!current()) return;
+        final found = _find();
+        if (found == null) {
+          setState(() => _failed = true);
+          return;
+        }
+        setState(() => _entry = found);
+      }
+      final data =
+          await ApiService.getPatientData(_entry!.email, graphs: false);
+      if (current()) setState(() => _data = data);
+    } catch (_) {
+      // The exception's text holds the address with the email: never shown.
+      if (current()) setState(() => _failed = true);
+    }
+  }
+
+  void _back() {
+    final navigator = Navigator.of(context);
+    navigator.canPop()
+        ? navigator.pop()
+        : navigator.pushReplacementNamed('/doctor');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final padding = DoctorShell.contentPadding(size, detail: true);
+    final side = padding.left;
+    // The header starts further left than everything else.
+    Widget inset(Widget child) => Padding(
+        padding: const EdgeInsets.only(left: headerOutdent), child: child);
+    Widget page(List<Widget> children, {Widget? panel}) => DoctorShell(
+          detail: true,
+          child: CustomScrollView(slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side - headerOutdent, padding.top,
+                  side, panel == null ? padding.bottom : 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ),
+            // The panel fills what is left and scrolls in itself; in a window
+            // too low for that the page scrolls as well.
+            if (panel != null)
+              SliverLayoutBuilder(builder: (context, sliver) {
+                final rest = sliver.viewportMainAxisExtent -
+                    sliver.precedingScrollExtent -
+                    padding.bottom;
+                return SliverPadding(
+                  padding: EdgeInsets.fromLTRB(side, 0, side, padding.bottom),
+                  sliver: SliverToBoxAdapter(
+                    child:
+                        SizedBox(height: math.max(200, rest), child: panel),
+                  ),
+                );
+              }),
+          ]),
+        );
+
+    final entry = _preview == null ? _entry : null;
+    final failed = _preview == 'error' || (_preview == null && _failed);
+
+    if (failed) {
+      return page([
+        inset(const PatientHeading('Detall del pacient')),
+        inset(StateBox(
+          error: true,
+          title: 'No s’ha pogut carregar el pacient',
+          text: 'Revisa la connexió o comprova que encara el tens assignat.',
+          actions: [
+            NsButton('Torna-ho a provar', onPressed: _load),
+            NsButton('Els meus pacients',
+                kind: NsButtonKind.line, onPressed: _back),
+          ],
+        )),
+      ]);
+    }
+
+    final data = _preview == null ? _data : null;
+    if (entry == null || data == null) {
+      return page([
+        if (entry == null)
+          inset(const PatientHeading('Detall del pacient'))
+        else
+          PatientHeader(profile: entry.profile, onBack: _back),
+        const SizedBox(height: 12),
+        inset(Semantics(
+          liveRegion: true,
+          child: Text('S’està carregant el pacient…',
+              style: DefaultTextStyle.of(context)
+                  .style
+                  .copyWith(color: NsColors.of(context).ink2)),
+        )),
+        const SizedBox(height: 24),
+        inset(const NsSkeleton(heights: [120, 320])),
+      ]);
+    }
+
+    final now = widget.now();
+    final summary = summarizePatientData(data, now: now);
+    final profile = data.patient.email.isEmpty ? entry.profile : data.patient;
+    if (!summary.hasAnyActivity) {
+      return page([
+        PatientHeader(profile: profile, onBack: _back),
+        inset(const StateBox(
+          muted: true,
+          title: 'Encara no hi ha dades',
+          text:
+              'Les puntuacions sortiran aquí quan respongui la primera pregunta o faci una activitat.',
+        )),
+      ]);
+    }
+
+    final phone = size.width < NsWidth.tablet;
+    final shortNarrow = size.width < NsWidth.twoColumns &&
+        size.height <= NsHeight.shortNarrowMax;
+    final shortWide = size.width >= NsWidth.twoColumns &&
+        size.height <= NsHeight.shortWideMax;
+    return page(
+      [
+        PatientHeader(
+          profile: profile,
+          onBack: _back,
+          // T38b opens the two dialogs from here.
+          onQr: () {},
+          onReport: () {},
+        ),
+        SizedBox(
+            height: shortWide
+                ? 4
+                : shortNarrow
+                    ? 6
+                    : 12),
+        inset(PatientSummaryView(summary: summary, now: now)),
+        inset(NsTabs<PatientTab>(
+          label: 'Dades del pacient',
+          tabs: {for (final tab in PatientTab.values) tab: tab.label},
+          value: _tab,
+          onChanged: (tab) => setState(() => _tab = tab),
+        )),
+      ],
+      panel: NsTabPanel(
+        index: _tab.index,
+        label: _tab.label,
+        child: Padding(
+          padding: EdgeInsets.only(
+              top: shortWide
+                  ? 10
+                  : shortNarrow
+                      ? 8
+                      : phone
+                          ? 12
+                          : 18),
+          child: _panel(data, summary),
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(PatientDataResponse data, PatientSummary summary) =>
+      switch (_tab) {
+        // T37 and T38 put their panels here.
+        _ => const SizedBox.expand(),
+      };
+}
