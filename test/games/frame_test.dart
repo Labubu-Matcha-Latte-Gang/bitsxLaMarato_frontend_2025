@@ -1,0 +1,625 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/game_clock.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/game_frame.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/result_sender.dart';
+import 'package:bitsxlamarato_frontend_2025/models/patient_models.dart';
+import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
+import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/ns_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/sizes.dart';
+import '../utils/test_secure_storage.dart';
+
+const _recorded = 'Els resultats s’han registrat correctament.';
+const _automatic = 'Resultats enviats automàticament.';
+const _sending = 'S’estan enviant els resultats…';
+const _retry = 'Torna-ho a provar';
+
+/// A token as the backend makes them, as far as the app reads it.
+String _token(String account, [int issue = 0]) {
+  final claims = json.encode({'sub': account, 'n': issue});
+  return 'h.${base64Url.encode(utf8.encode(claims))}.s';
+}
+
+Map<String, dynamic> _profile(String account) => {
+      'email': '$account@exemple.test',
+      'user_type': 'patient',
+    };
+
+Future<void> _signIn(String account) => SessionManager.saveSession(
+    accessToken: _token(account), userData: _profile(account));
+
+/// A server that records what it is asked.
+class _Api {
+  _Api();
+
+  /// Whom `/user/login` signs in.
+  final account = 'b';
+  final requests = <http.Request>[];
+
+  /// While set, the answers wait for it.
+  Completer<void>? lookup, completion;
+  int status = 200;
+
+  List<http.Request> get completions => requests
+      .where((r) => r.url.path.endsWith('/activity/complete'))
+      .toList();
+
+  late final client = MockClient((request) async {
+    requests.add(request);
+    final path = request.url.path;
+    http.Response reply(Object body, [int code = 200]) =>
+        http.Response(json.encode(body), code);
+    if (path.endsWith('/activity/complete')) {
+      await completion?.future;
+      return reply(const <String, dynamic>{}, status);
+    }
+    if (path.endsWith('/activity')) {
+      await lookup?.future;
+      return reply([
+        {'id': 'act-1', 'title': 'Memory Animals'}
+      ]);
+    }
+    if (path.endsWith('/user/login')) {
+      return reply({'access_token': _token(account)});
+    }
+    return reply({
+      'email': '$account@exemple.test',
+      'name': 'B',
+      'surname': 'B',
+      'role': <String, dynamic>{},
+    });
+  });
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Lets a toast run out, so that no timer is left.
+Future<void> _end(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 6));
+  await tester.pumpWidget(const SizedBox());
+}
+
+Future<void> _blankApp(WidgetTester tester) => tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      navigatorKey: NavigationService.navigatorKey,
+      home: const SizedBox(),
+    ));
+
+ResultSender _memoryResult() => ResultSender(
+    title: 'Memory Animals', score: 8, seconds: 61, sentMessage: _recorded);
+
+void _expectNoToast() {
+  expect(find.text(_recorded), findsNothing);
+  expect(find.text(resultFailedMessage), findsNothing);
+}
+
+/// A game page as T26 to T30 write it: it owns the clock and asks for the
+/// result with its own context, which stands above the frame.
+class _Game extends StatefulWidget {
+  const _Game({required this.kind, required this.clock, this.onAgain});
+
+  final GameResultKind kind;
+  final GameClock clock;
+  final VoidCallback? onAgain;
+
+  @override
+  State<_Game> createState() => _GameState();
+}
+
+class _GameState extends State<_Game> {
+  @override
+  Widget build(BuildContext context) => GameFrame(
+        title: 'Memory Animals',
+        level: '15 parelles',
+        clock: widget.clock,
+        onRestart: widget.clock.restart,
+        stats: () => [('Temps', '${widget.clock.elapsed.inSeconds} s')],
+        builder: (_, room) => Column(children: [
+          NsButton(
+            'Acaba',
+            onPressed: () => showGameResult(
+              context,
+              kind: widget.kind,
+              activity: 'Memory Animals',
+              score: 8,
+              seconds: 61,
+              title: 'Joc completat!',
+              message: 'Has trobat les 15 parelles.',
+              stats: const [('Temps', '01:01'), ('Moviments', '24')],
+              sendLabel: 'Envia els resultats',
+              againLabel: 'Juga de nou',
+              onAgain: widget.onAgain,
+            ),
+          ),
+        ]),
+      );
+}
+
+Widget _gameApp(Widget game) => MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      navigatorKey: NavigationService.navigatorKey,
+      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => switch (settings.name) {
+          '/activities' => const Text('CATALOGUE'),
+          '/tests' => const Text('TESTS'),
+          _ => game,
+        },
+      ),
+    );
+
+Finder _button(String label) => find.widgetWithText(NsButton, label);
+
+void main() {
+  late _Api api;
+  late DateTime time;
+  GameClock clock({Duration start = Duration.zero}) {
+    final clock = GameClock(now: () => time, start: start);
+    addTearDown(clock.dispose);
+    return clock;
+  }
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    SessionManager.configure(secureStore: InMemorySecureStore());
+    ApiService.reset();
+    api = _Api();
+    ApiService.configure(client: api.client, baseUrl: 'http://api.test');
+    await _signIn('a');
+    time = DateTime(2025, 12, 22, 12);
+  });
+
+  tearDown(() async {
+    await DemoMode.deactivate();
+    await SessionManager.logout();
+    ApiService.reset();
+  });
+
+  group('late lookup', () {
+    testWidgets('left the demo: no completion on either client, no toast',
+        (tester) async {
+      await _blankApp(tester);
+      final demo = _Api()..lookup = Completer();
+      ApiService.setDemoClient(demo.client);
+      SessionManager.enterDemo(_profile('demo'));
+      final sender = _memoryResult();
+      await _settle(tester);
+      expect(demo.requests, hasLength(1));
+
+      await DemoMode.deactivate();
+      demo.lookup!.complete();
+      await _settle(tester);
+
+      expect(demo.completions, isEmpty);
+      expect(api.requests, isEmpty);
+      expect(sender.value, SendState.failed);
+      _expectNoToast();
+      await sender.retry();
+      expect(api.requests, isEmpty);
+      await _end(tester);
+    });
+
+    testWidgets('a second patient signs in without a sign-out', (tester) async {
+      await _blankApp(tester);
+      api.lookup = Completer();
+      final sender = _memoryResult();
+      await _settle(tester);
+
+      await ApiService.loginUser(
+          LoginRequest(email: 'b@exemple.test', password: 'x'));
+      expect(SessionManager.kind.value, SessionKind.patient);
+      expect(await SessionManager.getToken(), _token('b'));
+      api.lookup!.complete();
+      await _settle(tester);
+
+      expect(api.completions, isEmpty);
+      expect(sender.value, SendState.failed);
+      _expectNoToast();
+      await _end(tester);
+    });
+
+    testWidgets('the second token is stored, its profile not yet',
+        (tester) async {
+      await _blankApp(tester);
+      api.lookup = Completer();
+      _memoryResult();
+      await _settle(tester);
+
+      await SessionManager.saveToken(_token('b'));
+      api.lookup!.complete();
+      await _settle(tester);
+
+      expect(api.completions, isEmpty);
+      _expectNoToast();
+      await _end(tester);
+    });
+
+    testWidgets('the same account signs out and in again', (tester) async {
+      await _blankApp(tester);
+      api.lookup = Completer();
+      _memoryResult();
+      await _settle(tester);
+
+      await SessionManager.logout();
+      await _signIn('a');
+      api.lookup!.complete();
+      await _settle(tester);
+
+      expect(api.completions, isEmpty);
+      _expectNoToast();
+      await _end(tester);
+    });
+
+    testWidgets('a retry after another account signed in sends nothing',
+        (tester) async {
+      await _blankApp(tester);
+      api.status = 500;
+      final sender = _memoryResult();
+      await _settle(tester);
+      expect(api.requests, hasLength(2));
+
+      await _signIn('b');
+      await sender.retry();
+      await _settle(tester);
+      expect(api.requests, hasLength(2));
+      await _end(tester);
+    });
+
+    testWidgets('a refreshed token of the same account still sends',
+        (tester) async {
+      await _blankApp(tester);
+      api.lookup = Completer();
+      final sender = _memoryResult();
+      await _settle(tester);
+
+      await SessionManager.saveToken(_token('a', 1));
+      api.lookup!.complete();
+      await _settle(tester);
+
+      expect(api.completions.single.headers['Authorization'],
+          'Bearer ${_token('a', 1)}');
+      expect(sender.value, SendState.sent);
+      await _end(tester);
+    });
+  });
+
+  testWidgets('a retry sends the same values, without a second lookup',
+      (tester) async {
+    await _blankApp(tester);
+    api.status = 500;
+    final sender = _memoryResult();
+    await _settle(tester);
+    expect(sender.value, SendState.failed);
+    expect(find.text(resultFailedMessage), findsOneWidget);
+
+    api.status = 200;
+    await sender.retry();
+    await _settle(tester);
+    expect(sender.value, SendState.sent);
+    expect(api.requests, hasLength(3));
+    expect(api.completions.map((r) => r.body).toSet(), hasLength(1));
+    expect(json.decode(api.completions.last.body),
+        {'id': 'act-1', 'score': 8.0, 'seconds_to_finish': 61.0});
+    await sender.retry();
+    expect(api.requests, hasLength(3));
+    await _end(tester);
+  });
+
+  group('clock', () {
+    testWidgets('starts from its start value and follows now', (tester) async {
+      final c = clock(start: const Duration(seconds: 19));
+      var ticks = 0;
+      c.addListener(() => ticks++);
+      time = time.add(const Duration(seconds: 5));
+      expect(c.elapsed.inSeconds, 19);
+
+      c.start();
+      expect(c.elapsed.inSeconds, 19);
+      // The ticks only redraw: with a standing now nothing moves.
+      await tester.pump(const Duration(seconds: 3));
+      expect(ticks, 3);
+      expect(c.elapsed.inSeconds, 19);
+      time = time.add(const Duration(seconds: 3));
+      expect(c.elapsed.inSeconds, 22);
+
+      c.stop();
+      time = time.add(const Duration(seconds: 3));
+      expect(c.elapsed.inSeconds, 22);
+      await tester.pump(const Duration(seconds: 3));
+      expect(ticks, 3);
+      c.restart();
+      time = time.add(const Duration(seconds: 2));
+      expect(c.elapsed.inSeconds, 2);
+      c.stop();
+    });
+
+    testWidgets('advances when calm and stops in dialogs', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final c = clock()..start();
+      await tester.pumpWidget(
+          _gameApp(_Game(kind: GameResultKind.button, clock: c)));
+      time = time.add(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('5 s'), findsOneWidget);
+
+      unawaited(showGameDialog<void>(tester.element(find.text('Acaba')),
+          builder: (_) => const GameDialog(title: 'Encara no', buttons: [])));
+      await _settle(tester);
+      time = time.add(const Duration(seconds: 10));
+      expect(c.elapsed.inSeconds, 5);
+
+      NavigationService.navigatorKey.currentState!.pop();
+      await _settle(tester);
+      time = time.add(const Duration(seconds: 2));
+      expect(c.elapsed.inSeconds, 7);
+      c.stop();
+      await _end(tester);
+    });
+  });
+
+  group('result', () {
+    Future<void> finish(WidgetTester tester, GameResultKind kind,
+        {VoidCallback? onAgain}) async {
+      await tester.pumpWidget(
+          _gameApp(_Game(kind: kind, clock: clock(), onAgain: onAgain)));
+      await tester.tap(_button('Acaba'));
+      await _settle(tester);
+    }
+
+    for (final size in const [Size(1440, 900), Size(390, 844)]) {
+      testWidgets('18 px, full-width buttons in order at $size',
+          (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await finish(tester, GameResultKind.button);
+
+        final text = tester.widget<RichText>(find.descendant(
+            of: find.text('Has trobat les 15 parelles.'),
+            matching: find.byType(RichText)));
+        expect(text.text.style!.fontSize, 18);
+        final width = tester.getSize(find.byType(NsDialog)).width;
+        expect(width, size.width < 600 ? size.width - 40 : 440 - 56);
+        final send = _button('Envia els resultats'),
+            again = _button('Juga de nou');
+        expect(tester.getSize(send).width, width);
+        expect(tester.getSize(again).width, width);
+        expect(tester.getSize(send).height, greaterThanOrEqualTo(60));
+        expect(tester.getTopLeft(again).dy - tester.getBottomLeft(send).dy, 10);
+        await _end(tester);
+      });
+    }
+
+    testWidgets('on the button: one request, then activities and the toast',
+        (tester) async {
+      api.completion = Completer();
+      await finish(tester, GameResultKind.button);
+      expect(api.requests, isEmpty);
+
+      await tester.tap(_button('Envia els resultats'));
+      await tester.tap(_button('Envia els resultats'));
+      await _settle(tester);
+      await tester.tap(_button(_sending), warnIfMissed: false);
+      await _settle(tester);
+      expect(api.completions, hasLength(1));
+
+      api.completion!.complete();
+      await _settle(tester);
+      expect(find.text('CATALOGUE'), findsOneWidget);
+      expect(find.byType(NsDialog), findsNothing);
+      expect(find.text(_recorded), findsOneWidget);
+      await _end(tester);
+    });
+
+    testWidgets('on the button: a failure keeps the dialog', (tester) async {
+      api.status = 500;
+      await finish(tester, GameResultKind.button);
+      await tester.tap(_button('Envia els resultats'));
+      await _settle(tester);
+      expect(find.byType(NsDialog), findsOneWidget);
+      expect(find.text(resultFailedMessage), findsOneWidget);
+
+      api.status = 200;
+      await tester.tap(_button(_retry));
+      await _settle(tester);
+      expect(find.text('CATALOGUE'), findsOneWidget);
+      expect(find.text(_recorded), findsOneWidget);
+      expect(api.completions, hasLength(2));
+      await _end(tester);
+    });
+
+    testWidgets('sorting: sent on opening, noted, closed to activities',
+        (tester) async {
+      await finish(tester, GameResultKind.sorting);
+      expect(api.completions, hasLength(1));
+      expect(find.text(_automatic), findsOneWidget);
+      await tester.tap(_button('Tanca'));
+      await _settle(tester);
+      expect(find.text('CATALOGUE'), findsOneWidget);
+      expect(find.text(_automatic), findsNothing);
+      await _end(tester);
+    });
+
+    testWidgets('stroop: sent on opening, no note, back to the tests',
+        (tester) async {
+      await finish(tester, GameResultKind.stroop);
+      expect(api.completions, hasLength(1));
+      expect(find.text(_automatic), findsNothing);
+      expect(find.text(_sending), findsNothing);
+      await tester.tap(_button('Torna als tests'));
+      await _settle(tester);
+      expect(find.text('TESTS'), findsOneWidget);
+      await _end(tester);
+    });
+
+    for (final kind in [GameResultKind.sorting, GameResultKind.stroop]) {
+      testWidgets('${kind.name}: a failure can be repeated', (tester) async {
+        api.status = 500;
+        await finish(tester, kind);
+        expect(find.text(resultFailedMessage), findsOneWidget);
+        expect(find.text(_automatic), findsNothing);
+
+        api.status = 200;
+        await tester.tap(_button(_retry));
+        await _settle(tester);
+        expect(api.completions, hasLength(2));
+        expect(find.byType(NsDialog), findsOneWidget);
+        expect(find.text(resultFailedMessage), findsNothing);
+        expect(find.text(_automatic),
+            kind == GameResultKind.sorting ? findsOneWidget : findsNothing);
+        await _end(tester);
+      });
+    }
+
+    for (final (kind, button, status, toast) in [
+      (GameResultKind.sorting, 'Tanca', 500, resultFailedMessage),
+      (GameResultKind.stroop, 'Torna als tests', 500, resultFailedMessage),
+      (GameResultKind.sorting, 'Tanca', 200, _automatic),
+    ]) {
+      testWidgets('${kind.name} left while sending, $status: a toast',
+          (tester) async {
+        api
+          ..completion = Completer()
+          ..status = status;
+        await finish(tester, kind);
+        await tester.tap(_button(button));
+        await _settle(tester);
+        expect(find.byType(NsDialog), findsNothing);
+        expect(find.text(toast), findsNothing);
+
+        api.completion!.complete();
+        await _settle(tester);
+        expect(find.text(toast), findsOneWidget);
+        await _end(tester);
+      });
+    }
+
+    testWidgets('playing again drops the dialog and calls back',
+        (tester) async {
+      var again = 0;
+      await finish(tester, GameResultKind.button, onAgain: () => again++);
+      await tester.tap(_button('Juga de nou'));
+      await _settle(tester);
+      expect(again, 1);
+      expect(find.byType(NsDialog), findsNothing);
+      expect(api.requests, isEmpty);
+      await _end(tester);
+    });
+  });
+
+  group('frame', () {
+    Widget intro() => GameFrame(
+          title: 'Memory Monuments',
+          level: '20 ítems en 45 segons',
+          builder: (_, __) => GameIntro(
+            steps: const [
+              'Veuràs paraules de colors escrites en diferents colors.',
+              'Selecciona el color en què està escrita la paraula.',
+            ],
+            onStart: () {},
+            example: const [SizedBox(height: 150), Text('Aquí')],
+          ),
+        );
+
+    Widget playing() => GameFrame(
+          title: 'Memory Monuments',
+          level: '15 parelles',
+          onRestart: () {},
+          stats: () => const [
+            ('Cartes', '20 de 28'),
+            ('Puntuació', '7,3'),
+            ('Reacció', '1,8 s'),
+            ('Temps restant', '00:52'),
+          ],
+          progress: () => .4,
+          announcement: 'Correcte.',
+          builder: (_, room) => SizedBox(height: room.height),
+        );
+
+    testWidgets('the heading of the introduction follows the window',
+        (tester) async {
+      final sizes = <Size, double>{
+        const Size(1440, 900): 36,
+        const Size(768, 1024): 33.152,
+        const Size(360, 740): 28,
+      };
+      addTearDown(tester.view.reset);
+      for (final MapEntry(key: size, value: px) in sizes.entries) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(_gameApp(intro()));
+        await _settle(tester);
+        expect(tester.widget<Text>(find.text('Com es juga')).style!.fontSize,
+            closeTo(px, .001));
+      }
+    });
+
+    testWidgets('the room of the board ends at the foot of the page',
+        (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      double? height;
+      await tester.pumpWidget(_gameApp(GameFrame(
+        title: 'T',
+        level: 'L',
+        stats: () => const [('Temps', '1')],
+        builder: (_, room) {
+          height = room.height;
+          return SizedBox(key: const Key('board'), height: room.height);
+        },
+      )));
+      expect(tester.getBottomLeft(find.byKey(const Key('board'))).dy, 900 - 16);
+      expect(height, greaterThan(700));
+      expect(
+          tester.state<ScrollableState>(find.byType(Scrollable)).position
+              .maxScrollExtent,
+          0);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('introduction fits every size at text scale $scale',
+          (tester) async {
+        await pumpAtSizes(tester, intro, textScale: scale);
+      });
+
+      testWidgets('header and statistics fit at text scale $scale',
+          (tester) async {
+        await pumpAtSizes(tester, playing, textScale: scale);
+      });
+
+      testWidgets('result dialog fits at text scale $scale', (tester) async {
+        final c = clock();
+        await pumpAtSizes(
+          tester,
+          () => _Game(kind: GameResultKind.button, clock: c),
+          textScale: scale,
+          act: () async {
+            await tester.ensureVisible(_button('Acaba'));
+            await tester.tap(_button('Acaba'));
+            await _settle(tester);
+          },
+        );
+      });
+    }
+  });
+}

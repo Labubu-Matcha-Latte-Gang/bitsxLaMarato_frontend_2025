@@ -75,6 +75,9 @@ double pageTitleSize(Size s) => _clamp(26, 19.2 + _vw(s, 1.7), 40);
 
 double doctorTitleSize(Size s) => _clamp(28, 22.4 + _vw(s, 1.4), 38);
 
+/// "Com es juga" above a game.
+double gameIntroTitleSize(Size s) => _clamp(28, 22.4 + _vw(s, 1.4), 36);
+
 double detailTitleSize(Size s) => _clamp(24, 19.2 + _vw(s, 1.2), 34);
 
 double recorderQuestionSize(Size s) => _clamp(26, 17.6 + _vw(s, 2.2), 44);
