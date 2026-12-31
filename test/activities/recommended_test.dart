@@ -66,4 +66,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sudoku route'), findsOneWidget);
   });
+
+  testWidgets('a Sorting recommendation returns to the catalogue', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      routes: {
+        '/activities': (_) => const Scaffold(body: Text('Activity catalogue')),
+        '/activities/sorting?level=guided': (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tancar'),
+          ),
+        ),
+      },
+      home: PatientShell(
+        currentRoute: '/recommended',
+        child: RecommendedPage(loadActivities: () async => [activity('Sorting')]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comença l’activitat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tancar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Activity catalogue'), findsOneWidget);
+  });
 }

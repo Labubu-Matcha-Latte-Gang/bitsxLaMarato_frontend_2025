@@ -303,7 +303,14 @@ class _Recommendation extends StatelessWidget {
                         ],
                       ),
                     )
-                : () => Navigator.of(context).pushNamed(route)),
+                : () {
+                    final navigator = Navigator.of(context);
+                    // The legacy Sorting result closes back to its opener.
+                    if (Uri.parse(route).path == '/activities/sorting') {
+                      navigator.pushReplacementNamed('/activities');
+                    }
+                    navigator.pushNamed(route);
+                  }),
       ],
     );
     return Column(
