@@ -675,15 +675,6 @@ class _ResultState extends State<_Result> {
 
     return GameDialog(
       title: widget.title,
-      children: [
-        Text(widget.message),
-        if (widget.stats.isNotEmpty) GameStats(widget.stats),
-        if (note != null)
-          Semantics(
-            liveRegion: true,
-            child: Text(note, style: TextStyle(color: c.ink2)),
-          ),
-      ],
       buttons: [
         if (_onButton)
           NsButton(
@@ -720,6 +711,15 @@ class _ResultState extends State<_Result> {
               Navigator.of(context).pop();
               widget.onAgain?.call();
             },
+          ),
+      ],
+      children: [
+        Text(widget.message),
+        if (widget.stats.isNotEmpty) GameStats(widget.stats),
+        if (note != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(note, style: TextStyle(color: c.ink2)),
           ),
       ],
     );
