@@ -324,8 +324,7 @@ module.exports = [
       { action: 'wait', ms: 1200 },
       click('Afegeix Anna Prova'),
       { action: 'wait', ms: 800 },
-      // The app's row names have no link role on the web: press the text.
-      { action: 'click', text: /^Anna Prova/ },
+      open('Anna Prova'),
     ];
     return [
       ['doctor/dialog', '/doctor', [tick('Demo Pacient'), tick('Maria Exemple'), click('Compara')], 'doctor/compare'],

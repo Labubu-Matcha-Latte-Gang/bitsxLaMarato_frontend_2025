@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../../domain/dates.dart';
 import '../../../../domain/patient_summary.dart';
 import '../../../../models/user_models.dart';
+import '../../../../platform/platform.dart';
+import '../../../../routing/patient_key.dart';
 import '../../../../services/patient_repository.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
@@ -102,6 +104,12 @@ class PatientRow extends StatefulWidget {
 
 class _PatientRowState extends State<PatientRow> {
   bool _hovered = false, _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    keepSemanticLinksInApp();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +298,12 @@ class _PatientRowState extends State<PatientRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
+          // A node of its own with an address: without one the browser does
+          // not know it as a link.
+          container: true,
           link: true,
+          linkUrl: Uri.parse(
+              '#/doctor/patient?p=${patientKey(widget.entry.email)}'),
           onTap: widget.onOpen,
           child: FocusableActionDetector(
             actions: {

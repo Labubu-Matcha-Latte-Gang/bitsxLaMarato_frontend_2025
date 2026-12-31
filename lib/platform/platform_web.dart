@@ -41,6 +41,24 @@ void sessionSet(String key, String? value) {
   } catch (_) {}
 }
 
+bool _keepsLinks = false;
+
+/// A link in the semantics tree has an address, so that a screen reader knows
+/// it as one. The app opens it itself: the browser must not as well.
+void keepSemanticLinksInApp() {
+  if (_keepsLinks) return;
+  _keepsLinks = true;
+  web.document.addEventListener(
+      'click',
+      ((web.Event event) {
+        final target = event.target as web.Element?;
+        if (target?.closest('flt-semantics-host a[href]') != null) {
+          event.preventDefault();
+        }
+      }).toJS,
+      true.toJS);
+}
+
 /// Downloads the file under [name].
 Future<void> saveFile(String name, Uint8List bytes, String mime) async {
   final url = web.URL.createObjectURL(

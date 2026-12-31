@@ -14,6 +14,9 @@ void setHtmlLang(String lang) {}
 
 void setHtmlCalm(bool calm) {}
 
+/// Only a browser would follow a link of the semantics tree by itself.
+void keepSemanticLinksInApp() {}
+
 String? sessionGet(String key) => null;
 
 void sessionSet(String key, String? value) {}

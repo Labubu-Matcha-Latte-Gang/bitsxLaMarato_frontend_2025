@@ -387,4 +387,77 @@ void main() {
     expect(find.textContaining('q=gal'), findsNothing);
     await close(tester);
   });
+
+  testWidgets('the name is a link with an address, a control of its own',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    _backend(['stable']);
+    await open(tester);
+    final node = tester.getSemantics(find.text('Anna Estable'));
+    expect(
+        node,
+        matchesSemantics(
+            label: 'Anna Estable',
+            isLink: true,
+            isFocusable: true,
+            hasFocusAction: true,
+            hasTapAction: true));
+    expect(node.getSemanticsData().linkUrl.toString(),
+        '#/doctor/patient?p=${patientKey('stable@exemple.test')}');
+    semantics.dispose();
+    await close(tester);
+  });
+
+  for (final size in const [Size(390, 844), Size(768, 1024)]) {
+    testWidgets(
+        'the list runs under the compare bar and focus stays clear of it at '
+        '${size.width.toInt()}', (tester) async {
+      final people = {
+        for (var i = 0; i < 9; i++) 'p$i': ('Persona', 'Número $i'),
+      };
+      FakeBackend(people: people, mine: people.keys.toList(), activity: {});
+      await open(tester, size: size);
+      for (var i = 0; i < 2; i++) {
+        await tester.ensureVisible(find.byType(Checkbox).at(i));
+        await tester.pump();
+        await tester.tap(find.byType(Checkbox).at(i));
+        await settle(tester);
+      }
+      Rect bar() => tester.getRect(find
+          .ancestor(
+              of: find.text('2 pacients seleccionats'),
+              matching: find.byType(Container))
+          .first);
+      final list = find.byType(SingleChildScrollView).first;
+      expect(tester.getRect(list).bottom, greaterThan(bar().bottom));
+
+      var reached = 0;
+      for (var i = 0; i < 60; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await settle(tester);
+        final context = FocusManager.instance.primaryFocus!.context!;
+        if (context.findAncestorWidgetOfExactType<PatientRow>() == null) {
+          continue;
+        }
+        reached++;
+        final box = context.findRenderObject()! as RenderBox;
+        final bottom = box.localToGlobal(box.size.bottomLeft(Offset.zero)).dy;
+        expect(bottom, lessThanOrEqualTo(bar().top), reason: 'stop $i');
+      }
+      // Checkbox, name and "Desvincula" of every row.
+      expect(reached, greaterThanOrEqualTo(27));
+
+      // Scrolled to the end, the last row lies wholly above the bar.
+      final position = tester
+          .state<ScrollableState>(find
+              .descendant(of: list, matching: find.byType(Scrollable))
+              .first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await settle(tester);
+      expect(tester.getRect(find.byType(PatientRow).last).bottom,
+          lessThanOrEqualTo(bar().top));
+      await close(tester);
+    });
+  }
 }

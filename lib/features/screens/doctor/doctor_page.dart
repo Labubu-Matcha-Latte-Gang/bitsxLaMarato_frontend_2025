@@ -41,6 +41,14 @@ class _DoctorPageState extends State<DoctorPage> {
   final _selected = <String>{};
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
+
+  /// Holds the focus of everything in the scrolling part.
+  final _listFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// The compare bar, which lies over the list, and its height once laid out.
+  final _barKey = GlobalKey();
+  double _barHeight = 66;
 
   /// Emails with an add or unlink on its way.
   final _busy = <String>{};
@@ -63,6 +71,24 @@ class _DoctorPageState extends State<DoctorPage> {
     super.initState();
     _session = _repository.session;
     _repository.addListener(_changed);
+    FocusManager.instance.addListener(_reveal);
+  }
+
+  /// The list runs on under the compare bar: a control that takes the focus
+  /// there is scrolled out from behind it.
+  void _reveal() {
+    final focused = FocusManager.instance.primaryFocus;
+    final bar = _barKey.currentContext?.findRenderObject() as RenderBox?;
+    if (bar == null || !_listFocus.hasFocus || !_scroll.hasClients) return;
+    final box = focused?.context?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    final bottom = box.localToGlobal(box.size.bottomLeft(Offset.zero)).dy;
+    // Room for the focus ring.
+    final hidden = bottom + 8 - bar.localToGlobal(Offset.zero).dy;
+    if (hidden > 0) {
+      _scroll.jumpTo(math.min(
+          _scroll.offset + hidden, _scroll.position.maxScrollExtent));
+    }
   }
 
   @override
@@ -82,6 +108,9 @@ class _DoctorPageState extends State<DoctorPage> {
     _debounce?.cancel();
     _search.dispose();
     _searchFocus.dispose();
+    FocusManager.instance.removeListener(_reveal);
+    _scroll.dispose();
+    _listFocus.dispose();
     super.dispose();
   }
 
@@ -217,34 +246,56 @@ class _DoctorPageState extends State<DoctorPage> {
         for (final entry in _repository.patients ?? const <PatientEntry>[])
           if (_selected.contains(entry.email)) entry,
     ];
+    if (selected.isNotEmpty) {
+      // It grows with the reader's text size.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final height = _barKey.currentContext?.size?.height;
+        if (mounted && height != null && height != _barHeight) {
+          setState(() => _barHeight = height);
+        }
+      });
+    }
     return DoctorShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Only as high as its content, so that the bar follows a short list
-          // and stays at the bottom of a long one.
+          // and stays at the bottom of a long one, over the list.
           Flexible(
-            child: SingleChildScrollView(
-              padding: selected.isEmpty
-                  ? padding
-                  : padding.copyWith(bottom: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _header(context),
-                  SizedBox(height: gap),
-                  ..._body(context),
-                ],
-              ),
+            child: Stack(
+              children: [
+                Focus(
+                  focusNode: _listFocus,
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding: selected.isEmpty
+                        ? padding
+                        // The bar and its room: the last row scrolls clear.
+                        : padding.copyWith(
+                            bottom: 20 + _barHeight + 16 + padding.bottom),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _header(context),
+                        SizedBox(height: gap),
+                        ..._body(context),
+                      ],
+                    ),
+                  ),
+                ),
+                if (selected.isNotEmpty)
+                  Positioned(
+                    left: padding.left,
+                    right: padding.right,
+                    // 16 px above the page's own padding, as a sticky bar
+                    // stands.
+                    bottom: 16 + padding.bottom,
+                    child: KeyedSubtree(
+                        key: _barKey, child: _compareBar(context, selected)),
+                  ),
+              ],
             ),
           ),
-          if (selected.isNotEmpty)
-            Padding(
-              // 16 px above the page's own padding, as a sticky bar stands.
-              padding: EdgeInsets.fromLTRB(
-                  padding.left, 0, padding.right, 16 + padding.bottom),
-              child: _compareBar(context, selected),
-            ),
         ],
       ),
     );
