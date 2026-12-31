@@ -1,13 +1,26 @@
+import 'dart:math';
+
+import 'package:bitsxlamarato_frontend_2025/domain/activity_registry.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sorting_engine.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sorting_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/recommended_page.dart';
 import 'package:bitsxlamarato_frontend_2025/models/activity_models.dart';
+import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/type.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/card_fan.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/shell/patient_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/sizes.dart';
+import '../utils/test_secure_storage.dart';
 
 Activity activity(String name) => Activity(
       id: name, title: name, description: 'Una activitat.', activityType: 'memory',
@@ -67,17 +80,41 @@ void main() {
     expect(find.text('Sudoku route'), findsOneWidget);
   });
 
-  testWidgets('a Sorting recommendation returns to the catalogue', (tester) async {
+  testWidgets('a Sorting recommendation opens the game; Back returns to it and '
+      'leaving after the result lands on the catalogue', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    SessionManager.configure(secureStore: InMemorySecureStore());
+    await SessionManager.saveToken('token');
+    ApiService.configure(
+      baseUrl: 'http://api.test',
+      client: MockClient((_) async => http.Response('{}', 200)),
+    );
+    addTearDown(() async {
+      await SessionManager.logout();
+      ApiService.reset();
+    });
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final time = DateTime(2025, 12, 22, 12);
+    final entry = sortingEntries['guided']!;
+    // The same game without a screen: it knows the right target of each card.
+    final shadow = SortingEngine(
+        id: entry.id,
+        difficulty: entry.difficulty,
+        random: Random(1),
+        now: () => time)
+      ..start();
+    addTearDown(shadow.dispose);
+
     await tester.pumpWidget(MaterialApp(
       theme: nsTheme(Brightness.dark),
+      navigatorKey: NavigationService.navigatorKey,
       routes: {
         '/activities': (_) => const Scaffold(body: Text('Activity catalogue')),
-        '/activities/sorting?level=guided': (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tancar'),
-          ),
-        ),
+        '/activities/sorting?level=guided': (_) => SortingPage(
+            level: 'guided', now: () => time, random: Random(1)),
       },
       home: PatientShell(
         currentRoute: '/recommended',
@@ -85,10 +122,44 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Comença l’activitat'));
+    Future<void> press(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await press(find.text('Comença l’activitat'));
+    expect(find.byType(SortingPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tancar'));
-    await tester.pumpAndSettle();
+    expect(find.byType(SortingPage), findsNothing);
+    expect(find.byType(RecommendedPage), findsOneWidget);
+
+    await press(find.text('Comença l’activitat'));
+    await press(find.text('Comença'));
+    while (!shadow.finished) {
+      final target = sortingReferences.indexWhere((r) =>
+          sortingMatches(shadow.currentCard, r, shadow.currentRule));
+      final name = const [
+        'Triangle, vermell, 1 símbol',
+        'Quadrat, turquesa, 2 símbols',
+        'Cercle, blau, 3 símbols',
+        'Estrella, groc, 4 símbols',
+      ][target];
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is NsPressable && w.label == name));
+      shadow.select(target);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Activitat completada!'), findsOneWidget);
+    await press(find.text('Tanca'));
     expect(find.text('Activity catalogue'), findsOneWidget);
+    expect(find.byType(SortingPage), findsNothing);
+    // Nothing is left under the catalogue.
+    expect(Navigator.of(tester.element(find.text('Activity catalogue'))).canPop(),
+        isFalse);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpWidget(const SizedBox());
   });
 }
