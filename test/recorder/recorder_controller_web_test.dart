@@ -548,8 +548,13 @@ void main() {
 
       c.retry();
       async.flushMicrotasks();
-      expect(c.state, RecorderState.recording);
+      expect(c.state, RecorderState.idle);
+      expect(c.message,
+          'No s’ha pogut enregistrar la resposta. Torna-la a explicar.');
       expect(api.completions, isEmpty);
+
+      expect(webRecorder.startCalls, 1);
+      expect(webRecorder.ensurePermissionCalls, 1);
 
       c.dispose();
     });

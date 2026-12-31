@@ -12,6 +12,8 @@ class _SegmentHandle {
   final void Function() cleanup;
   final Completer<void> stopFired = Completer<void>();
   Future<void>? delivery;
+  final clock = Stopwatch();
+  bool isShortTail = false;
   bool cleanedUp = false;
 
   void finishStop() {
@@ -29,6 +31,8 @@ class WebAudioRecorder {
   final int chunkMillis;
 
   static const Duration _stopEventTimeout = Duration(seconds: 4);
+  // Chromium can write a header before its first decodable audio frame.
+  static const Duration _shortTailLimit = Duration(milliseconds: 80);
   static const List<String> _preferredMimeTypes = [
     'audio/webm;codecs=opus',
     'audio/webm',
@@ -149,7 +153,7 @@ class WebAudioRecorder {
           try {
             return await _blobToValidWav(blob, token);
           } catch (error, stackTrace) {
-            _recordError(token, error, stackTrace);
+            if (!handle.isShortTail) _recordError(token, error, stackTrace);
             return null;
           }
         });
@@ -179,6 +183,7 @@ class WebAudioRecorder {
 
     try {
       recorder.start();
+      handle.clock.start();
     } catch (_) {
       handle.finishStop();
       _inFlightSegments.remove(handle);
@@ -250,6 +255,9 @@ class WebAudioRecorder {
     _activeHandle = null;
 
     try {
+      if (active != null) {
+        active.isShortTail = active.clock.elapsed < _shortTailLimit;
+      }
       final stopped = active == null ? null : _finishSegment(active);
       final segments = List<_SegmentHandle>.of(_inFlightSegments);
       for (final segment in segments) {

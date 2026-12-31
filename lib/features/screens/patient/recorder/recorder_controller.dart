@@ -494,15 +494,14 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   @override
   Future<void> retry() async {
-    if (_disposed ||
-        _state == RecorderState.recording ||
-        _state == RecorderState.sending) {
-      return;
-    }
+    if (_disposed || _state != RecorderState.failed) return;
 
     final sessionId = _retrySessionId;
     if (sessionId == null) {
-      await start();
+      _state = RecorderState.idle;
+      _message =
+          'No s’ha pogut enregistrar la resposta. Torna-la a explicar.';
+      _notify();
       return;
     }
 
