@@ -356,22 +356,19 @@ class _CataloguePageState extends State<CataloguePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (categories.length > 2)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Semantics(
-                container: true,
-                label: 'Tipus d’activitat',
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    NsChip('Tots', pressed: _category == null,
-                        onPressed: () => setState(() => _category = null)),
-                    for (final category in categories)
-                      NsChip(category, pressed: _category == category,
-                          onPressed: () => setState(() => _category = category)),
-                  ],
-                ),
+            Semantics(
+              container: true,
+              label: 'Tipus d’activitat',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  NsChip('Tots', pressed: _category == null,
+                      onPressed: () => setState(() => _category = null)),
+                  for (final category in categories)
+                    NsChip(category, pressed: _category == category,
+                        onPressed: () => setState(() => _category = category)),
+                ],
               ),
             ),
           if (matches.isEmpty)
@@ -616,7 +613,8 @@ class _CatalogueTile extends StatelessWidget {
                     Text(detail, style: nsText(subtitleSize, 400, height: wide ? 1.35 : size.width < 600 ? 27 / 16 : 1.5).copyWith(color: colors.ink2)),
                   if (unavailable != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      // From 600 px the design's grid adds its row gap.
+                      padding: EdgeInsets.only(top: !wide && size.width >= 600 ? 8 : 4),
                       child: Text(unavailable!, style: nsText(15, 600, height: 1.35).copyWith(color: colors.ink)),
                     ),
                 ],

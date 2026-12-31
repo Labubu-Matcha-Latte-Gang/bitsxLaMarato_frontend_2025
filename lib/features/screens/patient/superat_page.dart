@@ -162,8 +162,8 @@ class _SuperatPageState extends State<SuperatPage> {
                     alignment: Alignment.center,
                     children: [
                       // Both faces are laid out, so the card has the height of
-                      // the taller one. Not Visibility: in Flutter 3.27 it does
-                      // not tell the screen reader when a face comes back.
+                      // the taller one. The hidden one takes no pointer, focus
+                      // or screen reader.
                       for (final side in [false, true])
                         IgnorePointer(
                           ignoring: side != showBack,
@@ -207,7 +207,7 @@ class _SuperatPageState extends State<SuperatPage> {
               onPressed: () => setState(() => _back = !_back),
             ),
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: shortDesktop || compactPhone ? 8 : 20),
           Text(
             SessionManager.isDemo
                 ? 'Recomanació de mostra, escrita per a la demo.'
