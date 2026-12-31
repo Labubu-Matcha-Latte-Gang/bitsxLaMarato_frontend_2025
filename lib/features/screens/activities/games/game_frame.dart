@@ -187,7 +187,7 @@ class _GameFrameState extends State<GameFrame> {
     final window = MediaQuery.sizeOf(context);
     final phone = _phone(window);
     final top = phone ? 8.0 : 12.0, bottom = phone ? 10.0 : 16.0;
-    final width = (window.width - 40).clamp(0.0, 1160.0);
+    final width = (window.width - 40).clamp(0.0, 1120.0);
     final side = (window.width - width) / 2;
     return CustomScrollView(
       slivers: [
@@ -304,11 +304,14 @@ class GameStats extends StatelessWidget {
               .copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
       return MergeSemantics(
         child: grid
-            ? Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.end,
-                children: [name, value],
-              )
+            // Name and value on one line, 8 px apart, on one baseline.
+            ? Text.rich(TextSpan(children: [
+                TextSpan(text: stat.$1, style: name.style),
+                TextSpan(
+                    text: ' ',
+                    style: nsText(15, 400).copyWith(letterSpacing: 4)),
+                TextSpan(text: stat.$2, style: value.style),
+              ]))
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,24 +321,28 @@ class GameStats extends StatelessWidget {
     }
 
     if (grid) {
-      return Column(children: [
-        for (var i = 0; i < stats.length; i += 2)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: item(stats[i])),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: i + 1 < stats.length
-                      ? item(stats[i + 1])
-                      : const SizedBox(),
-                ),
-              ],
-            ),
+      return Table(
+        // Two equal halves; a longer second column takes what it needs, as
+        // the grid of the design does ("Temps restant").
+        columnWidths: const {
+          1: MaxColumnWidth(
+            FractionColumnWidth(.5),
+            MinColumnWidth(IntrinsicColumnWidth(), FractionColumnWidth(.65)),
           ),
-      ]);
+        },
+        children: [
+          for (var i = 0; i < stats.length; i += 2)
+            TableRow(children: [
+              for (var j = i; j < i + 2; j++)
+                Padding(
+                  padding: EdgeInsets.only(
+                      top: i == 0 ? 0 : 6, right: j == i ? 10 : 0),
+                  child:
+                      j < stats.length ? item(stats[j]) : const SizedBox(),
+                ),
+            ]),
+        ],
+      );
     }
     return SizedBox(
       width: double.infinity,

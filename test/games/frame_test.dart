@@ -589,6 +589,7 @@ void main() {
         },
       )));
       expect(tester.getBottomLeft(find.byKey(const Key('board'))).dy, 900 - 16);
+      expect(tester.getSize(find.byKey(const Key('board'))).width, 1120);
       expect(height, greaterThan(700));
       expect(
           tester.state<ScrollableState>(find.byType(Scrollable)).position
