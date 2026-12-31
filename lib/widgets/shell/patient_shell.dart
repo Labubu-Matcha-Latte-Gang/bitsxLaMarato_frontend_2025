@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../services/demo_mode.dart';
 import '../../services/session_manager.dart';
@@ -194,7 +195,7 @@ class PatientShell extends StatelessWidget {
   }
 }
 
-class _PatientSidebar extends StatelessWidget {
+class _PatientSidebar extends StatefulWidget {
   const _PatientSidebar({
     required this.currentRoute,
     required this.onNavigate,
@@ -206,9 +207,50 @@ class _PatientSidebar extends StatelessWidget {
   final VoidCallback onSignOut;
 
   @override
+  State<_PatientSidebar> createState() => _PatientSidebarState();
+}
+
+class _PatientSidebarState extends State<_PatientSidebar> {
+  final _scroll = ScrollController();
+  final _activeEntry = GlobalKey();
+  final _footer = GlobalKey();
+  Size? _lastSize;
+  String? _lastRoute;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _revealCurrentEntry() {
+    if (!mounted || !_scroll.hasClients) return;
+    final entry = _activeEntry.currentContext?.findRenderObject();
+    final footer = _footer.currentContext?.findRenderObject();
+    if (entry == null || footer is! RenderBox || !footer.hasSize) return;
+    final viewport = RenderAbstractViewport.maybeOf(entry);
+    if (viewport == null) return;
+    final position = _scroll.position;
+    // The prototype reserves 94 px at the foot and 12 px around the target.
+    final clearance = math.max(0.0, 106 - footer.size.height);
+    final revealEnd = viewport.getOffsetToReveal(entry, 1).offset + clearance;
+    final revealStart = viewport.getOffsetToReveal(entry, 0).offset - 12;
+    final aligned = position.pixels < revealEnd
+        ? revealEnd
+        : math.min(position.pixels, revealStart);
+    final offset = aligned.clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (offset != position.pixels) _scroll.jumpTo(offset);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
     final size = MediaQuery.sizeOf(context);
+    if (_lastSize != size || _lastRoute != widget.currentRoute) {
+      _lastSize = size;
+      _lastRoute = widget.currentRoute;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealCurrentEntry());
+    }
     final short = size.height <= NsHeight.sidebarShortMax;
     final veryShort = size.height <= NsHeight.shortWideTightMax;
     final padV = (size.height * 0.02).clamp(8.0, 20.0);
@@ -229,13 +271,14 @@ class _PatientSidebar extends StatelessWidget {
           children: [
             Expanded(
               child: SingleChildScrollView(
+                controller: _scroll,
                 padding: EdgeInsets.fromLTRB(4, padV, 4, gap),
                 child: Column(
                   children: [
                     NsPressable(
                       label: 'NeuroSight, inici',
                       radius: NsRadius.m,
-                      onPressed: () => onNavigate('/patient'),
+                      onPressed: () => widget.onNavigate('/patient'),
                       builder: (context, _) => SizedBox(
                         width: double.infinity,
                         height: short
@@ -254,15 +297,16 @@ class _PatientSidebar extends StatelessWidget {
                     for (final (i, item) in patientSidebarItems.indexed) ...[
                       if (i > 0) SizedBox(height: gap),
                       PatientNavTile(
+                        key: widget.currentRoute == item.route ? _activeEntry : null,
                         label: item.label,
                         icon: item.icon,
                         current: isPatientNavCurrent(
-                          currentRoute,
+                          widget.currentRoute,
                           item.route,
                           wide: true,
                         ),
                         wide: true,
-                        onPressed: () => onNavigate(item.route),
+                        onPressed: () => widget.onNavigate(item.route),
                       ),
                     ],
                   ],
@@ -270,6 +314,7 @@ class _PatientSidebar extends StatelessWidget {
               ),
             ),
             Container(
+              key: _footer,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: c.surface,
@@ -281,7 +326,7 @@ class _PatientSidebar extends StatelessWidget {
                 icon: NsIcon.out,
                 current: false,
                 wide: true,
-                onPressed: onSignOut,
+                onPressed: widget.onSignOut,
                 signOut: true,
               ),
             ),
