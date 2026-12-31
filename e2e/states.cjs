@@ -154,6 +154,31 @@ module.exports = [
     languages: ['ca'],
   })),
 
+  // The empty state is the introduction. The design has no hash for its two
+  // toasts: the same clicks from `mid` show them on both sides.
+  ...[
+    ['', 'guided', '', ''],
+    ['mid', 'guided', 'mid', 'mid'],
+    ['std', 'std', 'mid', 'std'],
+    ['flex', 'flex', 'mid', 'flex'],
+    ['won', 'guided', 'won', 'won'],
+    ['timeout', 'flex', 'timeout', 'timeout'],
+    ['warning', 'guided', 'mid', 'mid', 2],
+    ['hint', 'guided', 'mid', 'mid', 3],
+  ].map(([state, level, qa, design, clicks = 0]) => ({
+    name: ['sorting', state].filter(Boolean).join('/'),
+    app: `/activities/sorting?level=${level}${qa && `&qa=${qa}`}`,
+    role: 'patient',
+    design: ['sorting', design].filter(Boolean).join('/'),
+    steps: [
+      'Triangle, vermell, 1 símbol',
+      'Quadrat, turquesa, 2 símbols',
+      'Estrella, groc, 4 símbols',
+    ].slice(0, clicks).map((name) => ({ action: 'click', role: 'button', name })),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
+
   ...['', 'loading', 'empty', 'error'].map((state) => ({
     name: ['recommended', state].filter(Boolean).join('/'),
     app: state ? `/recommended?qa=${state}` : '/recommended',

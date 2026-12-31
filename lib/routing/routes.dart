@@ -6,7 +6,7 @@ import '../app_state.dart';
 import '../features/screens/activities/catalogue_page.dart';
 import '../features/screens/activities/games/memory_page.dart';
 import '../features/screens/activities/games/memory_sets.dart';
-import '../features/screens/activities/games/sorting.dart';
+import '../features/screens/activities/games/sorting_page.dart';
 import '../features/screens/activities/games/stroop.dart';
 import '../features/screens/activities/games/sudoku_page.dart';
 import '../features/screens/activities/games/wordle_page.dart';
@@ -19,7 +19,6 @@ import '../features/screens/patient/diary_page.dart';
 import '../features/screens/patient/superat_page.dart';
 import '../features/screens/patient/home_page.dart';
 import '../features/screens/patient/qr_generate_page.dart';
-import '../models/activity_models.dart';
 import '../services/session_manager.dart';
 import '../widgets/shell/patient_shell.dart';
 import 'page_transition.dart';
@@ -279,10 +278,8 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       SudokuPage(key: ValueKey('sudoku-$level'), level: level),
     '/activities/wordle' =>
       WordlePage(key: ValueKey('wordle-$level'), level: level),
-    '/activities/sorting' => SortingActivityPage(
-        activity: _sortingActivity(level),
-        initialDarkMode: dark,
-      ),
+    '/activities/sorting' =>
+      SortingPage(key: ValueKey('sorting-$level'), level: level),
     '/tests/stroop' => SroopTestPage(isDarkMode: dark),
     '/qr' => PatientShell(
         currentRoute: uri.path,
@@ -296,30 +293,6 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
     _ => LandingPage(initialDarkMode: dark),
   };
 }
-
-Activity _sortingActivity(String? level) => switch (level) {
-      'std' => Activity(
-          id: '963361f5-7ea8-45e4-ace7-b9d6bb567998',
-          title: 'WCST: Pràctica Estàndard',
-          description: '',
-          activityType: 'sorting',
-          difficulty: 3,
-        ),
-      'flex' => Activity(
-          id: '1083340c-2a65-4a35-b292-c0f92829006d',
-          title: 'WCST: Desafiament de Flexibilitat',
-          description: '',
-          activityType: 'sorting',
-          difficulty: 4.8,
-        ),
-      _ => Activity(
-          id: 'ed1f215e-69e8-48cb-bcf8-6eed7e1052e0',
-          title: 'WCST: Iniciació Guiada',
-          description: '',
-          activityType: 'sorting',
-          difficulty: 1.5,
-        ),
-    };
 
 /// Tracks the current route path and tab title across pushes, pops,
 /// replacements and removals, and focuses the screen heading after each page
