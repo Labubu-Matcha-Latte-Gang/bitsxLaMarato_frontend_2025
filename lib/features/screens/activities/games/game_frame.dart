@@ -1,5 +1,7 @@
 // What every game page shares: header, statistics, progress, the introduction
 // "Com es juga" and the dialogs.
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../../../theme/motion.dart';
@@ -317,12 +319,13 @@ class GameStats extends StatelessWidget {
             ? 20.0
             : 22.0;
 
+    final nameStyle = nsText(15, 400, height: 1.3).copyWith(color: c.ink2);
+    final valueStyle = nsText(valueSize, 650, height: 1.2)
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
     Widget item(GameStat stat) {
-      final name = Text(stat.$1,
-          style: nsText(15, 400, height: 1.3).copyWith(color: c.ink2));
-      final value = Text(stat.$2,
-          style: nsText(valueSize, 650, height: 1.2)
-              .copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
+      final name = Text(stat.$1, style: nameStyle);
+      final value = Text(stat.$2, style: valueStyle);
       return MergeSemantics(
         child: grid
             // Name and value on one line, 8 px apart, on one baseline.
@@ -365,19 +368,42 @@ class GameStats extends StatelessWidget {
         ],
       );
     }
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: narrow ? WrapAlignment.spaceBetween : WrapAlignment.start,
-        spacing: !header || !phone
-            ? 28
-            : narrow
-                ? 10
-                : 16,
-        runSpacing: 6,
-        children: [for (final stat in stats) item(stat)],
-      ),
-    );
+    Widget line(double spacing) => SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment:
+                narrow ? WrapAlignment.spaceBetween : WrapAlignment.start,
+            spacing: spacing,
+            runSpacing: 6,
+            children: [for (final stat in stats) item(stat)],
+          ),
+        );
+    if (!header || !phone) return line(28);
+    if (narrow) return line(10);
+    // The design keeps one line from 390 px: the gap gives way, down to 8 px.
+    // When that is not enough (larger text) the line wraps.
+    return LayoutBuilder(builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final base = DefaultTextStyle.of(context).style;
+      double width(String text, TextStyle style) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: base.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        final result = painter.width.ceilToDouble();
+        painter.dispose();
+        return result;
+      }
+
+      var used = 0.0;
+      for (final stat in stats) {
+        used += max(width(stat.$1, nameStyle), width(stat.$2, valueStyle));
+      }
+      final gap = ((box.maxWidth - used) / max(1, stats.length - 1))
+          .floorToDouble();
+      return line(gap >= 8 && gap < 16 ? gap : 16);
+    });
   }
 }
 

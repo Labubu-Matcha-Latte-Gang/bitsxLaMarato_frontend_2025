@@ -609,7 +609,7 @@ void main() {
           level: '15 parelles',
           onRestart: () {},
           stats: () => const [
-            ('Cartes', '20 de 28'),
+            ('Cartes', '22 de 28'),
             ('Puntuació', '7,3'),
             ('Reacció', '1,8 s'),
             ('Temps restant', '00:52'),
@@ -706,6 +706,41 @@ void main() {
         expect(tester.getSize(find.byType(GameStats)).width, width,
             reason: '$size');
       }
+    });
+
+    testWidgets('four statistics keep one line at 390 px', (tester) async {
+      final font = FontLoader('Inter')
+        ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
+      await font.load();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<Set<double>> lines(double scale) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(MediaQuery(
+          data: MediaQueryData(
+              size: const Size(390, 844),
+              textScaler: TextScaler.linear(scale)),
+          child: _gameApp(playing()),
+        ));
+        await _settle(tester);
+        expect(tester.takeException(), isNull);
+        return {
+          for (final name in [
+            'Cartes',
+            'Puntuació',
+            'Reacció',
+            'Temps restant'
+          ])
+            tester.getTopLeft(find.text(name)).dy,
+        };
+      }
+
+      expect(await lines(1), hasLength(1));
+      final gap = tester.getTopLeft(find.text('Puntuació')).dx -
+          tester.getTopRight(find.text('22 de 28')).dx;
+      expect(gap, inInclusiveRange(8, 16));
+      expect(await lines(1.5), hasLength(greaterThan(1)));
     });
 
     for (final scale in [1.0, 2.0]) {
