@@ -253,4 +253,28 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+  // The design has no loading and no failure of its own for the doctor's list.
+  ...(() => {
+    const tick = (name) => ({ action: 'click', role: 'checkbox', name: `Selecciona ${name} per comparar` });
+    const type = (value) => ({ action: 'fill', role: 'textbox', value });
+    return [
+      ['', '/doctor', []],
+      ['look', '/doctor', [{ action: 'click', role: 'button', name: 'Per revisar (' }]],
+      ['search', '/doctor', [type('pro')]],
+      ['nomatch', '/doctor', [type('zzz')], '', [type('zzz')]],
+      ['compare', '/doctor', [tick('Demo Pacient'), tick('Maria Exemple')], 'compare', [{ action: 'click', role: 'button', name: 'Tanca' }]],
+      ['empty', '/doctor?qa=empty', [], 'empty'],
+      ['loading', '/doctor?qa=loading', [], ''],
+      ['error', '/doctor?qa=error', [], ''],
+    ].map(([state, app, steps, design = state, designSteps = []]) => ({
+      name: ['doctor', state].filter(Boolean).join('/'),
+      app,
+      role: 'doctor',
+      design: ['doctor', design].filter(Boolean).join('/'),
+      steps,
+      designSteps,
+      themes: ['dark', 'light'],
+      languages: ['ca'],
+    }));
+  })(),
 ];
