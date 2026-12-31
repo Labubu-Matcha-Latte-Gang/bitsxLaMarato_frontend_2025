@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sudoku_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sudoku_puzzles.dart';
+import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
@@ -290,7 +291,29 @@ void main() {
   });
 
   testWidgets('the check dialog fits every size', (tester) async {
-    await pumpAtSizes(tester, _page, act: () => _check(tester));
+    await pumpAtSizes(tester, _page,
+        act: () => _check(tester),
+        check: (_) => expect(find.text('Encara no'), findsOneWidget));
+  });
+
+  testWidgets('after a page change the heading has the focus and keys work',
+      (tester) async {
+    final observer = NsRouteObserver();
+    addTearDown(observer.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      navigatorKey: NavigationService.navigatorKey,
+      navigatorObservers: [observer],
+      home: const Text('catalogue'),
+    ));
+    await tester.pump();
+    NavigationService.navigatorKey.currentState!
+        .push(MaterialPageRoute<void>(builder: (_) => _page()));
+    await tester.pumpAndSettle();
+    final heading = Focus.of(tester.element(find.text('Sudoku')));
+    expect(heading.hasPrimaryFocus, isTrue);
+    await _key(tester, LogicalKeyboardKey.digit5);
+    expect(_label(tester, 2), 'Fila 1, columna 3, 5');
   });
 
   testWidgets('the selected cell wears the accent', (tester) async {
