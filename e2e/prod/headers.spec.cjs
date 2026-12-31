@@ -1,10 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { ready, semantics, watch } = require('../helpers.cjs');
 
-// The pictures of the old landing's team section; the list empties when the new landing replaces it.
-const ALLOWED = [96847443, 145404641, 118774478, 72881364]
-  .map((id) => `https://avatars.githubusercontent.com/u/${id}?s=200`);
-
 /** Records every refusal of the content policy, from before the page's first script. */
 async function violations(page) {
   await page.addInitScript(() => {
@@ -56,7 +52,7 @@ test('a request to an outside host is refused by the policy', async ({ page, con
   await expect.poll(blocked).toContain('https://example.invalid/');
 });
 
-test('the landing breaks the policy only with the old pictures', async ({ page, context }) => {
+test('the landing breaks the policy nowhere', async ({ page, context }) => {
   await watch(context);
   const blocked = await violations(page);
   await page.goto('/');
@@ -65,5 +61,5 @@ test('the landing breaks the policy only with the old pictures', async ({ page, 
   await expect(page.locator('flt-semantics-host').getByRole('button').first()).toBeVisible();
   // Fonts and pictures are asked for after the first frame.
   await page.waitForTimeout(5000);
-  expect((await blocked()).filter((uri) => !ALLOWED.includes(uri))).toEqual([]);
+  expect(await blocked()).toEqual([]);
 });

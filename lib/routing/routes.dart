@@ -14,7 +14,7 @@ import '../features/screens/activities/recommended_page.dart';
 import '../features/screens/auth/auth_page.dart';
 import '../features/screens/doctor/doctor_page.dart';
 import '../features/screens/doctor/doctor_patient_detail_page.dart';
-import '../features/screens/landing/landing_page.dart';
+import '../features/screens/landing/landing_screen.dart';
 import '../features/screens/patient/diary_page.dart';
 import '../features/screens/patient/superat_page.dart';
 import '../features/screens/patient/home_page.dart';
@@ -241,7 +241,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
     '/parla' ||
     '/com' ||
     '/equip' =>
-      LandingPage(initialDarkMode: dark),
+      LandingScreen(initialPlace: landingPaths.indexOf(uri.path)),
     '/auth' => const AuthPage(),
     '/auth/register' => const AuthPage(initialTab: AuthTab.register),
     '/patient' => PatientShell(
@@ -290,7 +290,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
         patientEmail: arguments is String ? arguments : '',
         initialDarkMode: dark,
       ),
-    _ => LandingPage(initialDarkMode: dark),
+    _ => const LandingScreen(),
   };
 }
 

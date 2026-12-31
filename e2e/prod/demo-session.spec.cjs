@@ -4,9 +4,9 @@ const { ready, watch, enterDemo } = require('../helpers.cjs');
 // Plan 3.4: bypass CSP here so Playwright's request listener sees any outside request.
 test.use({ bypassCSP: true });
 
-// The pictures of the old landing's team section; the list empties when the new landing replaces it.
-const ALLOWED_GITHUB = [96847443, 145404641, 118774478, 72881364]
-  .map((id) => `https://avatars.githubusercontent.com/u/${id}?s=200`);
+/** The landing's language button: only the landing has one. */
+const landing = (page) =>
+  page.locator('flt-semantics-host').getByRole('button', { name: 'EN, switch to English' });
 
 async function readStorage(page) {
   return page.evaluate(() => ({
@@ -46,12 +46,10 @@ test('doctor demo stays in memory, survives reload, calls no API and clears on s
 
   await logoutButton.click();
   await host.getByRole('button', { name: 'Tanca la sessió' }).last().click();
-  await expect(
-    page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
-  ).toBeVisible();
+  await expect(landing(page)).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
-  expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
+  expect(outside).toEqual([]);
   expect(api).toEqual([]);
 });
 
@@ -68,12 +66,10 @@ test('patient demo stays in memory, calls no API and clears on sign out', async 
   await host.getByRole('button', { name: 'Més' }).click();
   await host.getByRole('button', { name: 'Tanca la sessió' }).click();
   await host.getByRole('button', { name: 'Tanca la sessió' }).click();
-  await expect(
-    host.getByRole('button', { name: "ENTRA A L'APP" })
-  ).toBeVisible();
+  await expect(landing(page)).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
-  expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
+  expect(outside).toEqual([]);
   expect(api).toEqual([]);
 });
 
@@ -98,11 +94,9 @@ test('patient demo survives reload onto patient home without API or outside requ
   await host.getByRole('button', { name: 'Més' }).click();
   await host.getByRole('button', { name: 'Tanca la sessió' }).click();
   await host.getByRole('button', { name: 'Tanca la sessió' }).click();
-  await expect(
-    host.getByRole('button', { name: "ENTRA A L'APP" })
-  ).toBeVisible();
+  await expect(landing(page)).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
-  expect(outside.filter((url) => !ALLOWED_GITHUB.includes(url))).toEqual([]);
+  expect(outside).toEqual([]);
   expect(api).toEqual([]);
 });
