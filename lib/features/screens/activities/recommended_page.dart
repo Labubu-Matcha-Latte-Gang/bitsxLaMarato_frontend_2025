@@ -125,7 +125,8 @@ class _RecommendedPageState extends State<RecommendedPage> {
         title: 'No s’ha pogut carregar l’activitat recomanada',
         text: 'Comprova la connexió i torna-ho a provar.',
         actions: [
-          NsButton('Torna-ho a provar', kind: NsButtonKind.fill, onPressed: _load),
+          NsButton('Torna-ho a provar',
+              big: true, kind: NsButtonKind.fill, onPressed: _load),
         ],
       );
     } else if (activity == null) {
@@ -184,7 +185,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
                     alignment: !_failed && !_loading && activity != null
                         ? Alignment.center
                         : Alignment.topCenter,
-                    child: wrap(content),
+                    child: wrap(SizedBox(width: double.infinity, child: content)),
                   ),
                 ),
               ),

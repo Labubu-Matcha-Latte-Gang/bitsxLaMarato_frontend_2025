@@ -149,6 +149,15 @@ class _CataloguePageState extends State<CataloguePage> {
   }
 
   Future<void> _showUnavailable(BuildContext context, CatalogueItem item) async {
+    final closeKey = GlobalKey();
+    // The design gives its picture 64% of the dialog, 240 px at most.
+    final pictureWidth = math.min(
+        240.0, .64 * (math.min(440.0, MediaQuery.sizeOf(context).width) - 40));
+    // As a browser does with the focused button of a tall dialog.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final close = closeKey.currentContext;
+      if (close != null) Scrollable.ensureVisible(close, alignment: .5);
+    });
     final goToStroop = await showNsDialog<bool>(
       context,
       width: 440,
@@ -157,14 +166,25 @@ class _CataloguePageState extends State<CataloguePage> {
         heading: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(child: GamePicture(item.pictureKey, width: 240)),
+            Center(child: _ScaledTestPicture(item.pictureKey, width: pictureWidth)),
             const SizedBox(height: 18),
             Semantics(header: true, child: Text(item.title, style: nsText(26, 650, height: 1.2, tracking: -.018))),
           ],
         ),
         children: [
           Text(item.description),
-          Text('Tipus: ${item.category}'),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Wrap(
+              spacing: 7,
+              children: [
+                Text('Tipus',
+                    style: nsText(18, 400, height: 1.5)
+                        .copyWith(color: NsColors.of(context).ink2)),
+                Text(item.category, style: nsText(18, 600, height: 1.5)),
+              ],
+            ),
+          ),
           Text(
             _demo
                 ? 'Aquest test no està disponible a la demo. L’únic que hi pots fer és el Stroop Test.'
@@ -174,7 +194,7 @@ class _CataloguePageState extends State<CataloguePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              NsButton('Tanca', kind: NsButtonKind.fill, big: true, autofocus: true,
+              NsButton('Tanca', key: closeKey, kind: NsButtonKind.fill, big: true, autofocus: true,
                   onPressed: () => Navigator.pop(dialog, false)),
               const SizedBox(height: 10),
               NsButton('Obre el Stroop Test', kind: NsButtonKind.line, big: true,
@@ -575,8 +595,13 @@ class _CatalogueTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: hovered ? colors.accentSoft : colors.surface,
           borderRadius: BorderRadius.circular(radius),
-          border: isLight ? Border.all(color: colors.line) : null,
         ),
+        foregroundDecoration: isLight
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: colors.line),
+              )
+            : null,
         child: Row(
           children: [
             if (!wide) ...[GamePicture(picture), const SizedBox(width: 16)],
@@ -588,7 +613,7 @@ class _CatalogueTile extends StatelessWidget {
                   Text(title, style: nsText(titleSize, 650, height: 1.25).copyWith(color: colors.ink)),
                   if (wide) SizedBox(height: tests ? 4 : 8),
                   for (final detail in detailText)
-                    Text(detail, style: nsText(subtitleSize, 400, height: wide ? 1.35 : 27 / 16).copyWith(color: colors.ink2)),
+                    Text(detail, style: nsText(subtitleSize, 400, height: wide ? 1.35 : size.width < 600 ? 27 / 16 : 1.5).copyWith(color: colors.ink2)),
                   if (unavailable != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -672,7 +697,10 @@ class _FamilyArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (kind) {
-        'memory' => const CardFan(cards: ['leon', 'piramides', 'loro'], width: 84),
+        'memory' => CardFan(
+            cards: const ['leon', 'piramides', 'loro'],
+            width: _shortDesktop(context) ? 70 : 84,
+          ),
         'wordle' => const _WordleArt(),
         'sorting' => const Row(
             mainAxisSize: MainAxisSize.min,
@@ -686,6 +714,11 @@ class _FamilyArt extends StatelessWidget {
           ),
         _ => const _SudokuArt(),
       };
+}
+
+bool _shortDesktop(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return size.width >= 900 && size.height <= 760;
 }
 
 class _WordleArt extends StatelessWidget {
@@ -758,8 +791,7 @@ class _SudokuArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NsColors.of(context);
-    final size = MediaQuery.sizeOf(context);
-    final extent = size.height <= 760 ? 132.0 : 150.0;
+    final extent = _shortDesktop(context) ? 124.0 : 150.0;
     return SizedBox.square(
       dimension: extent,
       child: Container(

@@ -261,7 +261,9 @@ class _SuperatPageState extends State<SuperatPage> {
                 child: Padding(
                   padding: EdgeInsets.only(bottom: bottom),
                   child: face == null
-                      ? Align(alignment: Alignment.topCenter, child: wrap(body!))
+                      // The design centres these states in the room left.
+                      ? Align(
+                          child: wrap(SizedBox(width: double.infinity, child: body)))
                       : wrap(_CardLayout(
                           minHeight: math.max(0.0, remaining - bottom),
                           face: face,
@@ -385,7 +387,8 @@ class _RecommendationFace extends StatelessWidget {
                 : size.width < 600
                     ? const EdgeInsets.all(20)
                     : EdgeInsets.all((size.width * .04).clamp(24.0, 48.0));
-    final gap = compactPhone || tightDesktop ? 6.0 : 14.0;
+    final phone = size.width < 600;
+    final gap = compactPhone || tightDesktop ? 6.0 : phone ? 10.0 : 14.0;
     final total = card.cognitiveAreas.fold(0.0, (sum, area) => sum + area.percentage);
     final cardWidth = math.min(760.0, size.width - (size.width >= 840 ? 212 : 40));
     final compactBars =
@@ -415,13 +418,13 @@ class _RecommendationFace extends StatelessWidget {
           else ...[
             if (card.reason.trim().isNotEmpty) Text(card.reason, style: body),
             if (card.cognitiveAreas.isNotEmpty) ...[
-              SizedBox(height: gap + (compactPhone ? 4 : 10)),
+              SizedBox(height: gap + (phone ? 4 : 10)),
               Text('Mètriques millorades',
                   style: nsText(18, 650, height: 1.2, tracking: -.018)
                       .copyWith(color: colors.ink)),
-              SizedBox(height: gap + (tightDesktop || compactPhone ? 6 : 4)),
+              SizedBox(height: gap + 4),
               for (final (i, area) in card.cognitiveAreas.indexed) ...[
-                if (i > 0) SizedBox(height: compactPhone ? 6 : tightDesktop ? 8 : 14),
+                if (i > 0) SizedBox(height: phone ? 7 : tightDesktop ? 8 : 14),
                 _AreaShare(
                   index: i,
                   name: _areaName(area.name),

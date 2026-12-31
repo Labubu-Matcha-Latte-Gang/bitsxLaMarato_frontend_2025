@@ -92,7 +92,7 @@ class ActivityRow extends StatelessWidget {
                   constraints.maxWidth < 490 ||
                   MediaQuery.textScalerOf(context).scale(18) > 24;
               final level = ActivityLevel(item.difficulty);
-              return Row(
+              final summary = Row(
                 children: [
                   GamePicture(item.pictureKey),
                   const SizedBox(width: 16),
@@ -103,19 +103,33 @@ class ActivityRow extends StatelessWidget {
                       children: [
                         Text(item.title,
                             style: nsText(19, 650, height: 1.5).copyWith(color: colors.ink)),
+                        const SizedBox(height: 2),
                         Text(item.description,
-                            style: nsText(17, 400, height: 1.5).copyWith(color: colors.ink2)),
+                            style: nsText(17, 400, height: 27 / 17).copyWith(color: colors.ink2)),
                         if (item.unavailable)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(suffix,
                                 style: nsText(15, 600, height: 1.35).copyWith(color: colors.ink)),
                           ),
-                        if (below) ...[const SizedBox(height: 4), level],
                       ],
                     ),
                   ),
                   if (!below) ...[const SizedBox(width: 16), level],
+                ],
+              );
+              if (!below) return summary;
+              // As in the design: the picture stands beside the text, the
+              // level on its own line under the text.
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  summary,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 80, top: 4),
+                    child: level,
+                  ),
                 ],
               );
             },
