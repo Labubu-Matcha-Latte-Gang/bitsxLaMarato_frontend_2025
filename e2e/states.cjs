@@ -259,10 +259,10 @@ module.exports = [
     const type = (value) => ({ action: 'fill', role: 'textbox', value });
     return [
       ['', '/doctor', []],
-      ['look', '/doctor', [{ action: 'click', role: 'button', name: 'Per revisar (' }]],
+      ['look', '/doctor', [{ action: 'click', role: 'switch', name: 'Per revisar (' }], 'look', []],
       ['search', '/doctor', [type('pro')]],
-      ['nomatch', '/doctor', [type('zzz')], '', [type('zzz')]],
-      ['compare', '/doctor', [tick('Demo Pacient'), tick('Maria Exemple')], 'compare', [{ action: 'click', role: 'button', name: 'Tanca' }]],
+      ['nomatch', '/doctor', [type('zzz')], '', [{ ...type('zzz'), role: 'searchbox' }]],
+      ['compare', '/doctor', [tick('Demo Pacient'), tick('Maria Exemple')], 'compare', [{ action: 'click', role: 'button', name: /^Tanca$/ }]],
       ['empty', '/doctor?qa=empty', [], 'empty'],
       ['loading', '/doctor?qa=loading', [], ''],
       ['error', '/doctor?qa=error', [], ''],
