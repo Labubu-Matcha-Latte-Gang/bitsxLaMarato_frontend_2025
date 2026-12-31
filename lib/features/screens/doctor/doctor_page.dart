@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,9 @@ import '../../../demo/clock.dart' as app_clock;
 import '../../../domain/patient_summary.dart';
 import '../../../domain/review_rules.dart';
 import '../../../qa/qa.dart';
+import '../../../models/user_models.dart';
 import '../../../routing/patient_key.dart';
+import '../../../services/api_service.dart';
 import '../../../services/patient_repository.dart';
 import '../../../services/session_manager.dart';
 import '../../../theme/motion.dart';
@@ -19,6 +22,7 @@ import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
 import '../../../widgets/toast.dart';
 import 'widgets/patient_row.dart';
+import 'widgets/patient_search.dart';
 
 /// The doctor's patient list (D338-349, D396-408, D651, D932-939).
 class DoctorPage extends StatefulWidget {
@@ -34,6 +38,18 @@ class DoctorPage extends StatefulWidget {
 class _DoctorPageState extends State<DoctorPage> {
   late final _repository = widget.repository ?? PatientRepository.instance;
   final _selected = <String>{};
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+
+  /// Emails with an add or unlink on its way.
+  final _busy = <String>{};
+  Timer? _debounce;
+
+  /// Counts the searches; an answer to an older one is dropped.
+  int _searches = 0;
+
+  /// The answer for the text in the field, null until it has come.
+  List<UserProfile>? _found;
   bool _toReview = false;
   bool _opened = false;
   int _session = 0;
@@ -62,6 +78,9 @@ class _DoctorPageState extends State<DoctorPage> {
   @override
   void dispose() {
     _repository.removeListener(_changed);
+    _debounce?.cancel();
+    _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -71,6 +90,9 @@ class _DoctorPageState extends State<DoctorPage> {
       _session = _repository.session;
       _selected.clear();
       _toReview = false;
+      _busy.clear();
+      _search.clear();
+      _dropSearch();
     }
     setState(() {});
   }
@@ -90,6 +112,81 @@ class _DoctorPageState extends State<DoctorPage> {
           overlay: Overlay.maybeOf(context));
     }
   }
+
+  /// From two letters the own list is filtered and others are looked up.
+  String get _query {
+    final text = _search.text.trim();
+    return text.length < 2 ? '' : text;
+  }
+
+  void _dropSearch() {
+    _debounce?.cancel();
+    _searches++;
+    _found = null;
+  }
+
+  void _searchChanged(String _) {
+    _dropSearch();
+    final query = _query;
+    if (query.isNotEmpty) {
+      final search = _searches;
+      _debounce = Timer(
+          const Duration(milliseconds: 300), () => _ask(query, search));
+    }
+    setState(() {});
+  }
+
+  Future<void> _ask(String query, int search) async {
+    try {
+      final answer = await ApiService.searchPatientsForDoctor(query);
+      if (!mounted || search != _searches) return;
+      setState(() => _found = answer.results);
+    } on ApiException catch (error) {
+      if (!mounted || search != _searches) return;
+      showNsToast(error.message, overlay: Overlay.maybeOf(context));
+    }
+  }
+
+  /// Adds or unlinks. Says nothing once the page or its session is gone.
+  Future<void> _change(
+    String email, {
+    required Future<bool> Function(String email) send,
+    required String done,
+    required String failed,
+    VoidCallback? then,
+  }) async {
+    setState(() => _busy.add(email));
+    String message;
+    try {
+      if (!await send(email) || !mounted) return;
+      message = done;
+      then?.call();
+    } catch (_) {
+      if (!mounted) return;
+      message = failed;
+    }
+    setState(() => _busy.remove(email));
+    showNsToast(message, overlay: Overlay.maybeOf(context));
+  }
+
+  void _add(UserProfile patient) => _change(
+        patient.email,
+        send: _repository.add,
+        done: 'Pacient afegit a la teva llista.',
+        failed: 'No s’ha pogut afegir el pacient.',
+        then: () {
+          _search.clear();
+          _dropSearch();
+        },
+      );
+
+  void _unlink(PatientEntry entry) => _change(
+        entry.email,
+        send: _repository.unlink,
+        done: 'Pacient eliminat de la teva llista.',
+        failed: 'No s’ha pogut desvincular el pacient.',
+        then: () => _selected.remove(entry.email),
+      );
 
   void _open(PatientEntry entry) {
     Navigator.of(context).pushNamed(
@@ -129,7 +226,7 @@ class _DoctorPageState extends State<DoctorPage> {
         .map((part) => part?.toString().trim() ?? '')
         .where((part) => part.isNotEmpty)
         .join(' ');
-    return Column(
+    final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
@@ -145,6 +242,30 @@ class _DoctorPageState extends State<DoctorPage> {
         Text(doctor.isEmpty ? 'Espai del metge' : 'Espai del metge, $doctor',
             style: nsText(16, 400, height: 1.5).copyWith(color: c.ink2)),
       ],
+    );
+    final search = PatientSearchBox(
+      controller: _search,
+      focusNode: _searchFocus,
+      onChanged: _searchChanged,
+    );
+    if (size.width >= NsWidth.twoColumns) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: title),
+          const SizedBox(width: 48),
+          SizedBox(width: 440, child: search),
+        ],
+      );
+    }
+    final gap = size.width >= NsWidth.tablet
+        ? 18.0
+        : size.height <= NsHeight.shortNarrowMax
+            ? 8.0
+            : 12.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [title, SizedBox(height: gap), search],
     );
   }
 
@@ -187,12 +308,15 @@ class _DoctorPageState extends State<DoctorPage> {
           _loading(context),
       ];
     }
-    if (entries.isEmpty) {
-      return const [
+    if (entries.isEmpty && _query.isEmpty) {
+      return [
         StateBox(
           muted: true,
           title: 'Encara no tens pacients assignats',
           text: 'Cerca’n un pel nom i afegeix-lo a la llista.',
+          actions: [
+            NsButton('Cerca pacients', onPressed: _searchFocus.requestFocus),
+          ],
         ),
       ];
     }
@@ -209,10 +333,26 @@ class _DoctorPageState extends State<DoctorPage> {
     PatientSummary summaryOf(PatientEntry e) => summaries[e.email]!;
     final flagged =
         entries.where((e) => summaryOf(e).needsReview).toList().length;
+    // A search looks through the whole list, whatever the chip says.
+    final query = _query;
+    final searching = query.isNotEmpty;
     final shown = orderPatientsForDoctor(
-      entries.where((e) => !_toReview || summaryOf(e).needsReview).toList(),
+      entries
+          .where((e) => searching
+              ? matchesPatient(e.profile, query)
+              : !_toReview || summaryOf(e).needsReview)
+          .toList(),
       summaryOf,
     );
+    final listed = {for (final e in entries) e.email};
+    final others = [
+      if (searching)
+        for (final patient in _found ?? const <UserProfile>[])
+          if (!listed.contains(patient.email)) patient,
+    ];
+    // Only an answer can say that nobody is called like that.
+    final nobody =
+        searching && shown.isEmpty && others.isEmpty && _found != null;
     final muted = nsText(16, 400, height: 1.5).copyWith(color: c.ink2);
     final small = nsText(15, 400, height: 1.5).copyWith(color: c.ink2);
     // 86 characters of the design, measured by its digit.
@@ -224,7 +364,9 @@ class _DoctorPageState extends State<DoctorPage> {
         .width;
 
     return [
-      Padding(
+      if (searching && shown.isEmpty && !nobody)
+        Text('Cap dels teus pacients coincideix amb la cerca.', style: muted),
+      if (!searching) Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -272,20 +414,30 @@ class _DoctorPageState extends State<DoctorPage> {
                         ? _selected.add(entry.email)
                         : _selected.remove(entry.email)),
                     onOpen: () => _open(entry),
-                    onUnlink: null,
+                    onUnlink: _busy.contains(entry.email)
+                        ? null
+                        : () => _unlink(entry),
                     onRetry: () => _repository.retry(entry.email),
                   ),
                 ),
             ],
           ),
         )
-      else
+      else if (!searching)
         const StateBox(
           muted: true,
           title: 'Cap pacient per revisar',
           text: 'Ningú té una baixada clara ni fa dies que no participa.',
         ),
-      Padding(
+      if (others.isNotEmpty)
+        OtherPatients(patients: others, busy: _busy, onAdd: _add),
+      if (nobody)
+        const StateBox(
+          muted: true,
+          title: 'Cap pacient coincideix amb la cerca',
+          text: 'Revisa com està escrit el nom o prova amb el cognom.',
+        ),
+      if (!searching) Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Align(
           alignment: AlignmentDirectional.centerStart,

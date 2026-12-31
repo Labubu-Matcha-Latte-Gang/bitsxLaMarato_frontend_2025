@@ -9,6 +9,7 @@ import 'package:bitsxlamarato_frontend_2025/services/patient_repository.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/chips.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/state_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -227,7 +228,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('every size, with rows and empty', (tester) async {
+  testWidgets('every size, with rows, searching and empty', (tester) async {
     for (final mine in [
       ['stable', 'falling', 'idle', 'new'],
       <String>[],
@@ -235,6 +236,12 @@ void main() {
       _backend(mine);
       await pumpAtSizes(tester, page, act: () => settle(tester));
     }
+    _backend();
+    await pumpAtSizes(tester, page, act: () async {
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'an');
+      await settle(tester);
+    });
     await close(tester);
   });
 
@@ -248,4 +255,118 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('search: own list without accents, others with "Afegeix"',
+      (tester) async {
+    final api = _backend();
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'd');
+    await settle(tester);
+    expect(find.byType(PatientRow), findsNWidgets(4));
+    expect(api.requests, hasLength(1));
+
+    await tester.enterText(find.byType(TextField), 'did');
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(names(tester), ['Dídac']);
+    expect(api.requests, hasLength(1), reason: 'not before 300 ms');
+    await settle(tester);
+    expect(api.requests.last, '/user/doctor/patients/search?q=did&limit=20');
+    expect(chip('Tots (4)'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    expect(find.byType(PatientRow), findsNothing);
+    expect(find.text('Cap dels teus pacients coincideix amb la cerca.'),
+        findsOneWidget);
+    expect(find.text('Gal·la Forana'), findsOneWidget);
+    expect(button('Afegeix Gal·la Forana'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await settle(tester);
+    expect(find.text('Cap pacient coincideix amb la cerca'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a late answer is dropped', (tester) async {
+    final api = _backend();
+    await open(tester);
+    final gate = api.gates['/search'] = Completer<void>();
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    api.gates.clear();
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await settle(tester);
+    expect(find.text('Cap pacient coincideix amb la cerca'), findsOneWidget);
+    gate.complete();
+    await settle(tester);
+    expect(find.text('Gal·la Forana'), findsNothing);
+    expect(find.text('Cap pacient coincideix amb la cerca'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a failed search does not claim that nobody matches',
+      (tester) async {
+    final api = _backend()..statuses['/search'] = 500;
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await settle(tester);
+    expect(api.requests, hasLength(2));
+    expect(find.byType(StateBox), findsNothing);
+    expect(find.text('Error inesperat del servidor.'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('adding and unlinking show their toasts', (tester) async {
+    _backend();
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    await tester.tap(button('Afegeix Gal·la Forana'));
+    await settle(tester);
+    expect(find.text('Pacient afegit a la teva llista.'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty);
+    expect(names(tester), contains('Gal·la'));
+
+    await tester.tap(button('Desvincula Anna Estable'));
+    await settle(tester);
+    expect(find.text('Pacient eliminat de la teva llista.'), findsOneWidget);
+    expect(names(tester), isNot(contains('Anna')));
+    expect(chip('Tots (4)'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a refused change keeps the rows and says so', (tester) async {
+    final api = _backend();
+    await open(tester);
+    api.statuses['/unassign'] = 500;
+    await tester.tap(button('Desvincula Anna Estable'));
+    await settle(tester);
+    expect(find.text('No s’ha pogut desvincular el pacient.'), findsOneWidget);
+    expect(find.byType(PatientRow), findsNWidgets(4));
+    expect(tester.widget<NsButton>(button('Desvincula Anna Estable')).onPressed,
+        isNotNull);
+
+    api.statuses['/assign'] = 500;
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    await tester.tap(button('Afegeix Gal·la Forana'));
+    await settle(tester);
+    expect(find.text('No s’ha pogut afegir el pacient.'), findsOneWidget);
+    expect(find.text('Gal·la Forana'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('an answer after the page is gone says nothing', (tester) async {
+    final api = _backend();
+    await open(tester);
+    final gate = api.gates['/unassign'] = Completer<void>();
+    await tester.tap(button('Desvincula Anna Estable'));
+    await settle(tester);
+    NavigationService.navigatorKey.currentState!.pushReplacementNamed('/gone');
+    await settle(tester);
+    gate.complete();
+    await settle(tester);
+    expect(find.text('Pacient eliminat de la teva llista.'), findsNothing);
+    await close(tester);
+  });
 }

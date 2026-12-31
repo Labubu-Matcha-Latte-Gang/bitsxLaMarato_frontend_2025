@@ -25,22 +25,27 @@ test('doctor demo stays in memory, survives reload, calls no API and clears on s
 
   await enterDemo(page, 'doctor');
 
-  const logoutButton = page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' });
+  const host = page.locator('flt-semantics-host');
+  const logoutButton = host.getByRole('button', { name: 'Tanca la sessió' });
   await expect(logoutButton).toBeVisible();
   expectCleanStorage(await readStorage(page), [['ns.demo', 'doctor']]);
 
   await page.reload();
   await ready(page);
   await expect(logoutButton).toBeVisible();
-  // Wait for the doctor bootstrap/patient-list loop to finish before signing out,
-  // because the old DoctorHomePage loops getPatientData without checking mounted.
-  await expect(
-    page.locator('flt-semantics-host').getByRole('button', { name: 'Desvincular' }).first()
-  ).toBeVisible();
+  const unlink = host.getByRole('button', { name: 'Desvincula Maria Exemple' });
+  await expect(unlink).toBeVisible();
   expectCleanStorage(await readStorage(page), [['ns.demo', 'doctor']]);
 
+  // An unlink lives in memory only: a reload brings the original list back.
+  await unlink.click();
+  await expect(unlink).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  await expect(unlink).toBeVisible();
+
   await logoutButton.click();
-  await page.locator('flt-semantics-host').getByRole('button', { name: 'Tancar sessió' }).click();
+  await host.getByRole('button', { name: 'Tanca la sessió' }).last().click();
   await expect(
     page.locator('flt-semantics-host').getByRole('button', { name: "ENTRA A L'APP" })
   ).toBeVisible();
