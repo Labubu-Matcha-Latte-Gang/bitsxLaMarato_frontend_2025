@@ -209,7 +209,8 @@ class _PatientRowState extends State<PatientRow> {
     final end = math.min(
         (width - column - 8) * .6,
         [
-          measure('Desvincula', 500) + 8,
+          // The button adds 4 px of padding and 1 px of border to each side.
+          measure('Desvincula', 500) + 10,
           48.0,
           if (!wrapped && !failed) measure(_regularityText(), 400) + 4,
         ].reduce(math.max).ceilToDouble() +
@@ -234,7 +235,8 @@ class _PatientRowState extends State<PatientRow> {
       const SizedBox(height: 4),
       indented(_reason(context)),
       if (!failed) ...[
-        const SizedBox(height: 4),
+        // 4 px of the grid and 4 of the score's own margin.
+        const SizedBox(height: 8),
         indented(_score(context)),
         const SizedBox(height: 4),
         if (wrapped) ...[
@@ -261,6 +263,9 @@ class _PatientRowState extends State<PatientRow> {
         child: Transform.scale(
           scale: 22 / 18,
           child: Checkbox(
+            // 36 px, which the scale makes the 44 of the design.
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
             semanticLabel:
                 'Selecciona ${widget.entry.profile.name} ${widget.entry.profile.surname} per comparar',
             value: widget.selected,
@@ -314,7 +319,7 @@ class _PatientRowState extends State<PatientRow> {
 
   Widget _reason(BuildContext context) {
     final c = NsColors.of(context);
-    final small = nsText(15, 400, height: 1.6).copyWith(color: c.ink2);
+    final small = nsText(15, 400, height: 1.5).copyWith(color: c.ink2);
     if (widget.entry.failed) {
       return Wrap(
         spacing: 8,
@@ -350,7 +355,7 @@ class _PatientRowState extends State<PatientRow> {
         const SizedBox(width: 8),
         Flexible(
           child: Text(reason,
-              style: nsText(15, 550, height: 1.6).copyWith(color: c.warn)),
+              style: nsText(15, 550, height: 1.5).copyWith(color: c.warn)),
         ),
       ],
     );

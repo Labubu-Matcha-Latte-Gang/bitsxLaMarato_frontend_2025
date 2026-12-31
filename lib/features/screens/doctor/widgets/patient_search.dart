@@ -54,6 +54,8 @@ class PatientSearchBox extends StatelessWidget {
           contentPadding: const EdgeInsets.fromLTRB(0, 14, 20, 14),
           filled: true,
           fillColor: c.surface,
+          // The design does not grey the field under the pointer.
+          hoverColor: Colors.transparent,
           border: outline,
           enabledBorder: outline,
           focusedBorder: outline.copyWith(

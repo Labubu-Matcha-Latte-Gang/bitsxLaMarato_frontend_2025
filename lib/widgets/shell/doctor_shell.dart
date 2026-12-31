@@ -123,6 +123,9 @@ class DoctorShell extends StatelessWidget {
             Expanded(
               child: DefaultTextStyle(
                 style: nsText(16, 400, height: 1.5).copyWith(color: c.ink),
+                // Half of the leading above the letters, as the design has it.
+                textHeightBehavior: const TextHeightBehavior(
+                    leadingDistribution: TextLeadingDistribution.even),
                 child: child,
               ),
             ),
