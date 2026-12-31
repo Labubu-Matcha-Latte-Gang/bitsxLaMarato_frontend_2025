@@ -153,4 +153,13 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  ...['', 'loading', 'empty', 'error'].map((state) => ({
+    name: ['recommended', state].filter(Boolean).join('/'),
+    app: state ? `/recommended?qa=${state}` : '/recommended',
+    role: 'patient',
+    design: ['recommended', state].filter(Boolean).join('/'),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];

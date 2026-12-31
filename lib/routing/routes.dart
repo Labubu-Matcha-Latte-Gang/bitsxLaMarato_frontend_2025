@@ -12,7 +12,7 @@ import '../features/screens/activities/games/sorting.dart';
 import '../features/screens/activities/games/stroop.dart';
 import '../features/screens/activities/games/sudoku_page.dart';
 import '../features/screens/activities/games/wordle_page.dart';
-import '../features/screens/activities/recommended_activities_page.dart';
+import '../features/screens/activities/recommended_page.dart';
 import '../features/screens/auth/auth_page.dart';
 import '../features/screens/doctor/doctor_home_page.dart';
 import '../features/screens/doctor/doctor_patient_detail_page.dart';
@@ -257,7 +257,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       ),
     '/recommended' => PatientShell(
         currentRoute: uri.path,
-        child: RecommendedActivitiesPage(initialDarkMode: dark),
+        child: const RecommendedPage(),
       ),
     '/superat' => PatientShell(
         currentRoute: uri.path,
