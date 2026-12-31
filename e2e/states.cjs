@@ -136,4 +136,21 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  // The empty state is the introduction.
+  ...[
+    ['', 'easy', ''],
+    ['mid', 'easy', 'mid'],
+    ['med', 'med', 'mid'],
+    ['hard', 'hard', 'mid'],
+    ['won', 'easy', 'won'],
+    ['lost', 'easy', 'lost'],
+  ].map(([state, level, qa]) => ({
+    name: ['wordle', state].filter(Boolean).join('/'),
+    app: `/activities/wordle?level=${level}${qa && `&qa=${qa}`}`,
+    role: 'patient',
+    design: ['wordle', state].filter(Boolean).join('/'),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];

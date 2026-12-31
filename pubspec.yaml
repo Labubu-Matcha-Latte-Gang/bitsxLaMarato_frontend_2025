@@ -98,6 +98,8 @@ flutter:
     - assets/cards/small/
     - lib/features/screens/activities/dictionary/words_sorted.json
     - lib/features/screens/activities/dictionary/easy_words.json
+    - lib/features/screens/activities/dictionary/med_words.json
+    - lib/features/screens/activities/dictionary/hard_words.json
     - lib/features/screens/activities/cardsMemory/historic/
     - lib/features/screens/activities/cardsMemory/animales/
 
