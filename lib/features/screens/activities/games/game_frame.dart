@@ -41,6 +41,7 @@ class GameFrame extends StatefulWidget {
     this.stats,
     this.progress,
     this.announcement = '',
+    this.fullWidth = false,
   });
 
   final String title;
@@ -49,6 +50,7 @@ class GameFrame extends StatefulWidget {
   /// The board or the introduction. `room` is the width of the content and the
   /// height left under the statistics; taller content makes the page scroll.
   /// From 900 px of window width shorter content is centred in that height.
+  /// With [fullWidth] the board is laid over the whole window instead.
   final Widget Function(BuildContext context, Size room) builder;
 
   /// Where the back button goes.
@@ -66,6 +68,11 @@ class GameFrame extends StatefulWidget {
 
   /// Read out by a screen reader when it changes.
   final String announcement;
+
+  /// No side margins around the board, so that a part of it can reach over them
+  /// and still take taps. The page keeps everything else inside `room.width`,
+  /// which stays the same, by centring it.
+  final bool fullWidth;
 
   @override
   State<GameFrame> createState() => _GameFrameState();
@@ -215,12 +222,13 @@ class _GameFrameState extends State<GameFrame> {
         ),
         SliverLayoutBuilder(
           builder: (context, sliver) {
+            final margin = widget.fullWidth ? 0.0 : side;
             final left = (sliver.viewportMainAxisExtent -
                     sliver.precedingScrollExtent -
                     bottom)
                 .clamp(0.0, double.infinity);
             return SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 0, side, bottom),
+              padding: EdgeInsets.fromLTRB(margin, 0, margin, bottom),
               sliver: SliverToBoxAdapter(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: left),
@@ -686,7 +694,7 @@ class _ResultState extends State<_Result> {
         widget.kind == GameResultKind.sorting ? _sentMessage : null,
     };
 
-    return GameDialog(
+    final dialog = GameDialog(
       title: widget.title,
       buttons: [
         if (_onButton)
@@ -736,5 +744,8 @@ class _ResultState extends State<_Result> {
           ),
       ],
     );
+    // A button game has sent nothing yet: Escape or Android back would lose
+    // the result, so only the buttons close its dialog.
+    return PopScope(canPop: !_onButton, child: dialog);
   }
 }

@@ -14,6 +14,7 @@ import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/icons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/ns_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -513,6 +514,33 @@ void main() {
         expect(find.text(toast), findsOneWidget);
         await _end(tester);
       });
+    }
+
+    for (final (name, close) in [
+      (
+        'Escape',
+        (WidgetTester tester) =>
+            tester.sendKeyEvent(LogicalKeyboardKey.escape)
+      ),
+      ('back', (WidgetTester tester) => tester.binding.handlePopRoute()),
+    ]) {
+      for (final kind in GameResultKind.values) {
+        final stays = kind == GameResultKind.button;
+        testWidgets('${kind.name}: $name ${stays ? 'keeps' : 'closes'} it',
+            (tester) async {
+          await finish(tester, kind);
+          await close(tester);
+          await _settle(tester);
+          expect(find.byType(NsDialog), stays ? findsOneWidget : findsNothing);
+          if (stays) {
+            // The result is still there to be sent.
+            await tester.tap(_button('Envia els resultats'));
+            await _settle(tester);
+            expect(api.completions, hasLength(1));
+          }
+          await _end(tester);
+        });
+      }
     }
 
     testWidgets('playing again drops the dialog and calls back',

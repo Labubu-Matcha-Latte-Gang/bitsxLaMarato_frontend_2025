@@ -212,6 +212,7 @@ class _SudokuPageState extends State<SudokuPage> {
           title: 'Sudoku',
           level: _puzzle.level,
           clock: _clock,
+          fullWidth: true,
           builder: _game,
         ),
       );
@@ -240,9 +241,9 @@ class _SudokuPageState extends State<SudokuPage> {
     }
 
     final gap = phone ? 12.0 : 20.0;
-    // The design lets the board of a phone reach 20 px over each margin. The
-    // frame's margins take no taps, so it stays inside them.
     final column = phone ? room.width : min(room.width, 520.0);
+    // The board of a phone reaches 20 px over each margin.
+    final widest = phone ? room.width + 40 : column;
     final actions = max(phone ? 44.0 : 48.0,
         MediaQuery.textScalerOf(context).scale(27) + 20);
     final below = gap +
@@ -255,20 +256,15 @@ class _SudokuPageState extends State<SudokuPage> {
     final floor = phone ? min(column, 200.0) : least;
     final side = (room.height - below)
         .floorToDouble()
-        .clamp(floor, max(floor, column))
+        .clamp(floor, max(floor, widest))
         .toDouble();
-    return Center(
-      child: SizedBox(
-        width: column,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _grid(context, side),
-            SizedBox(height: gap),
-            _pad(context),
-          ],
-        ),
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(child: _grid(context, side)),
+        SizedBox(height: gap),
+        Center(child: SizedBox(width: column, child: _pad(context))),
+      ],
     );
   }
 

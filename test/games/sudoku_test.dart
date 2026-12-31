@@ -265,8 +265,7 @@ void main() {
 
   testWidgets('the board is at least as large as measured', (tester) async {
     // Plan T27, at the sizes of nsSizes.
-    const least = [600.0, 360.0, 520.0, 350.0, 320.0, 350.0];
-    // Phones stay inside the frame's margins: the plan has 390 and 360.
+    const least = [600.0, 360.0, 520.0, 390.0, 360.0, 350.0];
     await pumpAtSizes(tester, _page, check: (size) {
       final board = tester.getSize(find.byKey(_board));
       debugPrint('board ${size.width.toInt()}x${size.height.toInt()}: '
@@ -285,6 +284,29 @@ void main() {
       }
     });
   });
+
+  for (final size in const [Size(390, 844), Size(360, 740)]) {
+    testWidgets('the board of a phone takes the whole width of $size, taps too',
+        (tester) async {
+      await _show(tester, size: size);
+      final board = tester.getRect(find.byKey(_board));
+      expect((board.left, board.width), (0, size.width));
+      // The outermost columns, 3 px inside the window.
+      final row = tester.getCenter(_cell(0)).dy;
+      await tester.tapAt(Offset(size.width - 3, row));
+      await tester.pump();
+      expect(_selected(tester, 8), isTrue);
+      await tester.tapAt(Offset(3, row));
+      await tester.pump();
+      expect(_selected(tester, 0), isTrue);
+      expect(
+          tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .maxScrollExtent,
+          0);
+    });
+  }
 
   testWidgets('keeps its layout at twice the text size', (tester) async {
     await pumpAtSizes(tester, _page, textScale: 2);
