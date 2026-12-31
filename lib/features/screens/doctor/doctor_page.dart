@@ -21,6 +21,7 @@ import '../../../widgets/shell/doctor_shell.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
 import '../../../widgets/toast.dart';
+import 'dialogs/compare_dialog.dart';
 import 'widgets/patient_row.dart';
 import 'widgets/patient_search.dart';
 
@@ -209,17 +210,80 @@ class _DoctorPageState extends State<DoctorPage> {
         : size.height <= NsHeight.shortNarrowMax
             ? 8.0
             : 12.0;
+    final padding = DoctorShell.contentPadding(size);
+    // In the order of the list, and only those it still holds.
+    final selected = [
+      if (_preview == null)
+        for (final entry in _repository.patients ?? const <PatientEntry>[])
+          if (_selected.contains(entry.email)) entry,
+    ];
     return DoctorShell(
-      child: SingleChildScrollView(
-        padding: DoctorShell.contentPadding(size),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _header(context),
-            SizedBox(height: gap),
-            ..._body(context),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Only as high as its content, so that the bar follows a short list
+          // and stays at the bottom of a long one.
+          Flexible(
+            child: SingleChildScrollView(
+              padding: selected.isEmpty
+                  ? padding
+                  : padding.copyWith(bottom: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(context),
+                  SizedBox(height: gap),
+                  ..._body(context),
+                ],
+              ),
+            ),
+          ),
+          if (selected.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  padding.left, 0, padding.right, 16),
+              child: _compareBar(context, selected),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _compareBar(BuildContext context, List<PatientEntry> selected) {
+    final c = NsColors.of(context);
+    final count = selected.length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: c.accentSoft,
+        border: Border.all(color: c.outline),
+        borderRadius: BorderRadius.circular(NsRadius.full),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                count == 1
+                    ? '1 pacient seleccionat'
+                    : '$count pacients seleccionats',
+                style: nsText(16, 600, height: 1.5).copyWith(color: c.ink),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          NsButton(
+            'Compara',
+            onPressed: count < 2
+                ? null
+                : () => showCompareDialog(context,
+                    repository: _repository,
+                    patients: selected,
+                    now: widget.now()),
+          ),
+        ],
       ),
     );
   }
