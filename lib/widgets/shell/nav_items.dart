@@ -77,6 +77,7 @@ class PatientNavTile extends StatelessWidget {
     required this.wide,
     required this.onPressed,
     this.compactBottom = false,
+    this.signOut = false,
   });
 
   final String label;
@@ -85,6 +86,7 @@ class PatientNavTile extends StatelessWidget {
   final bool wide;
   final VoidCallback onPressed;
   final bool compactBottom;
+  final bool signOut;
 
   @override
   Widget build(BuildContext context) {
@@ -111,8 +113,22 @@ class PatientNavTile extends StatelessWidget {
           final Color iconColor = current ? c.onAccent : c.ink2;
           final Color labelColor = current ? c.ink : c.ink2;
 
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
+          final lineHeight = shortWide || signOut ? 1.2 : 1.5;
+          final labelWidget = Text(
+            label,
+            maxLines: wide ? 2 : 1,
+            overflow: wide ? TextOverflow.visible : TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: nsText(labelSize, 600, height: lineHeight).copyWith(
+              color: labelColor,
+              leadingDistribution: wide ? TextLeadingDistribution.even : null,
+            ),
+          );
+          final atDefaultScale = MediaQuery.textScalerOf(context)
+                  .scale(labelSize) == labelSize;
+          return Container(
+            width: wide ? double.infinity : null,
+            padding: EdgeInsets.symmetric(vertical: shortWide || signOut ? 0 : 2),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -132,17 +148,13 @@ class PatientNavTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  label,
-                  maxLines: wide ? 2 : 1,
-                  overflow: wide ? TextOverflow.visible : TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: nsText(
-                    labelSize,
-                    600,
-                    height: shortWide ? 1.2 : 1.5,
-                  ).copyWith(color: labelColor),
-                ),
+                if (wide && atDefaultScale)
+                  SizedBox(
+                    height: labelSize * lineHeight * (signOut ? 2 : 1),
+                    child: labelWidget,
+                  )
+                else
+                  labelWidget,
               ],
             ),
           );

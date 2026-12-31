@@ -229,18 +229,28 @@ class _PatientSidebar extends StatelessWidget {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(4, padV, 4, 8),
+                padding: EdgeInsets.fromLTRB(4, padV, 4, gap),
                 child: Column(
                   children: [
                     NsPressable(
                       label: 'NeuroSight, inici',
                       radius: NsRadius.m,
                       onPressed: () => onNavigate('/patient'),
-                      builder: (context, _) => Padding(
-                        padding: EdgeInsets.only(bottom: logoGap),
-                        child: NsMark(width: short ? 36 : 48),
+                      builder: (context, _) => SizedBox(
+                        width: double.infinity,
+                        height: short
+                            ? (size.width < NsWidth.twoColumns ? 44 : 37)
+                            : 54,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: short ? 0 : 2),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: NsMark(width: short ? 36 : 48),
+                          ),
+                        ),
                       ),
                     ),
+                    SizedBox(height: logoGap + gap),
                     for (final (i, item) in patientSidebarItems.indexed) ...[
                       if (i > 0) SizedBox(height: gap),
                       PatientNavTile(
@@ -263,7 +273,7 @@ class _PatientSidebar extends StatelessWidget {
               width: double.infinity,
               decoration: BoxDecoration(
                 color: c.surface,
-                border: Border(top: BorderSide(color: c.line)),
+                boxShadow: [BoxShadow(color: c.line, offset: const Offset(0, -1))],
               ),
               padding: EdgeInsets.fromLTRB(4, 6, 4, padV),
               child: PatientNavTile(
@@ -272,6 +282,7 @@ class _PatientSidebar extends StatelessWidget {
                 current: false,
                 wide: true,
                 onPressed: onSignOut,
+                signOut: true,
               ),
             ),
           ],
