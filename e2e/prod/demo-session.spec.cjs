@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { ready, watch, enterDemo } = require('../helpers.cjs');
+const { ready, semantics, watch, enterDemo } = require('../helpers.cjs');
 
 // Plan 3.4: bypass CSP here so Playwright's request listener sees any outside request.
 test.use({ bypassCSP: true });
@@ -100,3 +100,20 @@ test('patient demo survives reload onto patient home without API or outside requ
   expect(outside).toEqual([]);
   expect(api).toEqual([]);
 });
+
+for (const [role, button, home] of [
+  ['patient', 'Demo pacient', '#/patient'],
+  ['doctor', 'Demo doctor', '#/doctor'],
+]) {
+  test(`the landing's ${role} button starts the demo, calling no API`, async ({ page, context }) => {
+    const { outside, api } = await watch(context);
+    await page.goto('/');
+    await ready(page);
+    await semantics(page);
+    await page.locator('flt-semantics-host').getByRole('button', { name: button }).click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(home);
+    expectCleanStorage(await readStorage(page), [['ns.demo', role]]);
+    expect(outside).toEqual([]);
+    expect(api).toEqual([]);
+  });
+}

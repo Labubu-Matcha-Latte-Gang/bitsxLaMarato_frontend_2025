@@ -25,10 +25,13 @@ const _reversal = 20.0;
 /// The offsets where each place can rest: its top, and for a taller one also
 /// everything down to its bottom edge.
 List<(double, double)> restRanges(List<double> heights, double viewport) {
+  final ranges = <(double, double)>[];
   var top = 0.0;
-  return [
-    for (final h in heights) (top, (top += h) - h + math.max(0, h - viewport)),
-  ];
+  for (final h in heights) {
+    ranges.add((top, top + math.max(0.0, h - viewport)));
+    top += h;
+  }
+  return ranges;
 }
 
 /// The place whose resting range is nearest to [pixels].

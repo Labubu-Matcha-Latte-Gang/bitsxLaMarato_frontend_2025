@@ -350,8 +350,12 @@ class _SegmentLine extends CustomPainter {
     final y = size.height - 5.5;
     final from = inset, to = size.width - inset;
     final dot = Paint()..color = dots;
-    for (var x = from + 1.5; x <= to - 1.5; x += 6) {
-      canvas.drawCircle(Offset(x, y), 1.5, dot);
+    // Squares about 6 px apart that reach both ends, on whole pixels.
+    final run = to - from - 3;
+    final gaps = (run / 6).round();
+    for (var i = 0; i <= gaps; i++) {
+      final x = (from + run * i / gaps).roundToDouble();
+      canvas.drawRect(Rect.fromLTWH(x, y - 1.5, 3, 3), dot);
     }
     if (solid > 0) {
       canvas.drawRect(Rect.fromLTWH(from, y - 1.5, (to - from) * solid, 3),

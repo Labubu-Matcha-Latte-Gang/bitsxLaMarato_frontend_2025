@@ -5,18 +5,23 @@ import 'package:flutter/services.dart';
 
 import '../../../app_state.dart';
 import '../../../l10n/landing_strings.dart';
+import '../../../services/demo_mode.dart';
 import '../../../theme/theme.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/motion.dart';
 import '../../../theme/type.dart';
 import 'landing_bars.dart';
 import 'landing_scroll.dart';
+import 'places/entrance.dart';
+import 'places/fog_place.dart';
 import 'places/landing_text.dart';
+import 'places/start_place.dart';
 
 /// The addresses of the five places.
 const landingPaths = ['/', '/boira', '/parla', '/com', '/equip'];
 
-const _titles = ['heroA', 'fogTitle', 'speechTitle', 'howTitle', 'teamTitle'];
+/// The headings of the places that have nothing else yet.
+const _titles = {2: 'speechTitle', 3: 'howTitle', 4: 'teamTitle'};
 
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key, this.initialPlace = 0});
@@ -166,24 +171,32 @@ class _LandingScreenState extends State<LandingScreen> {
     return KeyEventResult.handled;
   }
 
-  Widget _content(int i, String lang, NsColors c, Size size) {
-    final title = switch (i) {
-      0 => '${landingText(_titles[0], lang)} ${landingText('heroB', lang)}',
-      _ => landingText(_titles[i], lang),
-    };
-    return LandingHeading(
-      focus: _headings[i],
-      child: BalancedText(
-        title,
-        style: (i == 0
-                ? nsText(landingDisplaySize(size), 680,
-                    height: 1.02, tracking: -.045)
-                : nsText(landingTitleSize(size), 670,
-                    height: 1.08, tracking: -.03))
-            .copyWith(color: c.ink),
-      ),
-    );
+  /// The landing's demo buttons: the demo, then its home.
+  Future<void> _enterDemo(String role) async {
+    await DemoMode.activate(role: role);
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+        role == 'doctor' ? '/doctor' : '/patient', (_) => false);
   }
+
+  Widget _content(int i, String lang, NsColors c, Size size) => switch (i) {
+        0 => StartPlace(
+            lang: lang,
+            heading: _headings[0],
+            onPatient: () => _enterDemo('patient'),
+            onDoctor: () => _enterDemo('doctor'),
+          ),
+        1 => FogPlace(lang: lang, heading: _headings[1]),
+        _ => LandingHeading(
+            focus: _headings[i],
+            child: BalancedText(
+              landingText(_titles[i]!, lang),
+              style: nsText(landingTitleSize(size), 670,
+                      height: 1.08, tracking: -.03)
+                  .copyWith(color: c.ink),
+            ),
+          ),
+      };
 
   Widget _place(int i, String lang, Size size, double window) {
     Widget place(BuildContext context) {
@@ -202,7 +215,12 @@ class _LandingScreenState extends State<LandingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 KeyedSubtree(
-                    key: _contents[i], child: _content(i, lang, c, size)),
+                  key: _contents[i],
+                  child: Entrance(
+                    shown: _reached.contains(i),
+                    child: _content(i, lang, c, size),
+                  ),
+                ),
               ],
             ),
           ),

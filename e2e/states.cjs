@@ -21,6 +21,15 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca', 'en'],
   },
+  // The design's address drops the section in English, so only Catalan here.
+  {
+    name: 'landing/boira',
+    app: '/boira',
+    role: null,
+    design: 'landing/boira',
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  },
   {
     name: 'auth',
     app: '/auth',

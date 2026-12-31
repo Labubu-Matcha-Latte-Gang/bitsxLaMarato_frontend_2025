@@ -150,6 +150,7 @@ abstract final class NsRadius {
   static const key = 6.0;
   static const smallTile = 5.0;
   static const bar = 4.0;
+  static const bracket = 3.0; // over the people of the landing
   static const regularity = 2.0;
 }
 

@@ -35,6 +35,8 @@ void main() {
 
   tearDown(() => state.dispose());
 
+  // The test font is far wider than Inter, so the windows here are tall: every
+  // place fits them and is one window high.
   Widget landing([int place = 0]) => AppScope(
       state: state,
       child: ListenableBuilder(
@@ -43,7 +45,7 @@ void main() {
       ));
 
   Future<void> pump(WidgetTester tester,
-      {Size size = const Size(1440, 900), int place = 0}) async {
+      {Size size = const Size(1440, 2000), int place = 0}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -74,13 +76,13 @@ void main() {
     }
 
     await key(LogicalKeyboardKey.arrowDown);
-    expect(pixels(tester), 900);
+    expect(pixels(tester), 2000);
     await key(LogicalKeyboardKey.pageDown);
-    expect(pixels(tester), 1800);
+    expect(pixels(tester), 4000);
     await key(LogicalKeyboardKey.arrowUp);
-    expect(pixels(tester), 900);
+    expect(pixels(tester), 2000);
     await key(LogicalKeyboardKey.end);
-    expect(pixels(tester), 3600);
+    expect(pixels(tester), 8000);
     await key(LogicalKeyboardKey.home);
     expect(pixels(tester), 0);
     expect(addresses.first, '/boira');
@@ -90,7 +92,7 @@ void main() {
 
   testWidgets('an address of a place opens it', (tester) async {
     await pump(tester, place: 3);
-    expect(pixels(tester), 2700);
+    expect(pixels(tester), 6000);
     expect(find.text('Torna a l’inici'), findsNothing);
     expect(find.text('L’equip'), findsWidgets);
     expect(addresses, isEmpty, reason: 'the address is already right');
@@ -101,7 +103,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('La parla'));
     await tester.pumpAndSettle();
-    expect(pixels(tester), 1800);
+    expect(pixels(tester), 4000);
     final heading = find.text(landingText('speechTitle', 'ca'));
     expect(Focus.of(tester.element(heading)).hasPrimaryFocus, isTrue);
     await tester.tap(find.text('NeuroSight'));
@@ -111,13 +113,13 @@ void main() {
 
   testWidgets('the next button names the next place and returns from the last',
       (tester) async {
-    await pump(tester, size: const Size(390, 844));
+    await pump(tester, size: const Size(390, 2000));
     for (final name in ['La boira', 'La parla', 'Com funciona', 'L’equip']) {
       // The next button is built last.
       await tester.tap(find.text(name).last);
       await tester.pumpAndSettle();
     }
-    expect(pixels(tester), 4 * 844);
+    expect(pixels(tester), 4 * 2000);
     await tester.tap(find.text('Torna a l’inici'));
     await tester.pumpAndSettle();
     expect(pixels(tester), 0);
