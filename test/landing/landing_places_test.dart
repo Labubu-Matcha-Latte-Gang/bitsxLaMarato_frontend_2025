@@ -1,6 +1,7 @@
 // The first two places: the demo buttons and the twenty people.
 import 'package:bitsxlamarato_frontend_2025/features/screens/landing/landing_screen.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/landing/places/people_figure.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/landing/places/start_place.dart';
 import 'package:bitsxlamarato_frontend_2025/l10n/landing_strings.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
@@ -46,7 +47,8 @@ void main() {
   ]) {
     testWidgets('$button starts the demo and opens $home', (tester) async {
       await pump(tester);
-      await tester.tap(find.text(button));
+      await tester.tap(find.descendant(
+          of: find.byType(StartPlace), matching: find.text(button)));
       await tester.pumpAndSettle();
       expect(SessionManager.kind.value, kind);
       expect(find.text('screen $home'), findsOneWidget);

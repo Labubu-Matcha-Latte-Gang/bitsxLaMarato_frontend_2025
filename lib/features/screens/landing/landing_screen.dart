@@ -9,8 +9,8 @@ import '../../../services/demo_mode.dart';
 import '../../../theme/theme.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/motion.dart';
-import '../../../theme/type.dart';
 import 'landing_bars.dart';
+import 'landing_dialogs.dart';
 import 'landing_scroll.dart';
 import 'places/entrance.dart';
 import 'places/fog_place.dart';
@@ -18,12 +18,10 @@ import 'places/how_place.dart';
 import 'places/landing_text.dart';
 import 'places/speech_place.dart';
 import 'places/start_place.dart';
+import 'places/team_place.dart';
 
 /// The addresses of the five places.
 const landingPaths = ['/', '/boira', '/parla', '/com', '/equip'];
-
-/// The headings of the places that have nothing else yet.
-const _titles = {4: 'teamTitle'};
 
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key, this.initialPlace = 0});
@@ -181,7 +179,7 @@ class _LandingScreenState extends State<LandingScreen> {
         role == 'doctor' ? '/doctor' : '/patient', (_) => false);
   }
 
-  Widget _content(int i, String lang, NsColors c, Size size) => switch (i) {
+  Widget _content(int i, String lang) => switch (i) {
         0 => StartPlace(
             lang: lang,
             heading: _headings[0],
@@ -189,16 +187,21 @@ class _LandingScreenState extends State<LandingScreen> {
             onDoctor: () => _enterDemo('doctor'),
           ),
         1 => FogPlace(lang: lang, heading: _headings[1]),
-        2 => SpeechPlace(lang: lang, heading: _headings[2], onMore: () {}),
+        // The dialogs open with the screen's theme, not the royal one.
+        2 => SpeechPlace(
+            lang: lang,
+            heading: _headings[2],
+            onMore: () => showMetricsDialog(context, lang),
+          ),
         3 => HowPlace(lang: lang, heading: _headings[3]),
-        _ => LandingHeading(
-            focus: _headings[i],
-            child: BalancedText(
-              landingText(_titles[i]!, lang),
-              style: nsText(landingTitleSize(size), 670,
-                      height: 1.08, tracking: -.03)
-                  .copyWith(color: c.ink),
-            ),
+        _ => TeamPlace(
+            lang: lang,
+            heading: _headings[4],
+            onMember: (member) => showMemberDialog(context, member, lang),
+            onPatient: () => _enterDemo('patient'),
+            onDoctor: () => _enterDemo('doctor'),
+            onTechnologies: () => showTechnologiesDialog(context, lang),
+            onSignIn: () => Navigator.of(context).pushNamed('/auth'),
           ),
       };
 
@@ -222,7 +225,7 @@ class _LandingScreenState extends State<LandingScreen> {
                   key: _contents[i],
                   child: Entrance(
                     shown: _reached.contains(i),
-                    child: _content(i, lang, c, size),
+                    child: _content(i, lang),
                   ),
                 ),
               ],
