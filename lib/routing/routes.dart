@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../app_state.dart';
-import '../features/screens/activities/all_activities_page.dart'
-    as activities_page;
-import '../features/screens/activities/all_test_page.dart' as tests_page;
+import '../features/screens/activities/catalogue_page.dart';
 import '../features/screens/activities/games/memory_page.dart';
 import '../features/screens/activities/games/memory_sets.dart';
 import '../features/screens/activities/games/sorting.dart';
@@ -265,11 +263,11 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       ),
     '/activities' => PatientShell(
         currentRoute: uri.path,
-        child: activities_page.AllActivitiesPage(initialDarkMode: dark),
+        child: const CataloguePage(),
       ),
     '/tests' => PatientShell(
         currentRoute: uri.path,
-        child: tests_page.AllActivitiesPage(initialDarkMode: dark),
+        child: const CataloguePage(tests: true),
       ),
     // Keyed: without it one game's state would serve the other.
     '/activities/memory-animals' =>

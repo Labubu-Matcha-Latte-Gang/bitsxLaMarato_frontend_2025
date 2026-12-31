@@ -143,6 +143,7 @@ abstract final class NsRadius {
   static const l = 28.0; // panels, dialogs, stage
   static const full = 999.0; // buttons, search, segmented control
   static const familyTile = 20.0;
+  static const smallPictureBlock = 14.0;
   static const tabFocus = 12.0;
   static const memoryCard = 10.0;
   static const gameCard = 8.0; // also the Sudoku frame and Wordle pictures

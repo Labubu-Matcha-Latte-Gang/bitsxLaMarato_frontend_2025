@@ -171,4 +171,26 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  ...[
+    ['', '/activities', 'activities', []],
+    ['tests', '/tests', 'activities/tests', []],
+    ['loading', '/activities?qa=loading', 'activities/loading', []],
+    ['empty', '/activities?qa=empty', 'activities/empty', []],
+    ['error', '/activities?qa=error', 'activities/error', []],
+    ['family', '/activities', 'activities', [
+      { action: 'click', role: 'button', name: 'Memory' },
+    ]],
+    ['unavailable', '/tests', 'activities/tests', [
+      { action: 'click', role: 'button', name: 'Memoritzar seqüències' },
+    ]],
+  ].map(([state, app, design, steps]) => ({
+    name: ['catalogue', state].filter(Boolean).join('/'),
+    app,
+    role: 'patient',
+    design,
+    steps,
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];
