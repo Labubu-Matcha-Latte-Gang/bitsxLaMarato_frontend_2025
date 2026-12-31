@@ -22,6 +22,7 @@ class NsPressable extends StatefulWidget {
     this.pressScale = .96,
     this.focusNode,
     this.autofocus = false,
+    this.focusLikeHover = false,
   });
 
   final VoidCallback? onPressed;
@@ -37,6 +38,9 @@ class NsPressable extends StatefulWidget {
   final double pressScale;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Keyboard focus looks like the pointer over it, inside the ring.
+  final bool focusLikeHover;
 
   @override
   State<NsPressable> createState() => _NsPressableState();
@@ -87,7 +91,10 @@ class _NsPressableState extends State<NsPressable> {
                 show: _focused,
                 radius: widget.radius,
                 offset: widget.ringOffset,
-                child: widget.builder(context, _hovered && enabled),
+                child: widget.builder(
+                    context,
+                    (_hovered || widget.focusLikeHover && _focused) &&
+                        enabled),
               ),
             ),
           ),
@@ -103,7 +110,8 @@ enum NsButtonKind {
   line,
   text,
 
-  /// Grey text that turns red under the pointer ("Desvincula").
+  /// Grey text that turns red under the pointer and on keyboard focus
+  /// ("Desvincula").
   danger,
 }
 
@@ -198,6 +206,7 @@ class NsButton extends StatelessWidget {
       onPressed: onPressed,
       focusNode: focusNode,
       autofocus: autofocus,
+      focusLikeHover: danger,
       builder: (context, hovered) {
         final (ground, ink, border) =
             _buttonStyle(c, kind, hovered, onPressed != null);

@@ -681,4 +681,45 @@ void main() {
       await mouse.moveTo(Offset.zero);
     }
   });
+
+  testWidgets('"Desvincula" turns red on keyboard focus, and only it',
+      (tester) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.automatic);
+    await pump(
+      tester,
+      Column(children: [
+        NsButton('Desvincula', kind: NsButtonKind.danger, onPressed: () {}),
+        NsButton('Text', kind: NsButtonKind.text, onPressed: () {}),
+        const NsButton('Ocupat', kind: NsButtonKind.danger, onPressed: null),
+      ]),
+    );
+    Color ink(String label) =>
+        tester.widget<Text>(find.text(label)).style!.color!;
+    Color? ground(String label) => (tester
+            .widget<AnimatedContainer>(find.ancestor(
+                of: find.text(label),
+                matching: find.byType(AnimatedContainer)))
+            .decoration! as BoxDecoration)
+        .color;
+
+    expect(ink('Desvincula'), NsColors.dark.ink2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(ink('Desvincula'), NsColors.dark.error);
+    final idle = ground('Text');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(ink('Desvincula'), NsColors.dark.ink2);
+    // Other kinds keep their look; the ring alone shows their focus.
+    expect(ground('Text'), idle);
+
+    // A disabled one keeps its place in the order and stays grey.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(ink('Ocupat'), NsColors.dark.ink2);
+  });
 }
