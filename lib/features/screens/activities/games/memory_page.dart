@@ -318,8 +318,10 @@ class _MemoryPageState extends State<MemoryPage> {
               ),
             ),
             if (found && front)
+              // The design says left, but turns the badge with its card: it
+              // shows at the right.
               Positioned(
-                left: 4,
+                right: 4,
                 top: 4,
                 width: 26,
                 height: 26,
