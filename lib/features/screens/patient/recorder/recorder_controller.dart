@@ -426,7 +426,12 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     if (_isWeb) {
       try {
         await _webRecorder?.stop();
-      } catch (_) {}
+      } catch (_) {
+        if (!_disposed) {
+          _hasUploadError = true;
+          _message = "Error en enviar l'àudio. Torna-ho a provar.";
+        }
+      }
 
       if (_disposed) return;
 

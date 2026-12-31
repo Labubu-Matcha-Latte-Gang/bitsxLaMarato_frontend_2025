@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _FakeWebRecorder implements WebAudioRecorderClient {
   bool granted = true;
   bool throwOnStart = false;
+  bool throwOnStop = false;
   int ensurePermissionCalls = 0;
   int startCalls = 0;
   int stopCalls = 0;
@@ -39,6 +40,9 @@ class _FakeWebRecorder implements WebAudioRecorderClient {
   @override
   Future<void> stop() async {
     stopCalls++;
+    if (throwOnStop) {
+      throw StateError('Unable to decode audio data');
+    }
   }
 
   @override
@@ -518,6 +522,28 @@ void main() {
 
       expect(c.state, RecorderState.failed);
       expect(c.message, isNotEmpty);
+      expect(api.completions, isEmpty);
+
+      c.dispose();
+    });
+  });
+
+  test('decode failure surfaced from webRecorder.stop leads to failed state',
+      () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      c.start();
+      async.flushMicrotasks();
+
+      webRecorder.emit(_wavBytes());
+      async.flushMicrotasks();
+
+      webRecorder.throwOnStop = true;
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.failed);
       expect(api.completions, isEmpty);
 
       c.dispose();

@@ -1,18 +1,58 @@
 // lib/features/screens/micro/web_audio_recorder_web.dart
 import 'dart:async';
 import 'dart:html';
+import 'dart:js_util' as js_util;
 import 'dart:typed_data';
 import 'dart:web_audio' as web_audio;
+
+class _SegmentHandle {
+  _SegmentHandle(this.recorder, this.cleanup);
+
+  final MediaRecorder recorder;
+  final void Function() cleanup;
+  final Completer<void> stopFired = Completer<void>();
+  Future<void>? delivery;
+  bool cleanedUp = false;
+
+  void finishStop() {
+    if (!cleanedUp) {
+      cleanedUp = true;
+      cleanup();
+    }
+    if (!stopFired.isCompleted) {
+      stopFired.complete();
+    }
+  }
+}
 
 class WebAudioRecorder {
   final int chunkMillis;
 
+  static const Duration _stopEventTimeout = Duration(seconds: 4);
+  static const List<String> _preferredMimeTypes = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus',
+    'audio/mpeg',
+    'audio/mp4;codecs=mp4a.40.2',
+    'audio/mp4',
+    'audio/aac',
+  ];
+
   MediaRecorder? _recorder;
   MediaStream? _stream;
+  String? _selectedMimeType;
   bool _isRecording = false;
+  bool _disposed = false;
+  int _sessionToken = 0;
   web_audio.AudioContext? _audioContext;
 
-  final List<StreamSubscription> _subscriptions = [];
+  Timer? _segmentTimer;
+  _SegmentHandle? _activeHandle;
+  final List<_SegmentHandle> _inFlightSegments = [];
+  final List<StreamSubscription<Event>> _subscriptions = [];
+  Object? _pendingError;
+  StackTrace? _pendingStackTrace;
 
   WebAudioRecorder({required this.chunkMillis});
 
@@ -23,7 +63,7 @@ class WebAudioRecorder {
 
     try {
       final tempStream = await mediaDevices.getUserMedia({'audio': true});
-      tempStream.getTracks().forEach((track) => track.stop());
+      _stopTracks(tempStream);
       return true;
     } catch (_) {
       return false;
@@ -32,94 +72,245 @@ class WebAudioRecorder {
 
   /// Empieza a grabar y va llamando a [onChunk] con cada fragmento ya convertido a WAV.
   Future<void> start(Future<void> Function(Uint8List bytes) onChunk) async {
-    if (_isRecording) return;
+    if (_disposed || _isRecording) return;
 
     final mediaDevices = window.navigator.mediaDevices;
     if (mediaDevices == null) {
       throw Exception('MediaDevices API no soportada en este navegador');
     }
 
+    _resetSessionState();
+    final token = _sessionToken;
+
     // 1. Pedir acceso al micrófono
-    _stream = await mediaDevices.getUserMedia({'audio': true});
-    if (_stream == null) {
-      throw Exception('No se pudo acceder al micrófono');
+    final stream = await mediaDevices.getUserMedia({'audio': true});
+    if (_disposed || token != _sessionToken) {
+      _stopTracks(stream);
+      return;
     }
+    _stream = stream;
 
-    // 2. Crear el MediaRecorder priorizando formatos comprimidos (opus/mp3/etc.)
-    String? selectedMimeType;
-
-    final preferredMimeTypes = [
-      'audio/webm;codecs=opus',
-      'audio/webm',
-      'audio/ogg;codecs=opus',
-      'audio/mpeg',
-      'audio/mp4;codecs=mp4a.40.2',
-      'audio/mp4',
-      'audio/aac',
-    ];
-
-    for (final mimeType in preferredMimeTypes) {
+    // 2. Resolver el MIME soportado una vez por sesión
+    _selectedMimeType = null;
+    for (final mimeType in _preferredMimeTypes) {
       if (MediaRecorder.isTypeSupported(mimeType)) {
-        selectedMimeType = mimeType;
+        _selectedMimeType = mimeType;
         print('WebAudioRecorder: Using MIME type: $mimeType');
         break;
       }
     }
-
-    if (selectedMimeType != null) {
-      try {
-        _recorder = MediaRecorder(_stream!, {'mimeType': selectedMimeType});
-        print('WebAudioRecorder: MediaRecorder created with $selectedMimeType');
-      } catch (e) {
-        _recorder = MediaRecorder(_stream!);
-        print('WebAudioRecorder: Fallback MediaRecorder creation (error: $e)');
-      }
-    } else {
-      _recorder = MediaRecorder(_stream!);
-      print('WebAudioRecorder: No preferred format available, using browser default');
+    if (_selectedMimeType == null) {
+      print(
+        'WebAudioRecorder: No preferred format available, using browser default',
+      );
     }
 
-    // 3. Escuchar el evento "dataavailable" y convertir cada blob a WAV independiente
-    _subscriptions.add(
-      _recorder!.on['dataavailable'].listen((event) async {
+    // 3. Arrancar el primer segmento completo sin timeslice y rotar cada chunkMillis
+    _isRecording = true;
+    _activeHandle = _startSegment(stream, token, onChunk);
+    _recorder = _activeHandle!.recorder;
+
+    _segmentTimer = Timer.periodic(
+      Duration(milliseconds: chunkMillis),
+      (_) => _rotateSegment(stream, token, onChunk),
+    );
+  }
+
+  _SegmentHandle _startSegment(
+    MediaStream stream,
+    int token,
+    Future<void> Function(Uint8List bytes) onChunk,
+  ) {
+    final recorder = _createRecorder(stream);
+    final localSubs = <StreamSubscription<Event>>[];
+
+    late final _SegmentHandle handle;
+    handle = _SegmentHandle(recorder, () {
+      for (final sub in localSubs) {
+        sub.cancel();
+        _subscriptions.remove(sub);
+      }
+      localSubs.clear();
+    });
+    _inFlightSegments.add(handle);
+
+    localSubs.add(
+      recorder.on['dataavailable'].listen((event) {
+        if (_disposed || token != _sessionToken) return;
         final blobEvent = event as BlobEvent;
         final blob = blobEvent.data;
         if (blob == null || blob.size == 0) return;
 
-        try {
-          final wavBytes = await _blobToValidWav(blob);
-          if (wavBytes.isEmpty) return;
-          await onChunk(wavBytes);
-        } catch (error) {
-          print('WebAudioRecorder: Error converting chunk to WAV: $error');
-        }
+        final future = _deliverBlob(blob, token, onChunk);
+        handle.delivery = future;
       }),
     );
 
-    // 4. Empezar la grabación con "timeslice" = chunkMillis
-    _recorder!.start(chunkMillis);
-    _isRecording = true;
-  }
-
-  /// Detiene la grabación y libera los recursos.
-  Future<void> stop() async {
-    if (!_isRecording) return;
-
-    if (_recorder != null && _recorder!.state == 'recording') {
-      _recorder!.stop();
+    void onRecorderEnded(Event _) {
+      // Defer cleanup slightly to microtask so any queued dataavailable on the
+      // same tick runs before finishStop marks stopFired.
+      scheduleMicrotask(handle.finishStop);
     }
 
-    _stream?.getTracks().forEach((track) => track.stop());
-    _stream = null;
+    localSubs.add(recorder.on['stop'].listen(onRecorderEnded));
+    localSubs.add(recorder.on['error'].listen(onRecorderEnded));
+    _subscriptions.addAll(localSubs);
 
+    recorder.start();
+    return handle;
+  }
+
+  MediaRecorder _createRecorder(MediaStream stream) {
+    final mime = _selectedMimeType;
+    if (mime != null) {
+      try {
+        return MediaRecorder(stream, {'mimeType': mime});
+      } catch (_) {}
+    }
+    return MediaRecorder(stream);
+  }
+
+  void _rotateSegment(
+    MediaStream stream,
+    int token,
+    Future<void> Function(Uint8List bytes) onChunk,
+  ) {
+    if (_disposed || !_isRecording || token != _sessionToken) return;
+
+    final previous = _activeHandle;
+    if (previous != null && previous.recorder.state == 'recording') {
+      previous.recorder.stop();
+    } else {
+      previous?.finishStop();
+    }
+
+    final next = _startSegment(stream, token, onChunk);
+    _activeHandle = next;
+    _recorder = next.recorder;
+  }
+
+  Future<void> _deliverBlob(
+    Blob blob,
+    int token,
+    Future<void> Function(Uint8List bytes) onChunk,
+  ) async {
+    try {
+      final wavBytes = await _blobToValidWav(blob);
+      if (_disposed || token != _sessionToken || wavBytes.isEmpty) return;
+      await onChunk(wavBytes);
+    } catch (error, stackTrace) {
+      print('WebAudioRecorder: Error converting chunk to WAV: $error');
+      if (!_disposed && token == _sessionToken && _pendingError == null) {
+        _pendingError = error;
+        _pendingStackTrace = stackTrace;
+      }
+    }
+  }
+
+  /// Detiene la grabación, espera la entrega del último fragmento y libera recursos.
+  Future<void> stop() async {
+    if (_disposed || !_isRecording) return;
+
+    final token = _sessionToken;
     _isRecording = false;
+    _segmentTimer?.cancel();
+    _segmentTimer = null;
+
+    final active = _activeHandle;
+    _activeHandle = null;
+    _recorder = null;
+
+    if (active != null && active.recorder.state == 'recording') {
+      active.recorder.stop();
+    } else {
+      active?.finishStop();
+    }
+
+    try {
+      // Wait for stop/dataavailable events up to a few seconds so the last piece
+      // registers its delivery even if browser events arrive asynchronously.
+      final segments = List<_SegmentHandle>.from(_inFlightSegments);
+      if (segments.isNotEmpty) {
+        await Future.wait(
+          segments.map(
+            (s) => s.stopFired.future.timeout(
+              _stopEventTimeout,
+              onTimeout: s.finishStop,
+            ),
+          ),
+        );
+        final deliveries =
+            segments.map((s) => s.delivery).whereType<Future<void>>().toList();
+        if (deliveries.isNotEmpty) {
+          await Future.wait(deliveries);
+        }
+      }
+      _inFlightSegments.clear();
+    } finally {
+      _stopTracks(_stream);
+      _stream = null;
+    }
+
+    if (_disposed || token != _sessionToken) return;
+
+    final err = _pendingError;
+    final st = _pendingStackTrace;
+    _pendingError = null;
+    _pendingStackTrace = null;
+    if (err != null) {
+      Error.throwWithStackTrace(err, st ?? StackTrace.current);
+    }
+  }
+
+  void _resetSessionState() {
+    _sessionToken++;
+    _segmentTimer?.cancel();
+    _segmentTimer = null;
+    for (final s in _inFlightSegments) {
+      s.finishStop();
+    }
+    _inFlightSegments.clear();
+    _activeHandle = null;
+    _recorder = null;
+    for (final sub in _subscriptions) {
+      sub.cancel();
+    }
+    _subscriptions.clear();
+    _stopTracks(_stream);
+    _stream = null;
+    _pendingError = null;
+    _pendingStackTrace = null;
+  }
+
+  void _stopTracks(MediaStream? stream) {
+    if (stream == null) return;
+    final List<MediaStreamTrack> tracks = stream.getTracks();
+    for (var i = 0; i < tracks.length; i++) {
+      js_util.callMethod<void>(tracks[i], 'stop', const []);
+    }
   }
 
   void dispose() {
-    if (_recorder != null && _recorder!.state == 'recording') {
-      _recorder!.stop();
+    if (_disposed) return;
+    _disposed = true;
+    _isRecording = false;
+    _sessionToken++;
+    _segmentTimer?.cancel();
+    _segmentTimer = null;
+
+    for (final s in _inFlightSegments) {
+      if (s.recorder.state == 'recording') {
+        try {
+          s.recorder.stop();
+        } catch (_) {}
+      }
+      s.finishStop();
     }
-    _stream?.getTracks().forEach((track) => track.stop());
+    _inFlightSegments.clear();
+    _activeHandle = null;
+    _recorder = null;
+
+    _stopTracks(_stream);
     _stream = null;
 
     for (final sub in _subscriptions) {
