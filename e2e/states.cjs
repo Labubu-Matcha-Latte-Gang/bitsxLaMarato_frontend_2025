@@ -97,4 +97,13 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  ...['', 'rec', 'done'].map((state) => ({
+    name: ['diary', state].filter(Boolean).join('/'),
+    app: state ? `/diary?qa=${state}` : '/diary',
+    role: 'patient',
+    design: ['diary', state].filter(Boolean).join('/'),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];

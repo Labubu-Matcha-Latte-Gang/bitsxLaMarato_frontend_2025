@@ -1,6 +1,11 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../../../../models/question_models.dart';
+import '../../../../qa/qa.dart';
+import '../../../../services/demo_mode.dart';
+import '../../../../services/session_manager.dart';
+
 import '../../../../theme/motion.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
@@ -9,8 +14,182 @@ import '../../../../widgets/icons.dart';
 import '../../../../widgets/skeleton.dart';
 import '../../../../widgets/state_box.dart';
 import '../../../../widgets/transcript.dart';
+import 'demo_recorder.dart';
 import 'recorder_controller.dart';
 import 'voice_line.dart';
+
+typedef QuestionLoader = Future<Question> Function();
+typedef PatientRecorderBuilder = VoiceRecorder Function(
+  Question question, {
+  required bool isDemo,
+  required bool oneSession,
+});
+
+/// Owns the question request and recorder for the current route.
+class QuestionRecorderPage extends StatefulWidget {
+  const QuestionRecorderPage({
+    super.key,
+    required this.loadQuestion,
+    this.recorderBuilder,
+    this.diary = false,
+  });
+
+  final QuestionLoader loadQuestion;
+  final PatientRecorderBuilder? recorderBuilder;
+  final bool diary;
+
+  @override
+  State<QuestionRecorderPage> createState() => _QuestionRecorderPageState();
+}
+
+class _QuestionRecorderPageState extends State<QuestionRecorderPage> {
+  static const _sampleTranscript =
+      'Avui em sento força bé. He dormit bé i tinc energia '
+      'per fer les activitats cognitives.';
+
+  Question? _question;
+  VoiceRecorder? _controller;
+  bool _loading = true;
+  bool _questionFailed = false;
+  String? _qa;
+
+  bool get _isDemo => DemoMode.isActive || SessionManager.isDemo;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuestion();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (kQa) _qa = qaState(ModalRoute.of(context)?.settings);
+  }
+
+  VoiceRecorder _createController(Question question) {
+    final isDemo = _isDemo;
+    final factory = widget.recorderBuilder;
+    if (factory != null) {
+      return factory(question, isDemo: isDemo, oneSession: widget.diary);
+    }
+    if (!isDemo) {
+      return RecorderController(questionId: question.id, oneSession: widget.diary);
+    }
+    if (kQa) {
+      final state = switch (_qa) {
+        'rec' => RecorderState.recording,
+        'sending' => RecorderState.sending,
+        'done' => RecorderState.done,
+        'denied' => RecorderState.denied,
+        _ => null,
+      };
+      if (state != null) return _QaPreviewRecorder(state, _sampleTranscript);
+    }
+    return DemoRecorder(sampleTranscript: _sampleTranscript);
+  }
+
+  Future<void> _loadQuestion() async {
+    setState(() {
+      _loading = true;
+      _questionFailed = false;
+    });
+    try {
+      final question = await widget.loadQuestion();
+      if (!mounted) return;
+      final controller = _createController(question);
+      _controller?.dispose();
+      setState(() {
+        _question = question;
+        _controller = controller;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _questionFailed = true;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  String _greeting(Map<String, dynamic>? profile) {
+    final name = (profile?['first_name'] ?? profile?['name'] ?? '')
+        .toString()
+        .trim();
+    return name.isEmpty ? 'Hola' : 'Hola, ${name.split(RegExp(r'\s+')).first}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: SessionManager.profile,
+      builder: (context, profile, _) {
+        final diary = widget.diary;
+        void openActivities() =>
+            Navigator.of(context).pushReplacementNamed('/activities');
+
+        return RecorderPanel(
+          heading: diary ? 'Diari personal' : _greeting(profile),
+          questionText: _question?.text ?? '',
+          controller: _controller,
+          doneHeading: diary ? 'Gravació completada!' : 'Resposta enregistrada!',
+          emptyDoneNote: diary ? 'La teva entrada d’avui ja és al diari.' : '',
+          nextLabel: diary ? 'Tanca' : 'Veure les activitats',
+          onNext: diary
+              ? () => Navigator.of(context).pushReplacementNamed('/patient')
+              : openActivities,
+          onSecondaryFail: openActivities,
+          isLoadingQuestion: _loading,
+          questionFailed: _questionFailed,
+          onRetryQuestion: _loadQuestion,
+          isDemo: _isDemo,
+          isHome: !diary,
+          frozenVoiceSeconds: kQa && _qa == 'rec' ? 14 : null,
+        );
+      },
+    );
+  }
+}
+
+class _QaPreviewRecorder extends ChangeNotifier implements VoiceRecorder {
+  _QaPreviewRecorder(this.state, this.sample);
+
+  @override
+  final RecorderState state;
+  final String sample;
+
+  @override
+  Duration get elapsed =>
+      state == RecorderState.recording ? const Duration(seconds: 14) : Duration.zero;
+
+  @override
+  String? get transcript => state == RecorderState.done ? sample : null;
+
+  @override
+  String? get message => null;
+
+  @override
+  bool get isUploading => state == RecorderState.sending;
+
+  @override
+  bool get hasReachedMinimumDuration => elapsed.inSeconds >= 10;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> retry() async {}
+}
 
 /// Shared patient voice recorder view for `#patient` and `#diary`
 /// (D239-250, D432-441, D785-796, Spec 4.3, Appendix B).
