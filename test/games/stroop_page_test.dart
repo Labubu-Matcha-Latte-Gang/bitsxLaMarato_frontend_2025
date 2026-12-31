@@ -224,6 +224,16 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('no colour name breaks at 360 px', (tester) async {
+    await _show(tester, size: const Size(360, 740));
+    await _press(tester, 'Comença');
+    final line = tester.getSize(find.text('Blau')).height;
+    for (final name in _names) {
+      expect(tester.getSize(find.text(name)).height, line, reason: name);
+    }
+    await _end(tester);
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('introduction and game fit at text scale $scale',
         (tester) async {

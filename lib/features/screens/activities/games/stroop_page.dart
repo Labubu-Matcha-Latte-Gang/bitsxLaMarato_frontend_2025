@@ -222,7 +222,8 @@ class _StroopPageState extends State<StroopPage> {
           ],
         )),
         Text('Un cop comenci, el test no es pot posar en pausa.',
-            style: TextStyle(color: c.ink2, fontSize: short ? 15 : null)),
+            style: nsText(short ? 15 : 18, 400, height: 1.5)
+                .copyWith(color: c.ink2)),
       ],
     );
   }
@@ -332,15 +333,27 @@ class _StroopPageState extends State<StroopPage> {
                     nsText(questionSize, 650, height: 1.2, tracking: -.018)),
           ),
         ),
-        for (var row = 0; row < rows; row++) ...[
-          if (row > 0) SizedBox(height: gap),
-          Row(children: [
-            for (var i = row * columns; i < (row + 1) * columns; i++) ...[
-              if (i > row * columns) SizedBox(width: gap),
-              Expanded(child: answer(i)),
-            ],
-          ]),
-        ],
+        // Equal columns, but one grows before its word breaks, as the grid
+        // of the design does: a Table with a column of its own for each gap.
+        Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+          columnWidths: {
+            for (var i = 1; i < columns * 2 - 1; i += 2)
+              i: FixedColumnWidth(gap),
+          },
+          children: [
+            for (var row = 0; row < rows; row++)
+              TableRow(children: [
+                for (var i = 0; i < columns * 2 - 1; i++)
+                  Padding(
+                    padding: EdgeInsets.only(top: row == 0 ? 0 : gap),
+                    child: i.isOdd
+                        ? const SizedBox()
+                        : answer(row * columns + i ~/ 2),
+                  ),
+              ]),
+          ],
+        ),
       ],
     );
   }
