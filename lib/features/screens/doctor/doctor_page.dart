@@ -143,7 +143,13 @@ class _DoctorPageState extends State<DoctorPage> {
       setState(() => _found = answer.results);
     } on ApiException catch (error) {
       if (!mounted || search != _searches) return;
-      showNsToast(error.message, overlay: Overlay.maybeOf(context));
+      // Without a server the message is the raw exception, with the address
+      // and the typed name in it.
+      showNsToast(
+          error.statusCode == 0
+              ? 'No s’han pogut cercar els pacients.'
+              : error.message,
+          overlay: Overlay.maybeOf(context));
     }
   }
 

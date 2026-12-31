@@ -4,6 +4,7 @@ import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/doctor_page.
 import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/widgets/patient_row.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/widgets/sparkline.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/patient_key.dart';
+import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/patient_repository.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
@@ -13,6 +14,8 @@ import 'package:bitsxlamarato_frontend_2025/widgets/state_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import '../helpers/doctor.dart';
 import '../helpers/sizes.dart';
@@ -367,6 +370,21 @@ void main() {
     gate.complete();
     await settle(tester);
     expect(find.text('Pacient eliminat de la teva llista.'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('a search without connection shows no address and no name',
+      (tester) async {
+    _backend();
+    await open(tester);
+    ApiService.configure(
+        client: MockClient((request) async =>
+            throw http.ClientException('refused', request.url)));
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    expect(find.text('No s’han pogut cercar els pacients.'), findsOneWidget);
+    expect(find.textContaining('apibits'), findsNothing);
+    expect(find.textContaining('q=gal'), findsNothing);
     await close(tester);
   });
 }
