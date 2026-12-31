@@ -18,7 +18,7 @@ import '../features/screens/landing/landing_page.dart';
 import '../features/screens/patient/diary_page.dart';
 import '../features/screens/patient/superat_page.dart';
 import '../features/screens/patient/home_page.dart';
-import '../features/screens/patient/qr_generate_page.dart';
+import '../features/screens/patient/qr_page.dart';
 import '../services/session_manager.dart';
 import '../widgets/shell/patient_shell.dart';
 import 'page_transition.dart';
@@ -283,7 +283,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
     '/tests/stroop' => const StroopPage(),
     '/qr' => PatientShell(
         currentRoute: uri.path,
-        child: QRGeneratePage(initialDarkMode: dark),
+        child: const QrPage(),
       ),
     '/doctor' => DoctorHomePage(initialDarkMode: dark),
     '/doctor/patient' => DoctorPatientDetailPage(

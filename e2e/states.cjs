@@ -234,4 +234,23 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  // The code is made on a press; the design's empty state is the one with it.
+  ...[
+    ['', '/qr', [{ action: 'click', role: 'button', name: 'Genera el QR' }]],
+    ['new', '/qr', []],
+    ['loading', '/qr?qa=loading', []],
+    ['error', '/qr?qa=error', []],
+    ['colors', '/qr?qa=colors', []],
+  ].map(([state, app, steps]) => ({
+    name: ['qr', state].filter(Boolean).join('/'),
+    app,
+    role: 'patient',
+    // The prototype has no address for its loading and no error at all.
+    design: ['loading', 'error'].includes(state) ? 'qr/new' : ['qr', state].filter(Boolean).join('/'),
+    steps,
+    designSteps: [],
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
 ];
