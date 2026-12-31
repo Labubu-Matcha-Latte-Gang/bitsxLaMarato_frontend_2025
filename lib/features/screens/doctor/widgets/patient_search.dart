@@ -55,7 +55,7 @@ class PatientSearchBox extends StatelessWidget {
           filled: true,
           fillColor: c.surface,
           // The design does not grey the field under the pointer.
-          hoverColor: Colors.transparent,
+          hoverColor: c.surface,
           border: outline,
           enabledBorder: outline,
           focusedBorder: outline.copyWith(
