@@ -17,7 +17,10 @@ import '../../../widgets/ns_tabs.dart';
 import '../../../widgets/shell/doctor_shell.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
+import 'panels/answers_panel.dart';
+import 'panels/results_panel.dart';
 import 'panels/scores_panel.dart';
+import 'panels/speech_panel.dart';
 import 'panels/speed_panel.dart';
 import 'widgets/patient_header.dart';
 import 'widgets/patient_summary_view.dart';
@@ -290,7 +293,8 @@ class _PatientPageState extends State<PatientPage> {
       switch (_tab) {
         PatientTab.scores => ScoresPanel(summary: summary),
         PatientTab.speed => SpeedPanel(scores: data.scores, summary: summary),
-        // T38 puts its three panels here.
-        _ => const SizedBox.expand(),
+        PatientTab.speech => SpeechPanel(data: data),
+        PatientTab.answers => AnswersPanel(data: data, now: widget.now()),
+        PatientTab.results => ResultsPanel(data: data, summary: summary),
       };
 }
