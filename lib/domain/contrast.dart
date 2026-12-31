@@ -15,6 +15,10 @@ double contrastRatio(Color a, Color b) {
   return ((x > y ? x : y) + .05) / ((x > y ? y : x) + .05);
 }
 
+/// Many scanners cannot read a code that is lighter than its background.
+bool qrIsInverted(Color fill, Color back) =>
+    fill.computeLuminance() > back.computeLuminance();
+
 /// `#RRGGBB`.
 String hexColour(Color c) =>
     '#${[c.r, c.g, c.b].map((v) => (v * 255).round().toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';

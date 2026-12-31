@@ -1,5 +1,6 @@
 // The patient's report QR: made only when asked for, then coloured in the app
 // (D325-331, D460-461, D560, D912-920).
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,9 @@ import '../../../widgets/colour_choice.dart';
 import '../../../widgets/ns_tabs.dart';
 import '../../../widgets/qr_view.dart';
 import '../../../widgets/state_box.dart';
+
+/// How long the server accepts a code.
+const _validity = Duration(minutes: 10);
 
 enum _Stage { fresh, making, ready, failed }
 
@@ -35,6 +39,7 @@ class _QrPageState extends State<QrPage> {
   Color _back = qrDefaultBack;
   int _tab = 0;
   bool _opened = false;
+  Timer? _expiry;
 
   @override
   void didChangeDependencies() {
@@ -56,8 +61,15 @@ class _QrPageState extends State<QrPage> {
     }
   }
 
+  @override
+  void dispose() {
+    _expiry?.cancel();
+    super.dispose();
+  }
+
   Future<void> _make() async {
     setState(() => _stage = _Stage.making);
+    final asked = Stopwatch()..start();
     // Black on white once; [QrView] colours it, so a new colour needs no
     // request. The box around it adds to the quiet zone of 2 modules.
     final answer = await (widget.generate ??
@@ -71,6 +83,16 @@ class _QrPageState extends State<QrPage> {
       _stage = ok ? _Stage.ready : _Stage.failed;
       _code = ok ? code : '';
     });
+    // An expired code opens nothing: back to the button that makes a new one.
+    // The demo's sample does not expire.
+    if (ok && !SessionManager.isDemo) {
+      _expiry = Timer(_validity - asked.elapsed, () {
+        setState(() {
+          _stage = _Stage.fresh;
+          _code = '';
+        });
+      });
+    }
   }
 
   @override

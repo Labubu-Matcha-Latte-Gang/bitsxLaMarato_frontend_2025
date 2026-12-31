@@ -55,6 +55,8 @@ class _ColourChoiceState extends State<ColourChoice> {
     final c = NsColors.of(context);
     final ratio = contrastRatio(widget.fill, widget.back);
     final low = ratio < qrMinContrast;
+    final inverted = !low && qrIsInverted(widget.fill, widget.back);
+    final warn = low || inverted;
     final shown = ratio.toStringAsFixed(1).replaceFirst('.', ',');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,20 +80,22 @@ class _ColourChoiceState extends State<ColourChoice> {
         Semantics(
           container: true,
           liveRegion: true,
-          child: low
+          child: warn
               ? Row(children: [
                   NsIconView(NsIcon.warn, color: c.error),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                        'Contrast $shown:1. Cal més contrast perquè el QR es pugui llegir.',
+                        inverted
+                            ? 'El color de farciment ha de ser més fosc que el de fons perquè el QR es pugui llegir.'
+                            : 'Contrast $shown:1. Cal més contrast perquè el QR es pugui llegir.',
                         style: nsText(15, 550, height: 1.5)
                             .copyWith(color: c.error)),
                   ),
                 ])
               : Text('Contrast $shown:1. Es llegeix bé.'),
         ),
-        if (low) ...[
+        if (warn) ...[
           const SizedBox(height: 12),
           NsButton(
             'Torna als colors originals',

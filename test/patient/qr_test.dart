@@ -157,6 +157,45 @@ void main() {
         const Color(0xFF000000));
   });
 
+  testWidgets('a code goes after ten minutes and can be made again',
+      (tester) async {
+    await _show(tester, _ok);
+    await _press(tester, find.text('Genera el QR'));
+    await tester.pump(const Duration(minutes: 9, seconds: 50));
+    expect(find.byType(QrView), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.byType(QrView), findsNothing);
+    await _press(tester, find.text('Genera el QR'));
+    expect(find.byType(QrView), findsOneWidget);
+  });
+
+  testWidgets('the sample code of the demo stays', (tester) async {
+    await DemoMode.activate(role: 'patient');
+    await _show(tester, _ok);
+    await _press(tester, find.text('Genera el QR'));
+    await tester.pump(const Duration(minutes: 11));
+    expect(find.byType(QrView), findsOneWidget);
+  });
+
+  testWidgets('a code lighter than its background is warned about',
+      (tester) async {
+    await _show(tester, _ok);
+    await _press(tester, find.text('Genera el QR'));
+    await _press(tester, find.text('Colors'));
+    for (final (name, old, hex) in [
+      ('Color de fons', '#FFFFFF', '#000000'),
+      ('Color de farciment', '#0F172A', '#FFFFFF'),
+    ]) {
+      await _press(tester, _swatch(name, old));
+      await tester.enterText(find.byType(TextField), hex);
+      await _press(tester, find.text('Aplicar'));
+    }
+    expect(find.textContaining('Es llegeix bé'), findsNothing);
+    expect(find.textContaining('més fosc que el de fons'), findsOneWidget);
+    await _press(tester, find.text('Torna als colors originals'));
+    expect(find.text('Contrast 17,9:1. Es llegeix bé.'), findsOneWidget);
+  });
+
   testWidgets('a failure says so in 18 px and can be tried again',
       (tester) async {
     var calls = 0;
