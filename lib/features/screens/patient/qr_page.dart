@@ -18,7 +18,7 @@ import '../../../widgets/qr_view.dart';
 import '../../../widgets/state_box.dart';
 
 /// How long the server accepts a code.
-const _validity = Duration(minutes: 10);
+const qrValidity = Duration(minutes: 10);
 
 enum _Stage { fresh, making, ready, failed }
 
@@ -86,7 +86,7 @@ class _QrPageState extends State<QrPage> {
     // An expired code opens nothing: back to the button that makes a new one.
     // The demo's sample does not expire.
     if (ok && !SessionManager.isDemo) {
-      _expiry = Timer(_validity - asked.elapsed, () {
+      _expiry = Timer(qrValidity - asked.elapsed, () {
         setState(() {
           _stage = _Stage.fresh;
           _code = '';

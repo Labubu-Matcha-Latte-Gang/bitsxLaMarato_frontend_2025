@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../../../demo/clock.dart' as app_clock;
 import '../../../domain/patient_summary.dart';
 import '../../../models/user_models.dart';
+import '../../../platform/platform.dart' as platform;
 import '../../../qa/qa.dart';
 import '../../../routing/patient_key.dart';
 import '../../../services/api_service.dart';
@@ -17,6 +19,10 @@ import '../../../widgets/ns_tabs.dart';
 import '../../../widgets/shell/doctor_shell.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
+import '../../../widgets/toast.dart';
+import 'dialogs/patient_qr_dialog.dart';
+import 'dialogs/report_dialog.dart';
+import 'dialogs/session_dialog.dart';
 import 'panels/answers_panel.dart';
 import 'panels/results_panel.dart';
 import 'panels/scores_panel.dart';
@@ -45,12 +51,20 @@ class PatientPage extends StatefulWidget {
     required this.id,
     this.repository,
     this.now = app_clock.now,
+    this.download = ApiService.downloadPatientReport,
+    this.save = platform.saveFile,
+    this.generateQr,
   });
 
   /// The [patientKey] of the patient's email, from the address.
   final String id;
   final PatientRepository? repository;
   final DateTime Function() now;
+
+  /// The report's PDF, how it is saved and how the QR code is asked for.
+  final Future<Uint8List> Function(String email) download;
+  final Future<void> Function(String name, Uint8List bytes, String mime) save;
+  final PatientQr? generateQr;
 
   @override
   State<PatientPage> createState() => _PatientPageState();
@@ -70,6 +84,12 @@ class _PatientPageState extends State<PatientPage> {
   /// A state a QA build was asked to show.
   String? _preview;
 
+  /// A QA build asked for the QR dialog's colour choice.
+  bool _qrColours = false;
+
+  /// A report is on its way.
+  bool _reporting = false;
+
   @override
   void initState() {
     super.initState();
@@ -84,6 +104,10 @@ class _PatientPageState extends State<PatientPage> {
     _opened = true;
     if (kQa && SessionManager.isDemo) {
       _preview = qaState(ModalRoute.of(context)?.settings);
+      if (_preview == 'colors') {
+        _preview = null;
+        _qrColours = true;
+      }
     }
     if (_preview == null) _load();
   }
@@ -146,6 +170,51 @@ class _PatientPageState extends State<PatientPage> {
     navigator.canPop()
         ? navigator.pop()
         : navigator.pushReplacementNamed('/doctor');
+  }
+
+  /// The demo shows its sample here; signed in, the PDF is saved. Nothing is
+  /// saved or said once the session has ended or the user has left the page.
+  Future<void> _report(PatientDataResponse data, PatientSummary summary,
+      UserProfile profile) async {
+    if (SessionManager.isDemo) {
+      return showReportDialog(context,
+          repository: _repository,
+          profile: profile,
+          scores: data.scores,
+          summary: summary);
+    }
+    if (_reporting) return;
+    _reporting = true;
+    final session = _repository.session;
+    final route = ModalRoute.of(context)!;
+    final navigator = Navigator.of(context);
+    bool wanted() =>
+        mounted &&
+        session == _repository.session &&
+        route.isActive &&
+        !coveredByPage(navigator, route);
+    setState(() {});
+    final name = '${profile.name} ${profile.surname}'
+        .trim()
+        // It becomes a file's name, on Android a path.
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_');
+    String? message;
+    try {
+      final bytes = await widget.download(profile.email);
+      if (wanted()) {
+        await widget.save('informe_$name.pdf', bytes, 'application/pdf');
+        message = 'L’informe s’ha descarregat.';
+      }
+    } catch (_) {
+      // The exception's text holds the address with the email: never shown.
+      message = 'No s’ha pogut descarregar l’informe.';
+    }
+    _reporting = false;
+    if (!mounted) return;
+    setState(() {});
+    if (message != null && wanted()) {
+      showNsToast(message, overlay: Overlay.maybeOf(context));
+    }
   }
 
   @override
@@ -258,9 +327,13 @@ class _PatientPageState extends State<PatientPage> {
         PatientHeader(
           profile: profile,
           onBack: _back,
-          // T38b opens the two dialogs from here.
-          onQr: () {},
-          onReport: () {},
+          onQr: () => showPatientQrDialog(context,
+              repository: _repository,
+              email: profile.email,
+              generate: widget.generateQr,
+              colours: _qrColours),
+          onReport: () => _report(data, summary, profile),
+          reporting: _reporting,
         ),
         headerGap,
         inset(PatientSummaryView(summary: summary, now: now)),

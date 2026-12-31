@@ -52,6 +52,7 @@ class PatientHeader extends StatelessWidget {
     required this.onBack,
     this.onQr,
     this.onReport,
+    this.reporting = false,
   });
 
   final UserProfile profile;
@@ -59,6 +60,9 @@ class PatientHeader extends StatelessWidget {
 
   /// The actions show only when both are given.
   final VoidCallback? onQr, onReport;
+
+  /// The report is being fetched: its button waits and says so.
+  final bool reporting;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +171,10 @@ class PatientHeader extends StatelessWidget {
 
   Widget _actions(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < NsWidth.tablet;
-    NsButton button(String label, NsIcon icon, VoidCallback onPressed,
+    final reportLabel =
+        reporting ? 'S’està preparant l’informe…' : 'Descarrega l’informe';
+    final press = reporting ? null : onReport;
+    NsButton button(String label, NsIcon icon, VoidCallback? onPressed,
             {bool fill = false, double side = 10}) =>
         NsButton(
           label,
@@ -180,8 +187,7 @@ class PatientHeader extends StatelessWidget {
           iconGap: phone ? 6 : null,
         );
     final qr = button('Codi QR', NsIcon.qr, onQr!);
-    final report = button('Descarrega l’informe', NsIcon.doc, onReport!,
-        fill: true);
+    final report = button(reportLabel, NsIcon.doc, press, fill: true);
     if (!phone) {
       return Wrap(spacing: 10, runSpacing: 10, children: [qr, report]);
     }
@@ -197,7 +203,7 @@ class PatientHeader extends StatelessWidget {
         // Icon, gap, padding and border.
         24 + 6 + 20 + 2;
     return LayoutBuilder(builder: (context, box) {
-      final first = natural('Codi QR'), second = natural('Descarrega l’informe');
+      final first = natural('Codi QR'), second = natural(reportLabel);
       final spare = box.maxWidth - 10 - first - second;
       // A little too wide gives up padding before it gives up the row.
       final side = spare < 0 ? 10 + spare / 4 : 10.0;
@@ -212,7 +218,7 @@ class PatientHeader extends StatelessWidget {
             child: button('Codi QR', NsIcon.qr, onQr!, side: side)),
         const SizedBox(width: 10),
         Expanded(
-            child: button('Descarrega l’informe', NsIcon.doc, onReport!,
+            child: button(reportLabel, NsIcon.doc, press,
                 fill: true, side: side)),
       ]);
     });
