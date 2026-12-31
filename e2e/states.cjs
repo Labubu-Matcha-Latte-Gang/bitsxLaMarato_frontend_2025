@@ -106,4 +106,17 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   })),
+
+  ...[
+    ['game', '/activities/memory-animals'],
+    ['memory-monuments', '/activities/memory-monuments'],
+  ].flatMap(([design, app]) =>
+    ['', 'mid', 'won'].map((state) => ({
+      name: [design, state].filter(Boolean).join('/'),
+      app: state ? `${app}?qa=${state}` : app,
+      role: 'patient',
+      design: [design, state].filter(Boolean).join('/'),
+      themes: ['dark', 'light'],
+      languages: ['ca'],
+    }))),
 ];

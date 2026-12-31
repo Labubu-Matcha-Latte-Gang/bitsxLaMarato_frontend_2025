@@ -6,8 +6,8 @@ import '../app_state.dart';
 import '../features/screens/activities/all_activities_page.dart'
     as activities_page;
 import '../features/screens/activities/all_test_page.dart' as tests_page;
-import '../features/screens/activities/games/memory_animals.dart';
-import '../features/screens/activities/games/memory_monuments.dart';
+import '../features/screens/activities/games/memory_page.dart';
+import '../features/screens/activities/games/memory_sets.dart';
 import '../features/screens/activities/games/sorting.dart';
 import '../features/screens/activities/games/stroop.dart';
 import '../features/screens/activities/games/sudoku_easy.dart';
@@ -275,8 +275,11 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
         currentRoute: uri.path,
         child: tests_page.AllActivitiesPage(initialDarkMode: dark),
       ),
-    '/activities/memory-animals' => MemoryGameAnimals(isDarkMode: dark),
-    '/activities/memory-monuments' => MemoryGameMonuments(isDarkMode: dark),
+    // Keyed: without it one game's state would serve the other.
+    '/activities/memory-animals' =>
+      MemoryPage(key: const ValueKey('animals'), set: memoryAnimals),
+    '/activities/memory-monuments' =>
+      MemoryPage(key: const ValueKey('monuments'), set: memoryMonuments),
     '/activities/sudoku' => switch (level) {
         'med' => SudokuMedPage(isDarkMode: dark),
         'hard' => SudokuHardPage(isDarkMode: dark),
