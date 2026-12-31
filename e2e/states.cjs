@@ -310,4 +310,45 @@ module.exports = [
       languages: ['ca'],
     }));
   })(),
+  // The patient page, its states, and the compare dialog of the list.
+  ...(() => {
+    const click = (name, role = 'button') => ({ action: 'click', role, name });
+    const tick = (name) => click(`Selecciona ${name} per comparar`, 'checkbox');
+    const point = { action: 'hover', role: 'img', name: /^Progressió global/, at: 0.6 };
+    // The patient keys of the demo (patient_key.dart).
+    const at = (key, qa) => `/doctor/patient?p=${key}${qa ? `&qa=${qa}` : ''}`;
+    const demo = at('08a865c2');
+    const open = (name) => click(name, 'link');
+    const anna = [
+      { action: 'fill', role: 'textbox', value: 'anna' },
+      { action: 'wait', ms: 1200 },
+      click('Afegeix Anna Prova'),
+      { action: 'wait', ms: 800 },
+      // The app's row names have no link role on the web: press the text.
+      { action: 'click', text: /^Anna Prova/ },
+    ];
+    return [
+      ['doctor/dialog', '/doctor', [tick('Demo Pacient'), tick('Maria Exemple'), click('Compara')], 'doctor/compare'],
+      ['patient', demo, [], 'patient-detail'],
+      ['patient/pointer', demo, [point], 'patient-detail', [point]],
+      ['patient/table', demo, [click('Taula')], 'patient-detail', [click('Taula')]],
+      ['patient/speed', demo, [click('Velocitat')], 'patient-detail/speed'],
+      ['patient/speed-table', demo, [click('Velocitat'), click('Taula')], 'patient-detail/speed', [click('Taula')]],
+      ['patient/maria', at('6c160bdb'), [], 'doctor', [open('Maria Exemple')]],
+      ['patient/joan', at('7320f837'), [], 'doctor', [open('Joan Mostra')]],
+      ['patient/pere', at('7bb2eb15'), [], 'doctor', [open('Pere Fictici')]],
+      ['patient/nodata', '/doctor', anna, 'doctor', [{ ...anna[0], role: 'searchbox' }, ...anna.slice(2, -1), open('Anna Prova')]],
+      ['patient/loading', at('08a865c2', 'loading'), [], 'patient-detail/loading'],
+      ['patient/error', at('08a865c2', 'error'), [], 'patient-detail/error'],
+    ].map(([name, app, steps, design, designSteps = []]) => ({
+      name,
+      app,
+      role: 'doctor',
+      design,
+      steps,
+      designSteps,
+      themes: ['dark', 'light'],
+      languages: ['ca'],
+    }));
+  })(),
 ];
