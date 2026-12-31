@@ -56,7 +56,7 @@ test('patient demo stays in memory, calls no API and clears on sign out', async 
   await enterDemo(page, 'patient');
 
   const host = page.locator('flt-semantics-host');
-  await expect(host.getByRole('button', { name: 'Permetre micròfon' })).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Prem per començar' })).toBeVisible();
   expect(page.url()).toContain('#/patient');
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
 
@@ -78,13 +78,13 @@ test('patient demo survives reload onto patient home without API or outside requ
   await enterDemo(page, 'patient');
 
   const host = page.locator('flt-semantics-host');
-  await expect(host.getByRole('button', { name: 'Permetre micròfon' })).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Prem per començar' })).toBeVisible();
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);
 
   await page.reload();
   await ready(page);
   await expect(
-    host.getByRole('button', { name: 'Permetre micròfon' })
+    host.getByRole('button', { name: 'Prem per començar' })
   ).toBeVisible();
   expect(page.url()).toContain('#/patient');
   expectCleanStorage(await readStorage(page), [['ns.demo', 'patient']]);

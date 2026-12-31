@@ -21,9 +21,9 @@ import '../features/screens/auth/auth_page.dart';
 import '../features/screens/doctor/doctor_home_page.dart';
 import '../features/screens/doctor/doctor_patient_detail_page.dart';
 import '../features/screens/landing/landing_page.dart';
-import '../features/screens/micro/mic.dart';
 import '../features/screens/patient/diary.dart';
 import '../features/screens/patient/flashcards.dart';
+import '../features/screens/patient/home_page.dart';
 import '../features/screens/patient/qr_generate_page.dart';
 import '../models/activity_models.dart';
 import '../services/session_manager.dart';
@@ -253,7 +253,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
     '/auth/register' => const AuthPage(initialTab: AuthTab.register),
     '/patient' => PatientShell(
         currentRoute: uri.path,
-        child: const MicScreen(),
+        child: const PatientHomePage(),
       ),
     '/diary' => PatientShell(
         currentRoute: uri.path,
