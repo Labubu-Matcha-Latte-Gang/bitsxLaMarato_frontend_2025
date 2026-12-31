@@ -391,7 +391,8 @@ class GameStats extends StatelessWidget {
           textDirection: Directionality.of(context),
           textScaler: scaler,
         )..layout();
-        final result = painter.width.ceilToDouble();
+        // Not rounded up: a line that fits at 16 px must keep 16 px.
+        final result = painter.width;
         painter.dispose();
         return result;
       }

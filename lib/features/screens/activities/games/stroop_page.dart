@@ -36,7 +36,7 @@ typedef _Item = ({int word, int ink});
 const _moments = {
   'mid': (item: 8, seconds: 19),
   'won': (item: 20, seconds: 41),
-  'timeout': (item: 8, seconds: 19),
+  'timeout': (item: 8, seconds: _limit),
 };
 
 /// The design's fixed deck, for the same pictures.

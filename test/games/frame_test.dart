@@ -604,15 +604,15 @@ void main() {
           ),
         );
 
-    Widget playing() => GameFrame(
+    Widget playing([String cards = '22 de 28']) => GameFrame(
           title: 'Memory Monuments',
           level: '15 parelles',
           onRestart: () {},
-          stats: () => const [
-            ('Cartes', '22 de 28'),
-            ('Puntuació', '7,3'),
+          stats: () => [
+            ('Cartes', cards),
+            ('Puntuació', '5,5'),
             ('Reacció', '1,8 s'),
-            ('Temps restant', '00:52'),
+            ('Temps restant', '01:13'),
           ],
           progress: () => .4,
           announcement: 'Correcte.',
@@ -715,13 +715,14 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      Future<Set<double>> lines(double scale) async {
+      Future<Set<double>> lines(double scale,
+          [String cards = '22 de 28']) async {
         await tester.pumpWidget(const SizedBox());
         await tester.pumpWidget(MediaQuery(
           data: MediaQueryData(
               size: const Size(390, 844),
               textScaler: TextScaler.linear(scale)),
-          child: _gameApp(playing()),
+          child: _gameApp(playing(cards)),
         ));
         await _settle(tester);
         expect(tester.takeException(), isNull);
@@ -736,10 +737,14 @@ void main() {
         };
       }
 
+      double gap(String cards) =>
+          tester.getTopLeft(find.text('Puntuació')).dx -
+          tester.getTopRight(find.text(cards)).dx;
       expect(await lines(1), hasLength(1));
-      final gap = tester.getTopLeft(find.text('Puntuació')).dx -
-          tester.getTopRight(find.text('22 de 28')).dx;
-      expect(gap, inInclusiveRange(8, 16));
+      expect(gap('22 de 28'), inExclusiveRange(7.9, 16));
+      // A line that fits as it was is left as it was.
+      expect(await lines(1, '7 de 28'), hasLength(1));
+      expect(gap('7 de 28'), closeTo(16, .5));
       expect(await lines(1.5), hasLength(greaterThan(1)));
     });
 
