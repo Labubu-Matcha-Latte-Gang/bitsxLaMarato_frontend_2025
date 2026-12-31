@@ -2,7 +2,6 @@
 // that has ended. All people and figures are invented.
 import 'dart:async';
 
-import 'package:bitsxlamarato_frontend_2025/domain/patient_summary.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/patient_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/widgets/patient_summary_view.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/patient_key.dart';
