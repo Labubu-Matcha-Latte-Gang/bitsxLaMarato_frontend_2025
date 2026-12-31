@@ -546,6 +546,11 @@ void main() {
       expect(c.state, RecorderState.failed);
       expect(api.completions, isEmpty);
 
+      c.retry();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.recording);
+      expect(api.completions, isEmpty);
+
       c.dispose();
     });
   });

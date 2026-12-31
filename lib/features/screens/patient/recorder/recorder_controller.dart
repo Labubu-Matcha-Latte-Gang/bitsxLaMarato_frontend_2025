@@ -423,14 +423,12 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _message = null;
     _notify();
 
+    var captureFailed = false;
     if (_isWeb) {
       try {
         await _webRecorder?.stop();
       } catch (_) {
-        if (!_disposed) {
-          _hasUploadError = true;
-          _message = "Error en enviar l'àudio. Torna-ho a provar.";
-        }
+        captureFailed = true;
       }
 
       if (_disposed) return;
@@ -483,6 +481,14 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
     if (_disposed) return;
 
+    if (captureFailed) {
+      // The missing piece cannot be recovered by retrying an upload.
+      _currentSessionId = null;
+      _state = RecorderState.failed;
+      _message = "Error en enviar l'àudio. Torna-ho a provar.";
+      _notify();
+      return;
+    }
     await _completeTranscription();
   }
 

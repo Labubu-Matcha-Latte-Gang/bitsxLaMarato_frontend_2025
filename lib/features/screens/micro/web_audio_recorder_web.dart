@@ -39,10 +39,10 @@ class WebAudioRecorder {
     'audio/aac',
   ];
 
-  MediaRecorder? _recorder;
   MediaStream? _stream;
   String? _selectedMimeType;
   bool _isRecording = false;
+  bool _stopping = false;
   bool _disposed = false;
   int _sessionToken = 0;
   web_audio.AudioContext? _audioContext;
@@ -50,7 +50,7 @@ class WebAudioRecorder {
   Timer? _segmentTimer;
   _SegmentHandle? _activeHandle;
   final List<_SegmentHandle> _inFlightSegments = [];
-  final List<StreamSubscription<Event>> _subscriptions = [];
+  Future<void> _decodeQueue = Future<void>.value();
   Object? _pendingError;
   StackTrace? _pendingStackTrace;
 
@@ -72,7 +72,7 @@ class WebAudioRecorder {
 
   /// Empieza a grabar y va llamando a [onChunk] con cada fragmento ya convertido a WAV.
   Future<void> start(Future<void> Function(Uint8List bytes) onChunk) async {
-    if (_disposed || _isRecording) return;
+    if (_disposed || _isRecording || _stopping) return;
 
     final mediaDevices = window.navigator.mediaDevices;
     if (mediaDevices == null) {
@@ -106,9 +106,13 @@ class WebAudioRecorder {
     }
 
     // 3. Arrancar el primer segmento completo sin timeslice y rotar cada chunkMillis
+    try {
+      _activeHandle = _startSegment(stream, token, onChunk);
+    } catch (_) {
+      _resetSessionState();
+      rethrow;
+    }
     _isRecording = true;
-    _activeHandle = _startSegment(stream, token, onChunk);
-    _recorder = _activeHandle!.recorder;
 
     _segmentTimer = Timer.periodic(
       Duration(milliseconds: chunkMillis),
@@ -128,7 +132,6 @@ class WebAudioRecorder {
     handle = _SegmentHandle(recorder, () {
       for (final sub in localSubs) {
         sub.cancel();
-        _subscriptions.remove(sub);
       }
       localSubs.clear();
     });
@@ -141,8 +144,25 @@ class WebAudioRecorder {
         final blob = blobEvent.data;
         if (blob == null || blob.size == 0) return;
 
-        final future = _deliverBlob(blob, token, onChunk);
-        handle.delivery = future;
+        final decoded = _decodeQueue.then<Uint8List?>((_) async {
+          if (_disposed || token != _sessionToken) return null;
+          try {
+            return await _blobToValidWav(blob, token);
+          } catch (error, stackTrace) {
+            _recordError(token, error, stackTrace);
+            return null;
+          }
+        });
+        // Keep decode and callback invocation ordered without serializing uploads.
+        _decodeQueue = decoded.then<void>((_) {});
+        handle.delivery = decoded.then<void>((wavBytes) async {
+          if (_disposed || token != _sessionToken || wavBytes == null) return;
+          try {
+            await onChunk(wavBytes);
+          } catch (error, stackTrace) {
+            _recordError(token, error, stackTrace);
+          }
+        });
       }),
     );
 
@@ -153,10 +173,17 @@ class WebAudioRecorder {
     }
 
     localSubs.add(recorder.on['stop'].listen(onRecorderEnded));
-    localSubs.add(recorder.on['error'].listen(onRecorderEnded));
-    _subscriptions.addAll(localSubs);
+    localSubs.add(recorder.on['error'].listen((_) {
+      _recordError(token, StateError('MediaRecorder could not capture a piece'));
+    }));
 
-    recorder.start();
+    try {
+      recorder.start();
+    } catch (_) {
+      handle.finishStop();
+      _inFlightSegments.remove(handle);
+      rethrow;
+    }
     return handle;
   }
 
@@ -178,33 +205,35 @@ class WebAudioRecorder {
     if (_disposed || !_isRecording || token != _sessionToken) return;
 
     final previous = _activeHandle;
-    if (previous != null && previous.recorder.state == 'recording') {
-      previous.recorder.stop();
-    } else {
-      previous?.finishStop();
+    try {
+      if (previous != null) unawaited(_finishSegment(previous));
+      _activeHandle = _startSegment(stream, token, onChunk);
+    } catch (error, stackTrace) {
+      _segmentTimer?.cancel();
+      _recordError(token, error, stackTrace);
     }
-
-    final next = _startSegment(stream, token, onChunk);
-    _activeHandle = next;
-    _recorder = next.recorder;
   }
 
-  Future<void> _deliverBlob(
-    Blob blob,
-    int token,
-    Future<void> Function(Uint8List bytes) onChunk,
-  ) async {
+  Future<void> _finishSegment(_SegmentHandle segment) async {
     try {
-      final wavBytes = await _blobToValidWav(blob);
-      if (_disposed || token != _sessionToken || wavBytes.isEmpty) return;
-      await onChunk(wavBytes);
+      if (segment.recorder.state == 'recording') segment.recorder.stop();
+      await segment.stopFired.future.timeout(
+        _stopEventTimeout,
+        onTimeout: segment.finishStop,
+      );
+      await segment.delivery;
     } catch (error, stackTrace) {
-      print('WebAudioRecorder: Error converting chunk to WAV: $error');
-      if (!_disposed && token == _sessionToken && _pendingError == null) {
-        _pendingError = error;
-        _pendingStackTrace = stackTrace;
-      }
+      _recordError(_sessionToken, error, stackTrace);
+    } finally {
+      segment.finishStop();
+      _inFlightSegments.remove(segment);
     }
+  }
+
+  void _recordError(int token, Object error, [StackTrace? stackTrace]) {
+    if (_disposed || token != _sessionToken || _pendingError != null) return;
+    _pendingError = error;
+    _pendingStackTrace = stackTrace ?? StackTrace.current;
   }
 
   /// Detiene la grabación, espera la entrega del último fragmento y libera recursos.
@@ -213,42 +242,29 @@ class WebAudioRecorder {
 
     final token = _sessionToken;
     _isRecording = false;
+    _stopping = true;
     _segmentTimer?.cancel();
     _segmentTimer = null;
 
     final active = _activeHandle;
     _activeHandle = null;
-    _recorder = null;
-
-    if (active != null && active.recorder.state == 'recording') {
-      active.recorder.stop();
-    } else {
-      active?.finishStop();
-    }
 
     try {
-      // Wait for stop/dataavailable events up to a few seconds so the last piece
-      // registers its delivery even if browser events arrive asynchronously.
-      final segments = List<_SegmentHandle>.from(_inFlightSegments);
-      if (segments.isNotEmpty) {
-        await Future.wait(
-          segments.map(
-            (s) => s.stopFired.future.timeout(
-              _stopEventTimeout,
-              onTimeout: s.finishStop,
-            ),
-          ),
+      final stopped = active == null ? null : _finishSegment(active);
+      final segments = List<_SegmentHandle>.of(_inFlightSegments);
+      for (final segment in segments) {
+        if (segment == active) continue;
+        await segment.stopFired.future.timeout(
+          _stopEventTimeout,
+          onTimeout: segment.finishStop,
         );
-        final deliveries =
-            segments.map((s) => s.delivery).whereType<Future<void>>().toList();
-        if (deliveries.isNotEmpty) {
-          await Future.wait(deliveries);
-        }
+        await segment.delivery;
       }
-      _inFlightSegments.clear();
+      await stopped;
     } finally {
       _stopTracks(_stream);
       _stream = null;
+      _stopping = false;
     }
 
     if (_disposed || token != _sessionToken) return;
@@ -271,15 +287,11 @@ class WebAudioRecorder {
     }
     _inFlightSegments.clear();
     _activeHandle = null;
-    _recorder = null;
-    for (final sub in _subscriptions) {
-      sub.cancel();
-    }
-    _subscriptions.clear();
     _stopTracks(_stream);
     _stream = null;
     _pendingError = null;
     _pendingStackTrace = null;
+    _decodeQueue = Future<void>.value();
   }
 
   void _stopTracks(MediaStream? stream) {
@@ -308,15 +320,10 @@ class WebAudioRecorder {
     }
     _inFlightSegments.clear();
     _activeHandle = null;
-    _recorder = null;
 
     _stopTracks(_stream);
     _stream = null;
 
-    for (final sub in _subscriptions) {
-      sub.cancel();
-    }
-    _subscriptions.clear();
 
     _audioContext?.close();
     _audioContext = null;
@@ -324,15 +331,18 @@ class WebAudioRecorder {
 
   bool get isRecording => _isRecording;
 
-  Future<Uint8List> _blobToValidWav(Blob blob) async {
+  Future<Uint8List?> _blobToValidWav(Blob blob, int token) async {
     final buffer = await _readBlobAsBuffer(blob);
+    if (_disposed || token != _sessionToken) return null;
     if (buffer == null || buffer.lengthInBytes == 0) {
-      return Uint8List(0);
+      throw StateError('Could not read the recorded piece');
     }
 
     final audioContext = await _ensureAudioContext();
     final audioBuffer = await audioContext.decodeAudioData(buffer);
-    return _encodeAudioBufferToWav(audioBuffer);
+    final wav = _encodeAudioBufferToWav(audioBuffer);
+    if (wav.isEmpty) throw StateError('The recorded piece has no audio samples');
+    return wav;
   }
 
   Future<ByteBuffer?> _readBlobAsBuffer(Blob blob) {
@@ -343,7 +353,7 @@ class WebAudioRecorder {
       completer.completeError(reader.error ?? 'Unknown FileReader error');
     });
 
-    reader.onLoadEnd.listen((_) {
+    reader.onLoad.listen((_) {
       final result = reader.result;
       if (result is ByteBuffer) {
         completer.complete(result);
