@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:bitsxlamarato_frontend_2025/domain/activity_registry.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sorting_engine.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sorting_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/recommended_page.dart';
