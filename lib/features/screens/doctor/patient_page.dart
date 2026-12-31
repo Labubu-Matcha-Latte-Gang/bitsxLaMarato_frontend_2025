@@ -16,6 +16,8 @@ import '../../../widgets/ns_tabs.dart';
 import '../../../widgets/shell/doctor_shell.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
+import 'panels/scores_panel.dart';
+import 'panels/speed_panel.dart';
 import 'widgets/patient_header.dart';
 import 'widgets/patient_summary_view.dart';
 
@@ -283,7 +285,9 @@ class _PatientPageState extends State<PatientPage> {
 
   Widget _panel(PatientDataResponse data, PatientSummary summary) =>
       switch (_tab) {
-        // T37 and T38 put their panels here.
+        PatientTab.scores => ScoresPanel(summary: summary),
+        PatientTab.speed => SpeedPanel(scores: data.scores, summary: summary),
+        // T38 puts its three panels here.
         _ => const SizedBox.expand(),
       };
 }
