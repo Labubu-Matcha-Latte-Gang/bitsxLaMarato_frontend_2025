@@ -16,10 +16,13 @@ test('daily demo records a sample transcript without requesting the microphone',
   await enterDemo(page, 'patient');
   const app = page.locator('flt-semantics-host');
   await app.getByRole('button', { name: 'Prem per començar', exact: true }).click();
-  await expect(app.getByText('Quan acabis, prem el botó per enviar.')).toBeVisible();
+  const readyToSend = 'Quan acabis, prem el botó per enviar.';
+  await expect(app.getByText(readyToSend, { exact: true })
+    .or(app.getByLabel(readyToSend, { exact: true })).first()).toBeVisible();
   await app.getByRole('button', { name: 'Atura i envia' }).click();
-  await expect(app.getByText('Resposta enregistrada!')).toBeVisible();
-  await expect(app.getByText(/Avui em sento força bé/)).toBeVisible();
+  await expect(app.getByRole('heading', { name: 'Resposta enregistrada!' })).toBeVisible();
+  const transcript = /Avui em sento força bé/;
+  await expect(app.getByText(transcript).or(app.getByLabel(transcript)).first()).toBeVisible();
   expect(await page.evaluate(() => window.microphoneRequests)).toBe(0);
   expect(outside).toEqual([]);
   expect(api).toEqual([]);

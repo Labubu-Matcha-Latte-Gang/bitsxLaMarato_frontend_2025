@@ -16,15 +16,17 @@ test('diary demo saves without a microphone and closes to patient home', async (
   await enterDemo(page, 'patient');
   const app = page.locator('flt-semantics-host');
   await app.getByRole('button', { name: 'Diari', exact: true }).click();
-  await expect(app.getByText('Diari personal')).toBeVisible();
+  await expect(app.getByRole('heading', { name: 'Diari personal' })).toBeVisible();
   await app.getByRole('button', { name: 'Prem per començar', exact: true }).click();
-  await expect(app.getByText('Quan acabis, prem el botó per enviar.')).toBeVisible();
+  const readyToSend = 'Quan acabis, prem el botó per enviar.';
+  await expect(app.getByText(readyToSend, { exact: true })
+    .or(app.getByLabel(readyToSend, { exact: true })).first()).toBeVisible();
   await app.getByRole('button', { name: 'Atura i envia' }).click();
-  await expect(app.getByText('Gravació completada!')).toBeVisible();
+  await expect(app.getByRole('heading', { name: 'Gravació completada!' })).toBeVisible();
   expect(await page.evaluate(() => window.microphoneRequests)).toBe(0);
   await app.getByRole('button', { name: 'Tanca', exact: true }).click();
   await expect(page).toHaveURL(/#\/patient$/);
-  await expect(app.getByText('Hola, Demo')).toBeVisible();
+  await expect(app.getByRole('heading', { name: 'Hola, Demo' })).toBeVisible();
   expect(outside).toEqual([]);
   expect(api).toEqual([]);
 });

@@ -5,7 +5,6 @@ import '../../../../models/question_models.dart';
 import '../../../../qa/qa.dart';
 import '../../../../services/demo_mode.dart';
 import '../../../../services/session_manager.dart';
-
 import '../../../../theme/motion.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
@@ -332,7 +331,10 @@ class _RecorderPanelState extends State<RecorderPanel> {
                             650,
                             height: titleLineHeight,
                             tracking: -0.026,
-                          ).copyWith(color: c.ink),
+                          ).copyWith(
+                            color: c.ink,
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
                         ),
                       ),
                     ),
@@ -378,7 +380,13 @@ class _RecorderPanelState extends State<RecorderPanel> {
 
       return ListenableBuilder(
         listenable: widget.controller!,
-        builder: (context, _) {
+        child: wrapColumn(
+          _RecorderQuestion(
+            text: widget.questionText,
+            size: recorderQuestionSize(size),
+          ),
+        ),
+        builder: (context, question) {
           final controller = widget.controller!;
           final state = controller.state;
 
@@ -431,8 +439,15 @@ class _RecorderPanelState extends State<RecorderPanel> {
                           child: Text(
                             widget.doneHeading,
                             textAlign: TextAlign.center,
-                            style: nsText(headingFontSize, 650, height: 1.2)
-                                .copyWith(color: c.ink),
+                            style: nsText(
+                              headingFontSize,
+                              650,
+                              height: 1.2,
+                              tracking: -.018,
+                            ).copyWith(
+                              color: c.ink,
+                              leadingDistribution: TextLeadingDistribution.even,
+                            ),
                           ),
                         ),
                       ],
@@ -443,14 +458,14 @@ class _RecorderPanelState extends State<RecorderPanel> {
                     child: Column(
                       children: [
                         SizedBox(height: gap),
-                        if (widget.isHome) ...[
+                        if (widget.isHome && transcript.trim().isNotEmpty) ...[
                           Text(
                             'Això és el que hem entès:',
                             textAlign: TextAlign.center,
                             style: nsText(baseTextSize, 400, height: 1.5)
                                 .copyWith(color: c.ink2),
                           ),
-                          if (transcript.trim().isNotEmpty) Padding(
+                          Padding(
                             padding: EdgeInsets.only(top: gap + 10, bottom: 20),
                             child: ConstrainedBox(
                               constraints: BoxConstraints(maxWidth: 26 * txSize),
@@ -498,7 +513,6 @@ class _RecorderPanelState extends State<RecorderPanel> {
             );
           }
 
-          final qSize = recorderQuestionSize(size);
           final micLabel = switch (state) {
             RecorderState.idle => 'Prem per començar',
             RecorderState.recording => 'Atura i envia',
@@ -563,26 +577,7 @@ class _RecorderPanelState extends State<RecorderPanel> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              wrapColumn(
-                Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 13.75 * qSize),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        widget.questionText,
-                        textAlign: TextAlign.center,
-                        style: nsText(
-                          qSize,
-                          650,
-                          height: 1.25,
-                          tracking: -0.028,
-                        ).copyWith(color: c.ink),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              question!,
               SizedBox(height: gap),
               SizedBox(
                 height: 176,
@@ -655,8 +650,10 @@ class _RecorderPanelState extends State<RecorderPanel> {
                         Text(
                           statusTitle,
                           textAlign: TextAlign.center,
-                          style: nsText(24, 650, height: 1.5)
-                              .copyWith(color: c.ink),
+                          style: nsText(24, 650, height: 1.5).copyWith(
+                            color: c.ink,
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
                         ),
                         if (state == RecorderState.recording)
                           ExcludeSemantics(
@@ -665,6 +662,7 @@ class _RecorderPanelState extends State<RecorderPanel> {
                               textAlign: TextAlign.center,
                               style: nsText(28, 650, height: 1.5).copyWith(
                                 color: c.ink,
+                                leadingDistribution: TextLeadingDistribution.even,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -724,6 +722,64 @@ class _RecorderPanelState extends State<RecorderPanel> {
           },
         ),
       ],
+    );
+  }
+}
+
+class _RecorderQuestion extends StatelessWidget {
+  const _RecorderQuestion({required this.text, required this.size});
+
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = nsText(size, 650, height: 1.25, tracking: -.028).copyWith(
+      color: NsColors.of(context).ink,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    return Center(
+      child: ConstrainedBox(
+        // The design uses 22ch in Inter at the question weight.
+        constraints: BoxConstraints(maxWidth: 14.169 * size),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Match the CSS heading's balanced wrapping while keeping its box.
+            final painter = TextPainter(
+              text: TextSpan(text: text, style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(maxWidth: constraints.maxWidth);
+            final lines = painter.computeLineMetrics().length;
+            var maxWidth = constraints.maxWidth;
+            if (lines > 1 && lines <= 6) {
+              var minWidth = maxWidth / lines;
+              while (maxWidth - minWidth > .5) {
+                final candidate = (minWidth + maxWidth) / 2;
+                painter.layout(maxWidth: candidate);
+                if (painter.computeLineMetrics().length > lines) {
+                  minWidth = candidate;
+                } else {
+                  maxWidth = candidate;
+                }
+              }
+            }
+            painter.dispose();
+            return Semantics(
+              header: true,
+              child: SizedBox(
+                width: constraints.maxWidth,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Text(text, style: style, textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

@@ -26,6 +26,13 @@ Finder _mic(String label) => find.byWidgetPredicate(
       (widget) => widget is NsPressable && widget.label == label,
     );
 
+Finder _liveMessage(String text) => find.ancestor(
+      of: find.text(text),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    );
+
 class _Recorder extends ChangeNotifier implements VoiceRecorder {
   @override
   RecorderState state = RecorderState.idle;
@@ -107,6 +114,7 @@ void main() {
     await tester.tap(_mic('Prem per començar'));
     await tester.pumpAndSettle();
     expect(find.text('No podem sentir-te'), findsOneWidget);
+    expect(_liveMessage('No podem sentir-te'), findsNothing);
     await tester.tap(_mic('Torna a demanar el micròfon'));
     await tester.pump();
     expect(recorder.starts, 2);
@@ -116,13 +124,7 @@ void main() {
     await tester.pump();
     const hint = 'Encara falten 10 segons per poder aturar.';
     expect(find.text(hint), findsOneWidget);
-    final liveMessage = find.ancestor(
-      of: find.text(hint),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.liveRegion == true,
-      ),
-    );
-    expect(liveMessage, findsOneWidget);
+    expect(_liveMessage(hint), findsOneWidget);
 
     recorder.elapsed = const Duration(seconds: 10);
     recorder.show(RecorderState.recording);
@@ -131,10 +133,11 @@ void main() {
     await tester.tap(_mic('Atura i envia'));
     await tester.pumpAndSettle();
     expect(tester.widget<NsPressable>(_mic('S’està processant la resposta')).onPressed, isNull);
+    expect(_liveMessage('S’està processant la resposta'), findsNothing);
 
     recorder.show(RecorderState.failed);
     await tester.pumpAndSettle();
-    expect(find.text('No s’ha pogut enviar la gravació'), findsOneWidget);
+    expect(_liveMessage('No s’ha pogut enviar la gravació'), findsOneWidget);
     await tester.tap(find.text('Torna-ho a provar'));
     await tester.pumpAndSettle();
     expect(recorder.retries, 1);
@@ -144,6 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Transcript>(find.byType(Transcript)).text, 'Em sento bé.');
     expect(find.text(_demoNote), findsNothing);
+    expect(_liveMessage('Resposta enregistrada!'), findsNothing);
     expect(
       tester.widget<NsButton>(
         find.ancestor(of: find.text('Veure les activitats'), matching: find.byType(NsButton)),
@@ -171,6 +175,26 @@ void main() {
     await tester.tap(find.text('Torna-ho a provar'));
     await tester.pumpAndSettle();
     expect(_mic('Prem per començar'), findsOneWidget);
+  });
+
+  testWidgets('a saved silent answer omits the transcript introduction',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      home: Scaffold(
+        body: PatientHomePage(
+          loadQuestion: _question,
+          recorderBuilder: (_, {required isDemo, required oneSession}) =>
+              _Recorder()
+                ..state = RecorderState.done
+                ..transcript = ' ',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Resposta enregistrada!'), findsOneWidget);
+    expect(find.text('Això és el que hem entès:'), findsNothing);
+    expect(find.byType(Transcript), findsNothing);
   });
 
   for (final scale in [1.0, 2.0]) {
