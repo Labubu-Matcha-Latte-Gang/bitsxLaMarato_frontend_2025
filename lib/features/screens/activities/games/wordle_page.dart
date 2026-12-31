@@ -314,7 +314,11 @@ class _WordlePageState extends State<WordlePage> {
         ],
       );
     }
-    final keys = phone ? room.width + 32 : min(room.width, 500.0);
+    // Above a phone the design's keyboard is as wide as the wider of the tiles
+    // and the legend in one row.
+    final keys = phone
+        ? room.width + 32
+        : min(max(grid, _Legend.rowWidth(context)), min(room.width, 500.0));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -330,7 +334,7 @@ class _WordlePageState extends State<WordlePage> {
     final window = MediaQuery.sizeOf(context);
     final guess = row < _guesses.length ? _guesses[row] : null;
     final marks = guess == null ? null : markGuess(guess, _secret ?? '');
-    final active = row == _guesses.length && !_over;
+    final active = row == _guesses.length;
     final text = guess ?? (row == _guesses.length ? _current : '');
     final size = window.width < NsWidth.tablet
         ? (window.height * .026).clamp(16.0, 22.0)
@@ -604,6 +608,23 @@ class _Legend extends StatelessWidget {
 
   final bool intro;
 
+  static const _texts = ['Al seu lloc', 'En un altre lloc', 'No hi és'];
+
+  /// The width of the legend under the grid when it stands in one row.
+  static double rowWidth(BuildContext context) {
+    var width = 2 * 18.0;
+    for (final text in _texts) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: nsText(15, 400, height: 1.5)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      width += 30 + 8 + painter.width;
+      painter.dispose();
+    }
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
@@ -657,33 +678,44 @@ class _Legend extends StatelessWidget {
         );
 
     final items = [
-      item(LetterMark.correct, 'Al seu lloc'),
-      item(LetterMark.present, 'En un altre lloc'),
-      item(LetterMark.absent, 'No hi és'),
+      item(LetterMark.correct, _texts[0]),
+      item(LetterMark.present, _texts[1]),
+      item(LetterMark.absent, _texts[2]),
     ];
-    if (column) {
-      return IntrinsicWidth(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, one) in items.indexed) ...[
-              if (i > 0) const SizedBox(height: 14),
-              one,
-            ],
-          ],
-        ),
+    if (!intro) {
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: small ? 10 : 18,
+        runSpacing: small ? 4 : 6,
+        children: items,
       );
     }
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: short
-          ? 10
-          : small
-              ? 10
-              : 18,
-      runSpacing: small ? 4 : 6,
-      children: items,
+    // The intro keeps the legend's 14 px above it. On a short phone the three
+    // share one row and their names wrap.
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: column
+          ? IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, one) in items.indexed) ...[
+                    if (i > 0) const SizedBox(height: 14),
+                    one,
+                  ],
+                ],
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final (i, one) in items.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Flexible(child: one),
+                ],
+              ],
+            ),
     );
   }
 }

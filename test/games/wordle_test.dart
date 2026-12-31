@@ -401,6 +401,16 @@ void main() {
     });
   }
 
+  testWidgets('from 600 to 899 px the keyboard is as wide as the legend',
+      (tester) async {
+    await _show(tester, size: const Size(768, 1024));
+    await _begin(tester);
+    final width =
+        tester.getTopRight(_key('P')).dx - tester.getTopLeft(_key('Q')).dx;
+    // The design measures 384.
+    expect(width, closeTo(384, 4));
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('introduction, game and result fit at text scale $scale',
         (tester) async {
