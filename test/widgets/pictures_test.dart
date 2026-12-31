@@ -9,8 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-List<File> _files() =>
-    Directory('assets/cards').listSync().whereType<File>().toList();
+List<File> _files([String folder = 'assets/cards']) =>
+    Directory(folder).listSync().whereType<File>().toList();
+
+const _small = 'assets/cards/small';
 
 Widget _app(Widget child, {bool dark = true, bool calm = true}) => MaterialApp(
       theme: nsTheme(dark ? Brightness.dark : Brightness.light),
@@ -23,30 +25,64 @@ Widget _app(Widget child, {bool dark = true, bool calm = true}) => MaterialApp(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('every card name has a file and every file has a name', () {
-    expect(
-      _files().map((f) => f.uri.pathSegments.last).toSet(),
-      {...cardNames.keys, ...cardBacks}.map((n) => '$n.webp').toSet(),
-    );
+  test('every card name has both files and every file has a name', () {
+    final names =
+        {...cardNames.keys, ...cardBacks}.map((n) => '$n.webp').toSet();
+    for (final folder in ['assets/cards', _small]) {
+      expect(_files(folder).map((f) => f.uri.pathSegments.last).toSet(), names,
+          reason: folder);
+    }
   });
 
-  test('the cards weigh under 2.5 MB together', () {
-    final total = _files().fold(0, (sum, f) => sum + f.lengthSync());
-    expect(total, lessThan(2500000));
+  test('both sets weigh under 2.7 MB together', () {
+    final total = [..._files(), ..._files(_small)]
+        .fold(0, (sum, f) => sum + f.lengthSync());
+    expect(total, lessThan(2700000));
   });
 
-  testWidgets('every card is bundled and fits 472 x 648', (tester) async {
+  test('up to 130 device pixels a card takes the small set', () {
+    expect(cardAsset('leon', 130), 'assets/cards/small/leon.webp');
+    expect(cardAsset('leon', 131), 'assets/cards/leon.webp');
+  });
+
+  testWidgets('every card is bundled in both sizes', (tester) async {
     await tester.runAsync(() async {
       for (final name in {...cardNames.keys, ...cardBacks}) {
-        final data = await rootBundle.load(cardAsset(name));
-        final codec =
-            await ui.instantiateImageCodec(data.buffer.asUint8List());
-        final image = (await codec.getNextFrame()).image;
-        expect(image.width, inInclusiveRange(454, 472), reason: name);
-        expect(image.height, inInclusiveRange(647, 648), reason: name);
-        image.dispose();
+        for (final (pixels, width, height) in [
+          (472.0, 472, 648),
+          (100.0, 118, 162),
+        ]) {
+          final data = await rootBundle.load(cardAsset(name, pixels));
+          final codec =
+              await ui.instantiateImageCodec(data.buffer.asUint8List());
+          final image = (await codec.getNextFrame()).image;
+          // Some originals are a little narrower than the others.
+          expect(image.width, inInclusiveRange(width - 18, width),
+              reason: name);
+          expect(image.height, inInclusiveRange(height - 1, height),
+              reason: name);
+          image.dispose();
+        }
       }
     });
+  });
+
+  testWidgets('the fan draws the set that fits the pixel ratio',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    for (final (ratio, folder) in [(1.0, _small), (2.0, 'assets/cards')]) {
+      tester.view.devicePixelRatio = ratio;
+      await tester.pumpWidget(MaterialApp(
+        theme: nsTheme(Brightness.dark),
+        home: const Center(
+            child: CardFan(cards: ['leon', 'loro', 'vaca'], width: 100)),
+      ));
+      await tester.pumpAndSettle();
+      expect(
+          (tester.widget<Image>(find.byType(Image).first).image as AssetImage)
+              .assetName,
+          '$folder/leon.webp');
+    }
   });
 
   for (final dark in [true, false]) {

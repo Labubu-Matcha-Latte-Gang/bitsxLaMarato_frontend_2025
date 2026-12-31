@@ -95,6 +95,7 @@ flutter:
     - assets/logos/
     - assets/icons/
     - assets/cards/
+    - assets/cards/small/
     - lib/features/screens/activities/dictionary/words_sorted.json
     - lib/features/screens/activities/dictionary/easy_words.json
     - lib/features/screens/activities/cardsMemory/historic/

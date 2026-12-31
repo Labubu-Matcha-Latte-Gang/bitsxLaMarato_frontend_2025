@@ -208,6 +208,7 @@ class _MemoryPageState extends State<MemoryPage> {
         max(least, min(room.width, min(byHeight, exact).floorToDouble()));
     final cardWidth = (width - (columns - 1) * gap) / columns;
     final cardHeight = cardWidth * 412 / 300;
+    final pixels = cardWidth * MediaQuery.devicePixelRatioOf(context);
 
     return Center(
       child: SizedBox(
@@ -225,7 +226,7 @@ class _MemoryPageState extends State<MemoryPage> {
                     SizedBox(
                       width: cardWidth,
                       height: cardHeight,
-                      child: _card(context, row * columns + col),
+                      child: _card(context, row * columns + col, pixels),
                     ),
                   ],
                 ],
@@ -237,7 +238,7 @@ class _MemoryPageState extends State<MemoryPage> {
     );
   }
 
-  Widget _card(BuildContext context, int i) {
+  Widget _card(BuildContext context, int i, double pixels) {
     final found = _done.contains(i);
     final up = found || _open.contains(i);
     final name = cardNames[_deck[i]]!;
@@ -276,7 +277,8 @@ class _MemoryPageState extends State<MemoryPage> {
             tween: Tween(end: up ? 1 : 0),
             duration: still ? Duration.zero : NsDuration.cardTurn,
             curve: NsCurve.turn,
-            builder: (context, turn, _) => _turned(context, i, turn, found),
+            builder: (context, turn, _) =>
+                _turned(context, i, turn, found, pixels),
           ),
         ),
       ),
@@ -286,7 +288,8 @@ class _MemoryPageState extends State<MemoryPage> {
   static const _radius = 8.0;
 
   // [turn] goes from the back (0) to the face (1); past half the face shows.
-  Widget _turned(BuildContext context, int i, double turn, bool found) {
+  Widget _turned(
+      BuildContext context, int i, double turn, bool found, double pixels) {
     final c = NsColors.of(context);
     final front = turn > .5;
     return Transform(
@@ -309,7 +312,7 @@ class _MemoryPageState extends State<MemoryPage> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(_radius),
                 child: Image.asset(
-                  cardAsset(front ? _deck[i] : widget.set.back),
+                  cardAsset(front ? _deck[i] : widget.set.back, pixels),
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.medium,
                   excludeFromSemantics: true,

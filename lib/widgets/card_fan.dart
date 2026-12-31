@@ -41,8 +41,11 @@ const cardNames = <String, String>{
 /// The card backs: monuments and animals.
 const cardBacks = <String>{'reverso', 'reverso-animales'};
 
-/// Asset of a card face of [cardNames] or a back of [cardBacks].
-String cardAsset(String name) => 'assets/cards/$name.webp';
+/// Asset of a card face of [cardNames] or a back of [cardBacks] that is drawn
+/// [pixels] device pixels wide. A small card takes the 118 x 162 set: the
+/// 472 x 648 one, shrunk that far, looks grainy.
+String cardAsset(String name, double pixels) =>
+    'assets/cards/${pixels <= 130 ? 'small/' : ''}$name.webp';
 
 /// Three cards spread like a hand, the middle one on top and raised. Silent for
 /// screen readers. The design's 10 px above and below are the caller's.
@@ -101,6 +104,7 @@ class CardSpread extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final height = width * 412 / 300;
+    final pixels = width * MediaQuery.devicePixelRatioOf(context);
     return ExcludeSemantics(
       child: SizedBox(
         width: 3 * (width - 2 * overlap),
@@ -126,7 +130,7 @@ class CardSpread extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(radius),
                         child: Image.asset(
-                          cardAsset(cards[i]),
+                          cardAsset(cards[i], pixels),
                           fit: BoxFit.cover,
                           filterQuality: FilterQuality.medium,
                           excludeFromSemantics: true,
