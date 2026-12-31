@@ -30,6 +30,30 @@ module.exports = [
     themes: ['dark', 'light'],
     languages: ['ca'],
   },
+  // The other places of the landing, the four steps and the three dialogs.
+  ...(() => {
+    const tab = (name) => ({ action: 'click', role: 'tab', name });
+    const click = (name) => ({ action: 'click', role: 'button', name });
+    return [
+      ['landing/parla', 'parla', []],
+      ['landing/com', 'com', []],
+      ['landing/com/juga', 'com', [tab('Juga')]],
+      ['landing/com/diari', 'com', [tab('Ho explica al diari')]],
+      ['landing/com/canvi', 'com', [tab('El metge veu el canvi')]],
+      ['landing/equip', 'equip', []],
+      ['landing/metrics', 'parla', [click('Veure les nou mètriques')]],
+      ['landing/technologies', 'equip', [click('Tecnologies utilitzades')]],
+      ['landing/member', 'equip', [click(/Oriol Orbea/)]],
+    ].map(([name, section, steps]) => ({
+      name,
+      app: `/${section}`,
+      role: null,
+      design: `landing/${section}`,
+      steps,
+      themes: ['dark', 'light'],
+      languages: ['ca'],
+    }));
+  })(),
   {
     name: 'auth',
     app: '/auth',
