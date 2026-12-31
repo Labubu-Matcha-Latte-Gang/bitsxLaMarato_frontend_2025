@@ -16,11 +16,13 @@ class EntryButtons extends StatelessWidget {
     required this.place,
     required this.onPatient,
     required this.onDoctor,
+    this.patientKey,
   });
 
   final String lang;
   final NsEntryPlace place;
   final VoidCallback onPatient, onDoctor;
+  final Key? patientKey;
 
   static double gap(Size size) => size.shortNarrow
       ? 8.0
@@ -40,6 +42,7 @@ class EntryButtons extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final patient = NsEntryButton(
       landingText('ctaPatient', lang),
+      key: patientKey,
       place: place,
       icon: NsIcon.mic,
       onPressed: onPatient,

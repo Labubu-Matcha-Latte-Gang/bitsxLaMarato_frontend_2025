@@ -10,6 +10,7 @@ import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/icons.dart';
+import '../thread_painter.dart';
 import 'entrance.dart';
 import 'entry_buttons.dart';
 import 'landing_text.dart';
@@ -25,6 +26,15 @@ const teamMembers = <TeamMember>[
   (key: 'kaleb', linkedin: 'kaleb-grove', github: 'kalebgrove'),
 ];
 
+/// The diameter of a portrait.
+double teamPictureSize(Size window) => window.shortNarrow
+    ? 56
+    : window.shortWide
+        ? 76
+        : window.narrow
+            ? 72
+            : 96;
+
 /// The faces come in from right to left.
 const _delays = [420, 320, 200, 100];
 
@@ -33,6 +43,7 @@ class TeamPlace extends StatelessWidget {
     super.key,
     required this.lang,
     required this.heading,
+    required this.thread,
     required this.onMember,
     required this.onPatient,
     required this.onDoctor,
@@ -42,6 +53,7 @@ class TeamPlace extends StatelessWidget {
 
   final String lang;
   final FocusNode heading;
+  final ThreadKeys thread;
   final ValueChanged<TeamMember> onMember;
   final VoidCallback onPatient, onDoctor, onTechnologies, onSignIn;
 
@@ -60,10 +72,12 @@ class TeamPlace extends StatelessWidget {
             ? 12.0
             : 22.0;
     final faces = Column(
+      key: thread.faces,
       children: [
         for (var row = 0; row * columns < teamMembers.length; row++) ...[
           if (row > 0) SizedBox(height: rowGap),
           Row(
+            key: thread.faceRows[row],
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var i = row * columns; i < (row + 1) * columns; i++) ...[
@@ -77,6 +91,8 @@ class TeamPlace extends StatelessWidget {
     );
 
     final entry = EntryButtons(
+      key: thread.end,
+      patientKey: thread.endFirst,
       lang: lang,
       place: NsEntryPlace.team,
       onPatient: onPatient,
@@ -269,13 +285,7 @@ class _Face extends StatelessWidget {
     final c = NsColors.of(context);
     final size = MediaQuery.sizeOf(context);
     final compact = size.shortNarrow;
-    final picture = compact
-        ? 56.0
-        : size.shortWide
-            ? 76.0
-            : size.narrow
-                ? 72.0
-                : 96.0;
+    final picture = teamPictureSize(size);
     // The ring: a gap of the ground's colour, then the accent.
     final (gap, ring) = compact ? (4.0, 6.0) : (6.0, 9.0);
     final still = calm(context);

@@ -19,6 +19,8 @@ import 'places/landing_text.dart';
 import 'places/speech_place.dart';
 import 'places/start_place.dart';
 import 'places/team_place.dart';
+import 'thread_painter.dart';
+import 'thread_path.dart';
 
 /// The addresses of the five places.
 const landingPaths = ['/', '/boira', '/parla', '/com', '/equip'];
@@ -32,12 +34,16 @@ class LandingScreen extends StatefulWidget {
   State<LandingScreen> createState() => _LandingScreenState();
 }
 
-class _LandingScreenState extends State<LandingScreen> {
+class _LandingScreenState extends State<LandingScreen>
+    with SingleTickerProviderStateMixin {
   late final _scroll = LandingScroll(heights: () => _layout?.sublist(1) ?? []);
   final _places = List.generate(5, (_) => GlobalKey());
   final _contents = List.generate(5, (_) => GlobalKey());
   final _headings = List.generate(5, (_) => FocusNode());
   final _view = GlobalKey();
+  final _page = GlobalKey();
+  final _keys = ThreadKeys();
+  late final _thread = LandingThread(this);
 
   late int _at = widget.initialPlace;
   bool _moving = false, _tight = false;
@@ -60,6 +66,7 @@ class _LandingScreenState extends State<LandingScreen> {
   @override
   void dispose() {
     _scroll.dispose();
+    _thread.dispose();
     for (final node in _headings) {
       node.dispose();
     }
@@ -84,6 +91,7 @@ class _LandingScreenState extends State<LandingScreen> {
       _measureLater();
       return;
     }
+    _weave();
     final position = _scroll.controller.position;
     final layout = [
       position.viewportDimension,
@@ -91,13 +99,48 @@ class _LandingScreenState extends State<LandingScreen> {
         (key.currentContext?.findRenderObject() as RenderBox?)?.size.height ??
             0,
     ];
-    if (_same(layout, _layout)) return;
+    if (_same(layout, _layout)) {
+      _thread.follow(position.pixels, calm: _scroll.isCalm);
+      return;
+    }
     final first = _layout == null;
     _layout = layout;
     final (lo, hi) = _scroll.ranges[first ? widget.initialPlace : _at];
     _scroll.controller.jumpTo((lo + (first ? 0 : _inside).clamp(0, hi - lo))
         .clamp(0, position.maxScrollExtent));
     _onScroll();
+  }
+
+  /// Finds the boxes the thread runs along and lays it through them.
+  void _weave() {
+    final page = _page.currentContext?.findRenderObject() as RenderBox?;
+    if (page == null || !page.hasSize) return;
+    final window = MediaQuery.sizeOf(context);
+    Rect? box(GlobalKey key) => layoutRect(key, page);
+    final voice = box(_keys.voice), fog = box(_keys.fogBar);
+    final nodes = box(_keys.nodes), faces = box(_keys.faces);
+    final end = box(_keys.end), first = box(_keys.endFirst);
+    final words = _keys.words.map(box).nonNulls.toList();
+    final tops = _places.map((key) => box(key)?.top).nonNulls.toList();
+    if (tops.length != _places.length) return;
+    final runs = [
+      if (voice != null) ThreadRun(ThreadKind.voice, 0, voice),
+      if (fog != null) ThreadRun(ThreadKind.flat, 1, fog),
+      if (words.isNotEmpty)
+        ThreadRun(ThreadKind.words, 2, words.first,
+            parts: words,
+            hesitation: speechWords.indexWhere((word) => word.$2 == 'pau')),
+      if (nodes != null) ThreadRun(ThreadKind.nodes, 3, nodes),
+      if (faces != null)
+        ThreadRun(ThreadKind.faces, 4, faces, parts: [
+          for (final row in _keys.faceRows.map(box).nonNulls)
+            Rect.fromLTWH(
+                row.left, row.top, row.width, teamPictureSize(window)),
+        ]),
+      if (end != null && first != null)
+        ThreadRun(ThreadKind.end, 4, end, parts: [first]),
+    ];
+    _thread.lay(runs, tops, page.size.width, page.size.height);
   }
 
   static bool _same(List<double> a, List<double>? b) {
@@ -112,6 +155,7 @@ class _LandingScreenState extends State<LandingScreen> {
     // Not before the first jump: it would overwrite the address it came with.
     if (_layout == null) return;
     final position = _scroll.controller.position;
+    _thread.follow(position.pixels, calm: _scroll.isCalm);
     final pixels = position.pixels, window = position.viewportDimension;
     final ranges = _scroll.ranges;
     final heights = _scroll.heights();
@@ -183,20 +227,23 @@ class _LandingScreenState extends State<LandingScreen> {
         0 => StartPlace(
             lang: lang,
             heading: _headings[0],
+            thread: _keys,
             onPatient: () => _enterDemo('patient'),
             onDoctor: () => _enterDemo('doctor'),
           ),
-        1 => FogPlace(lang: lang, heading: _headings[1]),
+        1 => FogPlace(lang: lang, heading: _headings[1], thread: _keys),
         // The dialogs open with the screen's theme, not the royal one.
         2 => SpeechPlace(
             lang: lang,
             heading: _headings[2],
+            thread: _keys,
             onMore: () => showMetricsDialog(context, lang),
           ),
-        3 => HowPlace(lang: lang, heading: _headings[3]),
+        3 => HowPlace(lang: lang, heading: _headings[3], thread: _keys),
         _ => TeamPlace(
             lang: lang,
             heading: _headings[4],
+            thread: _keys,
             onMember: (member) => showMemberDialog(context, member, lang),
             onPatient: () => _enterDemo('patient'),
             onDoctor: () => _enterDemo('doctor'),
@@ -209,26 +256,45 @@ class _LandingScreenState extends State<LandingScreen> {
     Widget place(BuildContext context) {
       final c = NsColors.of(context);
       final ground = [c.bg, c.place2, c.royal, c.place4, c.place5][i];
-      return ConstrainedBox(
-        key: _places[i],
-        constraints: BoxConstraints(minHeight: window),
-        child: ColoredBox(
-          color: ground,
-          child: Padding(
-            padding: landingPlacePadding(size, tight: _tight),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KeyedSubtree(
-                  key: _contents[i],
-                  child: Entrance(
-                    shown: _reached.contains(i),
-                    child: _content(i, lang),
+      // The layers let the thread move without the content being drawn
+      // again, and the page scroll without either.
+      return RepaintBoundary(
+        child: ConstrainedBox(
+          key: _places[i],
+          constraints: BoxConstraints(minHeight: window),
+          child: ColoredBox(
+            color: ground,
+            child: CustomPaint(
+              painter: ThreadPainter(_thread, i, c.accent),
+              child: RepaintBoundary(
+                child: Padding(
+                  padding: landingPlacePadding(size, tight: _tight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      KeyedSubtree(
+                        key: _contents[i],
+                        // A content that grows moves what is around it.
+                        child:
+                            NotificationListener<SizeChangedLayoutNotification>(
+                          onNotification: (_) {
+                            _measureLater();
+                            return true;
+                          },
+                          child: SizeChangedLayoutNotifier(
+                            child: Entrance(
+                              shown: _reached.contains(i),
+                              child: _content(i, lang),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -293,6 +359,7 @@ class _LandingScreenState extends State<LandingScreen> {
                 physics: LandingPhysics(_scroll,
                     parent: const ClampingScrollPhysics()),
                 child: Column(
+                  key: _page,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var i = 0; i < landingPaths.length; i++)

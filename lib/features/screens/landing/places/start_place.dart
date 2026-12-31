@@ -8,6 +8,7 @@ import '../../../../l10n/landing_strings.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
+import '../thread_painter.dart';
 import 'entrance.dart';
 import 'entry_buttons.dart';
 import 'landing_text.dart';
@@ -17,12 +18,14 @@ class StartPlace extends StatelessWidget {
     super.key,
     required this.lang,
     required this.heading,
+    required this.thread,
     required this.onPatient,
     required this.onDoctor,
   });
 
   final String lang;
   final FocusNode heading;
+  final ThreadKeys thread;
   final VoidCallback onPatient, onDoctor;
 
   @override
@@ -91,6 +94,7 @@ class StartPlace extends StatelessWidget {
               line('heroA', 0),
               // The voice runs through here, with a pause in the middle.
               SizedBox(
+                key: thread.voice,
                 height: slot,
                 width: double.infinity,
                 child: ExcludeSemantics(

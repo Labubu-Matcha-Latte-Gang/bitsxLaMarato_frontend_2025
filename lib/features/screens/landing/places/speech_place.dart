@@ -8,6 +8,7 @@ import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/chips.dart';
 import '../../../../widgets/icons.dart';
+import '../thread_painter.dart';
 import 'entrance.dart';
 import 'landing_text.dart';
 
@@ -36,11 +37,13 @@ class SpeechPlace extends StatefulWidget {
     super.key,
     required this.lang,
     required this.heading,
+    required this.thread,
     required this.onMore,
   });
 
   final String lang;
   final FocusNode heading;
+  final ThreadKeys thread;
   final VoidCallback onMore;
 
   @override
@@ -150,7 +153,7 @@ class _SpeechPlaceState extends State<SpeechPlace> {
           ),
         ),
         SizedBox(height: top),
-        _Sentence(metric: _metric),
+        _Sentence(metric: _metric, keys: widget.thread.words),
         SizedBox(height: bottom),
         Reveal(
           delay: 1100,
@@ -216,9 +219,12 @@ class _SpeechPlaceState extends State<SpeechPlace> {
 /// The sentence, word by word as it was spoken, with the chosen metric's words
 /// marked.
 class _Sentence extends StatelessWidget {
-  const _Sentence({required this.metric});
+  const _Sentence({required this.metric, required this.keys});
 
   final String metric;
+
+  /// One for each word.
+  final List<GlobalKey> keys;
 
   @override
   Widget build(BuildContext context) {
@@ -233,7 +239,7 @@ class _Sentence extends StatelessWidget {
     final all = metric == 'syn';
     var spoken = 300.0;
     final words = <Widget>[];
-    for (final (word, kind) in speechWords) {
+    for (final (i, (word, kind)) in speechWords.indexed) {
       final delay = spoken.round();
       spoken += kind == 'pau' ? 500 : 55;
       final on = !all && kind == metric;
@@ -244,6 +250,7 @@ class _Sentence extends StatelessWidget {
           child: child,
         ),
         child: Padding(
+          key: keys[i],
           padding: EdgeInsets.only(top: .14 * em, bottom: .34 * em),
           child: Row(
             mainAxisSize: MainAxisSize.min,

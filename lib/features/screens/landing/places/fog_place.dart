@@ -6,15 +6,21 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/landing_strings.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../thread_painter.dart';
 import 'entrance.dart';
 import 'landing_text.dart';
 import 'people_figure.dart';
 
 class FogPlace extends StatelessWidget {
-  const FogPlace({super.key, required this.lang, required this.heading});
+  const FogPlace(
+      {super.key,
+      required this.lang,
+      required this.heading,
+      required this.thread});
 
   final String lang;
   final FocusNode heading;
+  final ThreadKeys thread;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +75,7 @@ class FogPlace extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // The thread runs flat through here.
-        const SizedBox(height: 6),
+        SizedBox(key: thread.fogBar, height: 6),
         if (!size.narrow)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

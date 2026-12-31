@@ -12,6 +12,7 @@ import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/transcript.dart';
 import '../../../../widgets/week_chart.dart';
+import '../thread_painter.dart';
 import 'entrance.dart';
 import 'landing_text.dart';
 
@@ -39,10 +40,15 @@ const _weeks = [
 const _cards = ['leon', 'loro', 'leon', 'aguila'];
 
 class HowPlace extends StatefulWidget {
-  const HowPlace({super.key, required this.lang, required this.heading});
+  const HowPlace(
+      {super.key,
+      required this.lang,
+      required this.heading,
+      required this.thread});
 
   final String lang;
   final FocusNode heading;
+  final ThreadKeys thread;
 
   @override
   State<HowPlace> createState() => _HowPlaceState();
@@ -98,6 +104,7 @@ class _HowPlaceState extends State<HowPlace> {
                     ? 24
                     : (size.height * .05).clamp(20.0, 56.0)),
         Semantics(
+          key: widget.thread.nodes,
           container: true,
           explicitChildNodes: true,
           label: landingText('howTitle', lang),
