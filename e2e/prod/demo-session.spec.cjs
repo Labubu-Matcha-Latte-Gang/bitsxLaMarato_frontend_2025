@@ -105,15 +105,26 @@ for (const [role, button, home] of [
   ['patient', 'Demo pacient', '#/patient'],
   ['doctor', 'Demo doctor', '#/doctor'],
 ]) {
-  test(`the landing's ${role} button starts the demo, calling no API`, async ({ page, context }) => {
-    const { outside, api } = await watch(context);
-    await page.goto('/');
-    await ready(page);
-    await semantics(page);
-    await page.locator('flt-semantics-host').getByRole('button', { name: button }).click();
-    await expect.poll(() => new URL(page.url()).hash).toBe(home);
-    expectCleanStorage(await readStorage(page), [['ns.demo', role]]);
-    expect(outside).toEqual([]);
-    expect(api).toEqual([]);
-  });
+  // The landing offers each role twice: on its first place and under the team.
+  for (const [place, path, nth] of [
+    ['start', '/', 0],
+    ['team', '/#/equip', 1],
+  ]) {
+    test(`the landing's ${role} button on the ${place} place starts the demo, calling no API`, async ({ page, context }) => {
+      const { outside, api } = await watch(context);
+      await page.goto(path);
+      await ready(page);
+      await semantics(page);
+      const buttons = page.locator('flt-semantics-host').getByRole('button', { name: button });
+      await expect(buttons).toHaveCount(2);
+      // In page order, and the one of this place is the one in the window.
+      await expect(buttons.nth(nth)).toBeInViewport();
+      await expect(buttons.nth(1 - nth)).not.toBeInViewport();
+      await buttons.nth(nth).click();
+      await expect.poll(() => new URL(page.url()).hash).toBe(home);
+      expectCleanStorage(await readStorage(page), [['ns.demo', role]]);
+      expect(outside).toEqual([]);
+      expect(api).toEqual([]);
+    });
+  }
 }

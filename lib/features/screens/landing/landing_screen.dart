@@ -4,7 +4,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_state.dart';
-import '../../../l10n/landing_strings.dart';
 import '../../../services/demo_mode.dart';
 import '../../../theme/theme.dart';
 import '../../../theme/tokens.dart';
@@ -15,7 +14,6 @@ import 'landing_scroll.dart';
 import 'places/entrance.dart';
 import 'places/fog_place.dart';
 import 'places/how_place.dart';
-import 'places/landing_text.dart';
 import 'places/speech_place.dart';
 import 'places/start_place.dart';
 import 'places/team_place.dart';
