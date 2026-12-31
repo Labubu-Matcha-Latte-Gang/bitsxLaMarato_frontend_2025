@@ -1,0 +1,251 @@
+import 'dart:async';
+
+import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/doctor_page.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/widgets/patient_row.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/widgets/sparkline.dart';
+import 'package:bitsxlamarato_frontend_2025/routing/patient_key.dart';
+import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/patient_repository.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/chips.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/doctor.dart';
+import '../helpers/sizes.dart';
+
+final _now = DateTime(2025, 12, 22, 12);
+
+Map<String, dynamic> _score(int daysAgo, double score) => {
+      'activity_title': 'Memory Animals',
+      'completed_at':
+          _now.subtract(Duration(days: daysAgo)).toUtc().toIso8601String(),
+      'score': score,
+      'seconds_to_finish': 60,
+    };
+
+/// One score in each of the windows [from] days ago and younger.
+Map<String, dynamic> _weeks(List<double> scores, {int from = 0}) => {
+      'scores': [
+        for (final (i, score) in scores.indexed)
+          _score(from + 7 * (scores.length - 1 - i), score),
+      ],
+    };
+
+const _people = {
+  'stable': ('Anna', 'Estable'),
+  'falling': ('Berta', 'Baixada'),
+  'idle': ('Carles', 'Absent'),
+  'new': ('Dídac', 'Nou'),
+  'other': ('Gal·la', 'Forana'),
+};
+
+FakeBackend _backend([List<String>? mine]) => FakeBackend(
+      people: Map.of(_people),
+      mine: mine ?? ['stable', 'falling', 'idle', 'new'],
+      activity: {
+        'stable': _weeks([7, 7, 7, 7, 7]),
+        'falling': _weeks([9, 9, 9, 8, 8]),
+        'idle': _weeks([8, 8], from: 12),
+      },
+    );
+
+void main() {
+  late PatientRepository repository;
+
+  setUp(() async {
+    await signInDoctor();
+    repository = PatientRepository();
+  });
+
+  tearDown(() async {
+    repository.dispose();
+    await signOut();
+  });
+
+  Widget page() => DoctorPage(repository: repository, now: () => _now);
+
+  /// Lets requests, the 300 ms of the search and the animations finish.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> open(WidgetTester tester,
+      {Size size = const Size(1440, 900)}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      navigatorKey: NavigationService.navigatorKey,
+      onGenerateRoute: (settings) => MaterialPageRoute(
+        settings: settings,
+        builder: (_) => settings.name == '/'
+            ? page()
+            : Text('${settings.name} ${settings.arguments}'),
+      ),
+    ));
+    await settle(tester);
+  }
+
+  Finder button(String label) => find.byWidgetPredicate((w) =>
+      w is NsButton && (w.semanticLabel ?? w.label) == label);
+
+  Finder chip(String label) =>
+      find.byWidgetPredicate((w) => w is NsChip && w.label == label);
+
+  List<String> names(WidgetTester tester) => [
+        for (final row in tester.widgetList<PatientRow>(find.byType(PatientRow)))
+          row.entry.profile.name,
+      ];
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  }
+
+  testWidgets('flagged first, then the order of the list, with reasons',
+      (tester) async {
+    _backend();
+    await open(tester);
+    expect(names(tester), ['Berta', 'Carles', 'Anna', 'Dídac']);
+    expect(chip('Tots (4)'), findsOneWidget);
+    expect(chip('Per revisar (2)'), findsOneWidget);
+    expect(find.text('Baixa 10 punts en 4 setmanes'), findsOneWidget);
+    expect(find.text('Fa 12 dies sense activitat'), findsOneWidget);
+    expect(find.text('Res a destacar'), findsOneWidget);
+    expect(find.text('Espai del metge, Laia Prova'), findsOneWidget);
+    expect(find.textContaining('ha baixat 5 punts o més en 4 setmanes, o que fa 7 dies'),
+        findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a patient without data is not flagged', (tester) async {
+    _backend(['new']);
+    await open(tester);
+    expect(find.text('Encara sense dades'), findsOneWidget);
+    expect(find.text('Sense puntuacions'), findsOneWidget);
+    expect(find.textContaining('Sense respostes'), findsOneWidget);
+    expect(find.textContaining('—'), findsOneWidget);
+    expect(find.byType(Sparkline), findsNothing);
+    expect(chip('Per revisar (0)'), findsOneWidget);
+
+    await tester.tap(chip('Per revisar (0)'));
+    await settle(tester);
+    expect(find.byType(PatientRow), findsNothing);
+    expect(find.text('Cap pacient per revisar'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the filter keeps only the flagged', (tester) async {
+    _backend();
+    await open(tester);
+    await tester.tap(chip('Per revisar (2)'));
+    await settle(tester);
+    expect(names(tester), ['Berta', 'Carles']);
+    await close(tester);
+  });
+
+  testWidgets('a row opens by its name and keyboard, without the email',
+      (tester) async {
+    _backend(['stable']);
+    await open(tester);
+    expect(find.textContaining('@'), findsNothing);
+    // The link takes the focus after the search field and the two chips.
+    final name = tester.element(find.text('Anna Estable'));
+    Focus.of(name).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    final email = 'stable@exemple.test';
+    expect(find.text('/doctor/patient?p=${patientKey(email)} $email'),
+        findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a tap on the row opens it, one on the checkbox does not',
+      (tester) async {
+    _backend(['stable']);
+    await open(tester);
+    await tester.tap(find.byType(Checkbox));
+    await settle(tester);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    expect(find.byType(PatientRow), findsOneWidget);
+    await tester.tap(find.text('Res a destacar'));
+    await settle(tester);
+    expect(find.textContaining('/doctor/patient?p='), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('texts for screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    _backend(['falling']);
+    await open(tester);
+    for (final label in [
+      'Selecciona Berta Baixada per comparar',
+      'Desvincula Berta Baixada',
+      'Puntuació global: 80, −10 punts en 4 setmanes',
+      'Darrera sessió: Avui, 12:00',
+      'Regularitat: 2 de 14 dies',
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+    }
+    expect(find.bySemanticsLabel('Berta Baixada'), findsOneWidget);
+    semantics.dispose();
+    await close(tester);
+  });
+
+  testWidgets('loading, failure and retry', (tester) async {
+    final api = _backend()..statuses['/mine'] = 500;
+    final gate = api.gates['/mine'] = Completer<void>();
+    await open(tester);
+    expect(find.text('S’estan carregant els pacients…'), findsOneWidget);
+    gate.complete();
+    await settle(tester);
+    expect(find.text('No s’han pogut carregar els pacients'), findsOneWidget);
+    api.statuses.clear();
+    await tester.tap(button('Torna-ho a provar'));
+    await settle(tester);
+    expect(find.byType(PatientRow), findsNWidgets(4));
+    await close(tester);
+  });
+
+  testWidgets('one patient without data after an error', (tester) async {
+    final api = FakeBackend(people: Map.of(_people), mine: ['stable', 'new'])
+      ..statuses['stable@exemple.test'] = 500;
+    await open(tester);
+    const message = 'No s’han pogut carregar les dades d’aquest pacient.';
+    expect(find.text(message), findsOneWidget);
+    api.statuses.clear();
+    await tester.tap(button('Torna-ho a provar: Anna Estable'));
+    await settle(tester);
+    expect(find.text(message), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('every size, with rows and empty', (tester) async {
+    for (final mine in [
+      ['stable', 'falling', 'idle', 'new'],
+      <String>[],
+    ]) {
+      _backend(mine);
+      await pumpAtSizes(tester, page, act: () => settle(tester));
+    }
+    await close(tester);
+  });
+
+  testWidgets('rows fit narrow phones and the widths between', (tester) async {
+    _backend();
+    for (final width in [320.0, 374.0, 375.0, 599.0, 600.0, 1079.0, 1080.0]) {
+      await open(tester, size: Size(width, 800));
+      expect(tester.takeException(), isNull, reason: '$width');
+      await tester.pumpWidget(const SizedBox());
+    }
+    await close(tester);
+  });
+
+}

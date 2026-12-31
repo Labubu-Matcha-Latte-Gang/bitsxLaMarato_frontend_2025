@@ -12,7 +12,7 @@ import '../features/screens/activities/games/sudoku_page.dart';
 import '../features/screens/activities/games/wordle_page.dart';
 import '../features/screens/activities/recommended_page.dart';
 import '../features/screens/auth/auth_page.dart';
-import '../features/screens/doctor/doctor_home_page.dart';
+import '../features/screens/doctor/doctor_page.dart';
 import '../features/screens/doctor/doctor_patient_detail_page.dart';
 import '../features/screens/landing/landing_page.dart';
 import '../features/screens/patient/diary_page.dart';
@@ -285,7 +285,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
         currentRoute: uri.path,
         child: const QrPage(),
       ),
-    '/doctor' => DoctorHomePage(initialDarkMode: dark),
+    '/doctor' => const DoctorPage(),
     '/doctor/patient' => DoctorPatientDetailPage(
         patientEmail: arguments is String ? arguments : '',
         initialDarkMode: dark,
