@@ -361,7 +361,8 @@ void main() {
     await _guess(tester, 'PORTA');
     await tester.tap(_restart);
     await _result(tester);
-    expect(find.text('Has guanyat!'), findsNothing);
+    // Neither the win nor a result of the empty new game.
+    expect(find.text('Accepta'), findsNothing);
   });
 
   testWidgets('the tiles are at least as large as measured', (tester) async {
