@@ -68,6 +68,10 @@ double spokenSentenceSize(Size s) {
   return _clamp(28, 16 + _vw(s, 3.1), 58);
 }
 
+/// What was said, inside a step of the landing.
+double stepTranscriptSize(Size s) =>
+    _shortNarrow(s) ? 17 : _clamp(18, 16 + _vw(s, .8), 26);
+
 double authTitleSize(Size s) => _clamp(32, 24 + _vw(s, 2), 44);
 
 /// Patient page title and greeting.

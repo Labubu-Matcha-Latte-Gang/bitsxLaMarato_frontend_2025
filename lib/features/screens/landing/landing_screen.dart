@@ -14,14 +14,16 @@ import 'landing_bars.dart';
 import 'landing_scroll.dart';
 import 'places/entrance.dart';
 import 'places/fog_place.dart';
+import 'places/how_place.dart';
 import 'places/landing_text.dart';
+import 'places/speech_place.dart';
 import 'places/start_place.dart';
 
 /// The addresses of the five places.
 const landingPaths = ['/', '/boira', '/parla', '/com', '/equip'];
 
 /// The headings of the places that have nothing else yet.
-const _titles = {2: 'speechTitle', 3: 'howTitle', 4: 'teamTitle'};
+const _titles = {4: 'teamTitle'};
 
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key, this.initialPlace = 0});
@@ -187,6 +189,8 @@ class _LandingScreenState extends State<LandingScreen> {
             onDoctor: () => _enterDemo('doctor'),
           ),
         1 => FogPlace(lang: lang, heading: _headings[1]),
+        2 => SpeechPlace(lang: lang, heading: _headings[2], onMore: () {}),
+        3 => HowPlace(lang: lang, heading: _headings[3]),
         _ => LandingHeading(
             focus: _headings[i],
             child: BalancedText(
