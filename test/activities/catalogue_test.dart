@@ -4,7 +4,7 @@ import 'package:bitsxlamarato_frontend_2025/domain/activity_registry.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/catalogue_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/memory_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sorting_page.dart';
-import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/stroop.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/stroop_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/sudoku_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/wordle_page.dart';
 import 'package:bitsxlamarato_frontend_2025/models/activity_models.dart';
@@ -66,7 +66,7 @@ void main() {
       '/activities/wordle': WordlePage,
       // The old page until T30.
       '/activities/sorting': SortingPage,
-      '/tests/stroop': SroopTestPage,
+      '/tests/stroop': StroopPage,
     };
     for (final entry in allRegisteredActivities) {
       if (!entry.available) {

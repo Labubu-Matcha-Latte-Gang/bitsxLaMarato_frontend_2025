@@ -179,6 +179,17 @@ module.exports = [
     languages: ['ca'],
   })),
 
+  // The empty state is the introduction. The design has no timeout of its own:
+  // its hash shows the middle of a game with the result dialog, as the app does.
+  ...['', 'mid', 'won', 'timeout'].map((state) => ({
+    name: ['stroop', state].filter(Boolean).join('/'),
+    app: state ? `/tests/stroop?qa=${state}` : '/tests/stroop',
+    role: 'patient',
+    design: ['stroop', state].filter(Boolean).join('/'),
+    themes: ['dark', 'light'],
+    languages: ['ca'],
+  })),
+
   ...['', 'loading', 'empty', 'error'].map((state) => ({
     name: ['recommended', state].filter(Boolean).join('/'),
     app: state ? `/recommended?qa=${state}` : '/recommended',

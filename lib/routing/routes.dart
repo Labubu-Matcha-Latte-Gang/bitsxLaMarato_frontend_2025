@@ -7,7 +7,7 @@ import '../features/screens/activities/catalogue_page.dart';
 import '../features/screens/activities/games/memory_page.dart';
 import '../features/screens/activities/games/memory_sets.dart';
 import '../features/screens/activities/games/sorting_page.dart';
-import '../features/screens/activities/games/stroop.dart';
+import '../features/screens/activities/games/stroop_page.dart';
 import '../features/screens/activities/games/sudoku_page.dart';
 import '../features/screens/activities/games/wordle_page.dart';
 import '../features/screens/activities/recommended_page.dart';
@@ -280,7 +280,7 @@ Widget _screenFor(Uri uri, Object? arguments, AppState state) {
       WordlePage(key: ValueKey('wordle-$level'), level: level),
     '/activities/sorting' =>
       SortingPage(key: ValueKey('sorting-$level'), level: level),
-    '/tests/stroop' => SroopTestPage(isDarkMode: dark),
+    '/tests/stroop' => const StroopPage(),
     '/qr' => PatientShell(
         currentRoute: uri.path,
         child: QRGeneratePage(initialDarkMode: dark),
