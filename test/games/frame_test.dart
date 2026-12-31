@@ -450,6 +450,40 @@ void main() {
       await _end(tester);
     });
 
+    testWidgets('on the button: "Tanca" only after a failure, sends nothing',
+        (tester) async {
+      api
+        ..completion = Completer()
+        ..status = 500;
+      await finish(tester, GameResultKind.button);
+      expect(_button('Tanca'), findsNothing);
+
+      await tester.tap(_button('Envia els resultats'));
+      await _settle(tester);
+      expect(_button(_sending), findsOneWidget);
+      expect(_button('Tanca'), findsNothing);
+
+      api.completion!.complete();
+      await _settle(tester);
+      expect(_button(_retry), findsOneWidget);
+      expect(_button('Juga de nou'), findsOneWidget);
+      expect(tester.widget<NsButton>(_button('Tanca')).kind, NsButtonKind.line);
+      expect(tester.getTopLeft(_button('Tanca')).dy,
+          greaterThan(tester.getTopLeft(_button(_retry)).dy));
+      await tester.binding.handlePopRoute();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(find.byType(NsDialog), findsOneWidget);
+
+      final requests = api.requests.length;
+      await tester.tap(_button('Tanca'));
+      await _settle(tester);
+      expect(find.text('CATALOGUE'), findsOneWidget);
+      expect(find.byType(NsDialog), findsNothing);
+      expect(api.requests, hasLength(requests));
+      await _end(tester);
+    });
+
     testWidgets('sorting: sent on opening, noted, closed to activities',
         (tester) async {
       await finish(tester, GameResultKind.sorting);

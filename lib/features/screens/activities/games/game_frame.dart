@@ -707,8 +707,14 @@ class _ResultState extends State<_Result> {
             big: true,
             autofocus: true,
             onPressed: sending ? null : _send,
-          )
-        else ...[
+          ),
+        // Offline a failed result cannot be sent: the way out without it.
+        if (_onButton && failed)
+          NsButton('Tanca',
+              big: true,
+              kind: NsButtonKind.line,
+              onPressed: () => leaveGame(context)),
+        if (!_onButton) ...[
           if (failed)
             NsButton(_retry, big: true, onPressed: _send),
           NsButton(
