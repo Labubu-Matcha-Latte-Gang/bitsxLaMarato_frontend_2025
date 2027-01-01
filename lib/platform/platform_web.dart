@@ -59,10 +59,10 @@ void keepSemanticLinksInApp() {
       true.toJS);
 }
 
-/// Downloads the file under [name].
 /// A browser keeps no temporary files of this app.
 Future<void> deleteTempFiles() async {}
 
+/// Downloads the file under [name].
 Future<void> saveFile(String name, Uint8List bytes, String mime) async {
   final url = web.URL.createObjectURL(
       web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime)));
