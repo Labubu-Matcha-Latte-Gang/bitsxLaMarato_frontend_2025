@@ -173,24 +173,32 @@ class _PatientShellState extends State<PatientShell> {
     final wide = size.width >= NsWidth.sidebar;
     final bottomPadding = math.max(8.0, MediaQuery.paddingOf(context).bottom);
 
-    final content = Stack(
+    // Each part of the shell is walked by itself, and the theme button comes
+    // last: it is also the last stop of the browser's own order, so Tab leaves
+    // the page from it and comes back in at the strip.
+    final content = FocusTraversalGroup(
       key: _content,
-      children: [
-        Positioned.fill(
-          child: NsTextSize(
-            size: 18,
-            child: DefaultTextStyle(
-              style: nsText(18, 400, height: 1.5).copyWith(color: c.ink),
-              child: _LeaveGuardScope(guard: _guard, child: widget.child),
+      policy: WidgetOrderTraversalPolicy(),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FocusTraversalGroup(
+              child: NsTextSize(
+                size: 18,
+                child: DefaultTextStyle(
+                  style: nsText(18, 400, height: 1.5).copyWith(color: c.ink),
+                  child: _LeaveGuardScope(guard: _guard, child: widget.child),
+                ),
+              ),
             ),
           ),
-        ),
-        Positioned(
-          top: wide ? 20 : 8,
-          right: wide ? 40 : 12,
-          child: const ThemeButton(),
-        ),
-      ],
+          Positioned(
+            top: wide ? 20 : 8,
+            right: wide ? 40 : 12,
+            child: const ThemeButton(),
+          ),
+        ],
+      ),
     );
 
     return Scaffold(
@@ -205,10 +213,12 @@ class _PatientShellState extends State<PatientShell> {
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _PatientSidebar(
-                          currentRoute: currentRoute,
-                          onNavigate: (r) => _go(context, r),
-                          onSignOut: () => _signOut(context),
+                        FocusTraversalGroup(
+                          child: _PatientSidebar(
+                            currentRoute: currentRoute,
+                            onNavigate: (r) => _go(context, r),
+                            onSignOut: () => _signOut(context),
+                          ),
                         ),
                         Expanded(child: content),
                       ],

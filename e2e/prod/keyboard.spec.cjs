@@ -106,9 +106,6 @@ for (const [size, use] of Object.entries({
     });
 
     test('Tab alone reaches the way out of the demo', async ({ page }) => {
-      // Open fault: after the last control of the sidebar layout the focus goes
-      // back into the page, past the strip and the wordmark.
-      test.fail(size === '1440x900', 'the forward order skips the demo strip');
       await open(page, '/');
       await enter(page, 'Demo pacient');
       await expect(page).toHaveURL(/#\/patient$/);
