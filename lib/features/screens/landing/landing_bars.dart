@@ -187,6 +187,7 @@ class LandingDock extends StatelessWidget {
                 narrow,
                 _Segment(
                   label: landingText(key, lang),
+                  state: lang == 'en' ? 'current page' : 'pàgina actual',
                   current: i == at,
                   past: i <= at,
                   narrow: narrow,
@@ -297,13 +298,14 @@ class LandingDock extends StatelessWidget {
 class _Segment extends StatelessWidget {
   const _Segment({
     required this.label,
+    required this.state,
     required this.current,
     required this.past,
     required this.narrow,
     required this.onPressed,
   });
 
-  final String label;
+  final String label, state;
   final bool current, past, narrow;
   final VoidCallback onPressed;
 
@@ -312,46 +314,44 @@ class _Segment extends StatelessWidget {
     final c = NsColors.of(context);
     final ink = current ? c.ink : c.ink2;
     final still = calm(context);
-    return Semantics(
-      selected: current,
-      child: NsPressable(
-        label: narrow ? label : null,
-        onPressed: onPressed,
-        radius: NsRadius.s,
-        pressScale: 1,
-        builder: (context, hovered) => TweenAnimationBuilder<double>(
-          tween: Tween(end: past ? 1 : 0),
-          duration: still ? Duration.zero : NsDuration.dock,
-          curve: NsCurve.inOut,
-          builder: (context, solid, child) => CustomPaint(
-            painter: _SegmentLine(
-              dots: ink.withValues(alpha: .55),
-              line: c.accent,
-              solid: solid,
-              inset: narrow ? 3 : 0,
-            ),
-            child: child,
+    return NsPressable(
+      label: narrow ? label : null,
+      current: (on: current, name: label, state: state),
+      onPressed: onPressed,
+      radius: NsRadius.s,
+      pressScale: 1,
+      builder: (context, hovered) => TweenAnimationBuilder<double>(
+        tween: Tween(end: past ? 1 : 0),
+        duration: still ? Duration.zero : NsDuration.dock,
+        curve: NsCurve.inOut,
+        builder: (context, solid, child) => CustomPaint(
+          painter: _SegmentLine(
+            dots: ink.withValues(alpha: .55),
+            line: c.accent,
+            solid: solid,
+            inset: narrow ? 3 : 0,
           ),
-          // 48 px, and taller when large text needs it.
-          child: Container(
-            width: narrow ? 44 : null,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
-            padding: const EdgeInsets.fromLTRB(2, 0, 2, 14),
-            // The factors keep a wide segment as large as its name.
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: narrow
-                  ? null
-                  : Text(label,
-                      // A second line only for enlarged text.
-                      maxLines: MediaQuery.textScalerOf(context).scale(10) > 10
-                          ? 2
-                          : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: nsText(15, 600, height: 1.5).copyWith(color: ink)),
-            ),
+          child: child,
+        ),
+        // 48 px, and taller when large text needs it.
+        child: Container(
+          width: narrow ? 44 : null,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 14),
+          // The factors keep a wide segment as large as its name.
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: narrow
+                ? null
+                : Text(label,
+                    // A second line only for enlarged text.
+                    maxLines: MediaQuery.textScalerOf(context).scale(10) > 10
+                        ? 2
+                        : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: nsText(15, 600, height: 1.5).copyWith(color: ink)),
           ),
         ),
       ),

@@ -152,29 +152,25 @@ class _NsTabsState<T> extends State<NsTabs<T>>
     final selected = key == widget.value;
     final node = _nodes.putIfAbsent(key, FocusNode.new)
       ..skipTraversal = !selected;
-    return MergeSemantics(
+    return NsPressable(
       key: _keys.putIfAbsent(key, GlobalKey.new),
-      child: Semantics(
-        selected: selected,
-        child: NsPressable(
-          focusNode: node,
-          onPressed: () {
-            if (!selected) widget.onChanged(key);
-          },
-          radius: NsRadius.tabFocus,
-          ringOffset: -4,
-          pressScale: 1,
-          builder: (context, hovered) => Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(text,
-                  style: nsText(size, 600, height: 1.5)
-                      .copyWith(color: selected || hovered ? c.ink : c.ink2)),
-            ),
-          ),
+      focusNode: node,
+      current: (on: selected, name: text, state: 'pestanya seleccionada'),
+      onPressed: () {
+        if (!selected) widget.onChanged(key);
+      },
+      radius: NsRadius.tabFocus,
+      ringOffset: -4,
+      pressScale: 1,
+      builder: (context, hovered) => Container(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(text,
+              style: nsText(size, 600, height: 1.5)
+                  .copyWith(color: selected || hovered ? c.ink : c.ink2)),
         ),
       ),
     );

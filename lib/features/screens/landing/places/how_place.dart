@@ -159,62 +159,64 @@ class _HowPlaceState extends State<HowPlace> {
     final compact = size.shortNarrow;
     final node = _nodes[i]..skipTraversal = !selected;
     final still = calm(context);
-    return Semantics(
-      selected: selected,
-      child: NsPressable(
-        focusNode: node,
-        onPressed: () => setState(() => _step = i),
-        radius: NsRadius.s,
-        pressScale: 1,
-        builder: (context, hovered) => Container(
-          constraints: BoxConstraints(
-              minHeight: compact
-                  ? 80
-                  : size.shortWide
-                      ? 76
-                      : 88),
-          padding: EdgeInsets.only(right: size.narrow ? 6 : 12, bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Entering(
-                builder: (context, ms, child) => Transform.scale(
-                    scale: .5 + .5 * entered(ms, 150 + i * 120, 450),
-                    child: child),
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: c.place4,
-                    border: Border.all(color: c.accent, width: 3),
-                  ),
-                  alignment: Alignment.center,
-                  child: AnimatedOpacity(
-                    opacity: selected ? 1 : 0,
-                    duration: still ? Duration.zero : NsDuration.stepDotFade,
-                    child: AnimatedScale(
-                      scale: selected ? 1 : .4,
-                      duration: still ? Duration.zero : NsDuration.stepDot,
-                      curve: NsCurve.out,
-                      child: Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                            shape: BoxShape.circle, color: c.accent),
-                      ),
+    return NsPressable(
+      focusNode: node,
+      current: (
+        on: selected,
+        name: landingText('step${i + 1}Name', widget.lang),
+        state: widget.lang == 'en' ? 'selected tab' : 'pestanya seleccionada',
+      ),
+      onPressed: () => setState(() => _step = i),
+      radius: NsRadius.s,
+      pressScale: 1,
+      builder: (context, hovered) => Container(
+        constraints: BoxConstraints(
+            minHeight: compact
+                ? 80
+                : size.shortWide
+                    ? 76
+                    : 88),
+        padding: EdgeInsets.only(right: size.narrow ? 6 : 12, bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Entering(
+              builder: (context, ms, child) => Transform.scale(
+                  scale: .5 + .5 * entered(ms, 150 + i * 120, 450),
+                  child: child),
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.place4,
+                  border: Border.all(color: c.accent, width: 3),
+                ),
+                alignment: Alignment.center,
+                child: AnimatedOpacity(
+                  opacity: selected ? 1 : 0,
+                  duration: still ? Duration.zero : NsDuration.stepDotFade,
+                  child: AnimatedScale(
+                    scale: selected ? 1 : .4,
+                    duration: still ? Duration.zero : NsDuration.stepDot,
+                    curve: NsCurve.out,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle, color: c.accent),
                     ),
                   ),
                 ),
               ),
-              SizedBox(height: compact ? 8 : 14),
-              Text(
-                landingText('step${i + 1}Name', widget.lang),
-                style: nsText(size.narrow ? 14 : 19, 600, height: 1.25)
-                    .copyWith(color: selected || hovered ? c.ink : c.ink2),
-              ),
-            ],
-          ),
+            ),
+            SizedBox(height: compact ? 8 : 14),
+            Text(
+              landingText('step${i + 1}Name', widget.lang),
+              style: nsText(size.narrow ? 14 : 19, 600, height: 1.25)
+                  .copyWith(color: selected || hovered ? c.ink : c.ink2),
+            ),
+          ],
         ),
       ),
     );

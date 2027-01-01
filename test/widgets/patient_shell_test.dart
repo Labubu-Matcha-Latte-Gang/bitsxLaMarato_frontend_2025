@@ -5,6 +5,7 @@ import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/type.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/icons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/shell/patient_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -158,6 +159,40 @@ void main() {
     } finally {
       handle.dispose();
     }
+  });
+
+  testWidgets('where selected is not read, the current page is in its name',
+      (tester) async {
+    nsStateInName = true;
+    addTearDown(() => nsStateInName = false);
+    final handle = tester.ensureSemantics();
+    final appState = AppState();
+    addTearDown(appState.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+        _harness(appState: appState, currentRoute: '/superat'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Més, pàgina actual'), findsOneWidget);
+    expect(find.bySemanticsLabel('Avui'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Més, pàgina actual'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Supera’t, pàgina actual'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tests'), findsOneWidget);
+    // Seen without colour too.
+    expect(
+        find.byWidgetPredicate((w) => w is NsIconView && w.icon == NsIcon.tick),
+        findsOneWidget);
+
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpWidget(_harness(
+        appState: appState, currentRoute: '/patient', appKey: UniqueKey()));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Avui, pàgina actual'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('strip shows only in demo and Surt de la demo returns to / at once',

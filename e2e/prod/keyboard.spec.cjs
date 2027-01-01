@@ -139,9 +139,9 @@ for (const [size, use] of Object.entries({
       await enter(page, 'Genera el QR');
       await expect(button(page, 'Colors')).toBeVisible();
       await stays(page, 'code made');
-      await tabTo(page, 'Com fer-ho');
+      await tabTo(page, 'Com fer-ho, pestanya seleccionada');
       await page.keyboard.press('ArrowRight');
-      await expect.poll(async () => (await focused(page))?.name).toBe('Colors');
+      await expect.poll(async () => (await focused(page))?.name).toBe('Colors, pestanya seleccionada');
       await stays(page, 'other tab');
       // The card of "Supera’t" turns in place.
       if (size === '390x844') await enter(page, 'Més');
@@ -225,10 +225,10 @@ for (const [size, use] of Object.entries({
       // One Tab stop for the rail; the arrows select the others (NsTabs).
       // Backwards: after the table view the phone's forward order skips the
       // selected tab (same open fault as the demo strip).
-      await tabTo(page, 'Puntuacions', 'Shift+Tab');
+      await tabTo(page, 'Puntuacions, pestanya seleccionada', 'Shift+Tab');
       for (const tab of ['Velocitat', 'Parla', 'Respostes', 'Resultats']) {
         await page.keyboard.press('ArrowRight');
-        await expect.poll(async () => (await focused(page))?.name, tab).toBe(tab);
+        await expect.poll(async () => (await focused(page))?.name, tab).toBe(`${tab}, pestanya seleccionada`);
         await expectSeen(page, `tab ${tab}`);
       }
       await dialog(page, /^Descarrega l’informe$/, 'Tanca');

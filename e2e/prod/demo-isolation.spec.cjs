@@ -319,10 +319,11 @@ async function record(page, done) {
 /** An entry of the shell: on a narrow screen three of them are behind "Més". */
 async function go(page, name) {
   if (page.viewportSize().width < 840 && ['Recomanades', 'Tests', 'Supera’t'].includes(name)) {
-    await pressed(page, /^Més$/);
+    await pressed(page, /^Més(, pàgina actual)?$/);
     await expect(says(page, 'Més opcions')).toBeVisible();
   }
-  await pressed(page, new RegExp(`^${name}$`));
+  // The page one is on says so in its name.
+  await pressed(page, new RegExp(`^${name}(, pàgina actual)?$`));
 }
 
 for (const [device, use] of [['phone', {}], ['desktop', DESKTOP]]) {

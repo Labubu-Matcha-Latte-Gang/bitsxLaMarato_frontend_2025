@@ -459,6 +459,7 @@ class _MoreMenuRow extends StatelessWidget {
     return NsPressable(
       radius: NsRadius.s,
       onPressed: onPressed,
+      current: (on: current, name: label, state: 'pàgina actual'),
       builder: (context, hovered) {
         final labelColor = current ? c.accent : c.ink;
         return Container(
@@ -482,7 +483,10 @@ class _MoreMenuRow extends StatelessWidget {
                       .copyWith(color: labelColor),
                 ),
               ),
-              NsIconView(NsIcon.chev, color: c.ink2),
+              // A tick where the others point on: not told by colour alone.
+              current
+                  ? NsIconView(NsIcon.tick, color: c.accent)
+                  : NsIconView(NsIcon.chev, color: c.ink2),
             ],
           ),
         );

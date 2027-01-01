@@ -278,6 +278,18 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('where selected is not read, the chosen tab says so in its name',
+      (tester) async {
+    nsStateInName = true;
+    addTearDown(() => nsStateInName = false);
+    final handle = tester.ensureSemantics();
+    await pump(tester, const Tabs());
+    expect(find.bySemanticsLabel('Puntuacions, pestanya seleccionada'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel('Parla'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('patient tabs have larger text', (tester) async {
     await pump(
       tester,

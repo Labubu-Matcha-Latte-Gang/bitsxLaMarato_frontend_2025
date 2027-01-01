@@ -98,72 +98,70 @@ class PatientNavTile extends StatelessWidget {
         ? 13.0
         : 15.0;
 
-    return MergeSemantics(
-      child: Semantics(
-        selected: current,
-        child: NsPressable(
-          radius: NsRadius.m,
-          onPressed: onPressed,
-        builder: (context, hovered) {
-          final Color pillColor = current
-              ? c.accent
-              : hovered
-                  ? c.surface2
-                  : c.surface2.withValues(alpha: 0);
-          final Color iconColor = current ? c.onAccent : c.ink2;
-          final Color labelColor = current ? c.ink : c.ink2;
+    return NsPressable(
+      radius: NsRadius.m,
+      onPressed: onPressed,
+      current: signOut
+          ? null
+          : (on: current, name: label, state: 'pàgina actual'),
+      builder: (context, hovered) {
+        final Color pillColor = current
+            ? c.accent
+            : hovered
+                ? c.surface2
+                : c.surface2.withValues(alpha: 0);
+        final Color iconColor = current ? c.onAccent : c.ink2;
+        final Color labelColor = current ? c.ink : c.ink2;
 
-          final lineHeight = shortWide || signOut ? 1.2 : 1.5;
-          final text = Text(
-            label,
-            maxLines: wide ? 3 : 1,
-            textAlign: TextAlign.center,
-            style: nsText(labelSize, 600, height: lineHeight).copyWith(
-              color: labelColor,
-              leadingDistribution: wide ? TextLeadingDistribution.even : null,
-            ),
-          );
-          // Large text shrinks to its fifth of the bar: no word is cut.
-          final labelWidget =
-              wide ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
-          final atDefaultScale = MediaQuery.textScalerOf(context)
-                  .scale(labelSize) == labelSize;
-          return Container(
-            width: wide ? double.infinity : null,
-            padding: EdgeInsets.symmetric(vertical: shortWide || signOut ? 0 : 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 64),
-                  child: AnimatedContainer(
-                    duration:
-                        calm(context) ? Duration.zero : NsDuration.navPill,
-                    curve: Curves.ease,
-                    width: double.infinity,
-                    height: pillHeight,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: pillColor,
-                      borderRadius: BorderRadius.circular(NsRadius.full),
-                    ),
-                    child: NsIconView(icon, color: iconColor),
+        final lineHeight = shortWide || signOut ? 1.2 : 1.5;
+        final text = Text(
+          label,
+          maxLines: wide ? 3 : 1,
+          textAlign: TextAlign.center,
+          style: nsText(labelSize, 600, height: lineHeight).copyWith(
+            color: labelColor,
+            leadingDistribution: wide ? TextLeadingDistribution.even : null,
+          ),
+        );
+        // Large text shrinks to its fifth of the bar: no word is cut.
+        final labelWidget =
+            wide ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
+        final atDefaultScale = MediaQuery.textScalerOf(context)
+                .scale(labelSize) == labelSize;
+        return Container(
+          width: wide ? double.infinity : null,
+          padding: EdgeInsets.symmetric(vertical: shortWide || signOut ? 0 : 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 64),
+                child: AnimatedContainer(
+                  duration:
+                      calm(context) ? Duration.zero : NsDuration.navPill,
+                  curve: Curves.ease,
+                  width: double.infinity,
+                  height: pillHeight,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: pillColor,
+                    borderRadius: BorderRadius.circular(NsRadius.full),
                   ),
+                  child: NsIconView(icon, color: iconColor),
                 ),
-                const SizedBox(height: 3),
-                if (wide && atDefaultScale)
-                  SizedBox(
-                    height: labelSize * lineHeight * (signOut ? 2 : 1),
-                    child: labelWidget,
-                  )
-                else
-                  labelWidget,
-              ],
-            ),
-          );
-        },
-      ),
-    ),
-  );
+              ),
+              const SizedBox(height: 3),
+              if (wide && atDefaultScale)
+                SizedBox(
+                  height: labelSize * lineHeight * (signOut ? 2 : 1),
+                  child: labelWidget,
+                )
+              else
+                labelWidget,
+            ],
+          ),
+        );
+      },
+    );
   }
 }

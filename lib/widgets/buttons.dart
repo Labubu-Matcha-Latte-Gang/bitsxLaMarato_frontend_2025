@@ -1,4 +1,5 @@
 // Buttons, and the pressable behaviour every control of the design shares.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
@@ -10,6 +11,11 @@ import 'icons.dart';
 /// Something to press: keyboard focus with its ring, Enter and Space, the
 /// press scale and one semantics node. A null [onPressed] disables it, yet it
 /// keeps its place in the focus order and is announced as disabled.
+/// Whether "current" or "chosen" goes into a control's name. The web engine of
+/// Flutter 3.27 reads no `selected` flag; elsewhere the flag says it.
+@visibleForTesting
+bool nsStateInName = kIsWeb;
+
 class NsPressable extends StatefulWidget {
   const NsPressable({
     super.key,
@@ -17,6 +23,7 @@ class NsPressable extends StatefulWidget {
     required this.builder,
     this.label,
     this.toggled,
+    this.current,
     this.radius = NsRadius.full,
     this.ringOffset = 3,
     this.ringColor,
@@ -34,6 +41,10 @@ class NsPressable extends StatefulWidget {
 
   /// The meaning of `aria-pressed`.
   final bool? toggled;
+
+  /// Marks the current page or the chosen tab: whether this is it, the
+  /// control's name and what to call that state.
+  final ({bool on, String name, String state})? current;
   final double radius;
   final double ringOffset;
 
@@ -60,12 +71,20 @@ class _NsPressableState extends State<NsPressable> {
     final enabled = widget.onPressed != null;
     final still = calm(context);
     void activate(Intent _) => widget.onPressed?.call();
+    final current = widget.current;
+    // The name then replaces what the content says.
+    final named = current != null && nsStateInName;
     return MergeSemantics(
       child: Semantics(
         button: true,
         enabled: enabled,
         toggled: widget.toggled,
-        label: widget.label,
+        selected: named ? null : current?.on,
+        label: !named
+            ? widget.label
+            : current.on
+                ? '${current.name}, ${current.state}'
+                : current.name,
         onTap: widget.onPressed,
         child: FocusableActionDetector(
           focusNode: widget.focusNode,
@@ -96,10 +115,13 @@ class _NsPressableState extends State<NsPressable> {
                 radius: widget.radius,
                 offset: widget.ringOffset,
                 color: widget.ringColor,
-                child: widget.builder(
-                    context,
-                    (_hovered || widget.focusLikeHover && _focused) &&
-                        enabled),
+                child: ExcludeSemantics(
+                  excluding: named,
+                  child: widget.builder(
+                      context,
+                      (_hovered || widget.focusLikeHover && _focused) &&
+                          enabled),
+                ),
               ),
             ),
           ),
