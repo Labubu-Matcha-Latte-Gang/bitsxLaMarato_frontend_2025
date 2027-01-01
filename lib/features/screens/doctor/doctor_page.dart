@@ -194,7 +194,7 @@ class _DoctorPageState extends State<DoctorPage> {
 
   Future<void> _ask(String query, int search) async {
     try {
-      final answer = await ApiService.searchPatientsForDoctor(query);
+      final answer = await ApiService.searchPatientsForDoctor(query, limit: 12);
       if (!mounted || search != _searches) return;
       setState(() => _found = answer.results);
     } on ApiException catch (error) {

@@ -272,7 +272,7 @@ void main() {
     expect(names(tester), ['Dídac']);
     expect(api.requests, hasLength(1), reason: 'not before 300 ms');
     await settle(tester);
-    expect(api.requests.last, '/user/doctor/patients/search?q=did&limit=20');
+    expect(api.requests.last, '/user/doctor/patients/search?q=did&limit=12');
     expect(chip('Tots (4)'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'gal');
@@ -506,4 +506,22 @@ void main() {
       await close(tester);
     });
   }
+
+  testWidgets('the search asks for twelve patients', (tester) async {
+    final urls = <Uri>[];
+    ApiService.configure(
+        client: MockClient((request) async {
+      urls.add(request.url);
+      return http.Response('{"query":"gal","results":[]}', 200);
+    }));
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    expect(
+        urls
+            .singleWhere((url) => url.path.endsWith('/search'))
+            .queryParameters['limit'],
+        '12');
+    await close(tester);
+  });
 }
