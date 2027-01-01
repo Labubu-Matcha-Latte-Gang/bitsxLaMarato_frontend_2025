@@ -734,6 +734,36 @@ void main() {
     await webCtrl.start();
     expect(webCtrl.state, RecorderState.recording);
   });
+
+  test('daily: stop during a middle upload also keeps that piece in the answer',
+      () {
+    fakeAsync((async) {
+      final c = makeController(sessionIds: const ['S', 'new-1']);
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5));
+
+      final gate = Completer<void>();
+      api.uploadGate = gate;
+      async.elapse(const Duration(seconds: 5)); // 10 s piece in flight
+      c.stop();
+      async.flushMicrotasks();
+      api.uploadGate = null;
+      gate.complete();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(
+        api.uploads
+            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
+            .toList(),
+        ['S/0', 'new-1/0', 'S/2'],
+      );
+      expect(api.uploads[2].request.audioBytes, api.uploads[1].request.audioBytes);
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
+      c.dispose();
+    });
+  });
 }
 
 class _DummyWebRecorder implements WebAudioRecorderClient {

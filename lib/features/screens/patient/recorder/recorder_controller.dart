@@ -186,6 +186,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   Timer? _mp4BufferFlushTimer;
   bool _isNativeRecording = false;
   String? _currentChunkPath;
+  // Daily mode: the last middle piece, when it went out under its own id.
+  List<int>? _sideBytes;
   String? _currentSessionId;
   int _nextChunkIndex = 0;
   int _activeUploads = 0;
@@ -307,6 +309,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _mp4ContentType = null;
     _isNativeRecording = false;
     _currentChunkPath = null;
+    _sideBytes = null;
     _activeUploads = 0;
     _currentSessionId = _createSessionId();
     _nextChunkIndex = 0;
@@ -617,6 +620,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
               contentType: 'audio/webm',
             );
             attemptedRequest = chunkRequest;
+            _sideBytes = uploadSessionId == _currentSessionId ? null : bytes;
 
             await _apiClient.uploadChunk(chunkRequest);
             attemptedRequest = null;
@@ -658,7 +662,20 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   Future<void> _sendCurrentMobileChunk({bool restart = false}) async {
     assert(!restart, 'The restart: true branch has no caller and is omitted.');
     if (_disposed || _currentSessionId == null) return;
-    if (!_isNativeRecording && _currentChunkPath == null) return;
+    if (!_isNativeRecording && _currentChunkPath == null) {
+      // Stop met the upload of a middle piece and nothing was recorded after
+      // it: those bytes are also the end of the answer.
+      final tail = _sideBytes;
+      if (tail == null) return;
+      try {
+        await _sendAudioInChunks(tail, null);
+      } catch (_) {
+        if (_disposed) return;
+        _hasUploadError = true;
+        _message = "Error en enviar l'àudio. Torna-ho a provar.";
+      }
+      return;
+    }
 
     try {
       final path = _isNativeRecording ? await _recorder.stop() : null;
@@ -695,7 +712,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   Future<void> _sendAudioInChunks(
     List<int> audioBytes,
-    String filePath,
+    String? filePath,
   ) async {
     if (audioBytes.length <= _maxMobileChunkSizeBytes) {
       final chunkRequest = TranscriptionChunkRequest(
@@ -743,6 +760,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       }
     }
 
+    if (filePath == null) return;
     try {
       await _fileStore.delete(filePath);
     } catch (_) {}
