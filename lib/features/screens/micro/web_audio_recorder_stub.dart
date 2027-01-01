@@ -4,6 +4,8 @@ import 'dart:typed_data';
 class WebAudioRecorder {
   final int chunkMillis;
 
+  void Function()? onError;
+
   WebAudioRecorder({required this.chunkMillis});
 
   Future<void> start(Future<void> Function(Uint8List bytes) onChunk) {

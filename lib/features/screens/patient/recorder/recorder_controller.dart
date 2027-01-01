@@ -58,6 +58,9 @@ abstract class WebAudioRecorderClient {
   Future<void> start(Future<void> Function(Uint8List bytes) onChunk);
   Future<void> stop();
   void dispose();
+
+  /// Told as soon as the browser can no longer capture the microphone.
+  set onError(void Function()? listener);
 }
 
 class _PluginWebAudioRecorderClient implements WebAudioRecorderClient {
@@ -78,6 +81,9 @@ class _PluginWebAudioRecorderClient implements WebAudioRecorderClient {
 
   @override
   void dispose() => _inner.dispose();
+
+  @override
+  set onError(void Function()? listener) => _inner.onError = listener;
 }
 
 typedef WebRecorderFactory = WebAudioRecorderClient Function(int chunkMillis);
@@ -345,6 +351,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         _notify();
       });
 
+      _webRecorder!.onError = _onCaptureError;
+
       try {
         await _webRecorder!.start((Uint8List bytes) async {
           if (_disposed || _currentSessionId == null) return;
@@ -432,6 +440,17 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       return;
     }
 
+    await _finish();
+  }
+
+  // The recording cannot go on: say so now and keep what arrived.
+  void _onCaptureError() {
+    if (_disposed || _state != RecorderState.recording) return;
+    _partLost = true;
+    unawaited(_finish());
+  }
+
+  Future<void> _finish() async {
     _timer?.cancel();
     _timer = null;
     _chunkTimer?.cancel();
@@ -442,12 +461,11 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _message = null;
     _notify();
 
-    var captureFailed = false;
     if (_isWeb) {
       try {
         await _webRecorder?.stop();
       } catch (_) {
-        captureFailed = true;
+        _partLost = true;
       }
 
       if (_disposed) return;
@@ -500,14 +518,6 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
     if (_disposed) return;
 
-    if (captureFailed) {
-      // The missing piece cannot be recovered by retrying an upload.
-      _currentSessionId = null;
-      _state = RecorderState.failed;
-      _message = "Error en enviar l'àudio. Torna-ho a provar.";
-      _notify();
-      return;
-    }
     await _completeTranscription();
   }
 

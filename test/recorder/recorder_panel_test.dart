@@ -11,6 +11,9 @@ class _Web implements WebAudioRecorderClient {
   Future<void> Function(Uint8List bytes)? onChunk;
 
   @override
+  void Function()? onError;
+
+  @override
   Future<bool> ensurePermission() async => true;
 
   @override

@@ -58,6 +58,9 @@ class WebAudioRecorder {
   Object? _pendingError;
   StackTrace? _pendingStackTrace;
 
+  /// Told of the first capture error of a recording, when it happens.
+  void Function()? onError;
+
   WebAudioRecorder({required this.chunkMillis});
 
   /// Demana permís d'accés al micròfon sense iniciar una sessió de gravació.
@@ -239,6 +242,7 @@ class WebAudioRecorder {
     if (_disposed || token != _sessionToken || _pendingError != null) return;
     _pendingError = error;
     _pendingStackTrace = stackTrace ?? StackTrace.current;
+    onError?.call();
   }
 
   /// Detiene la grabación, espera la entrega del último fragmento y libera recursos.

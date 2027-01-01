@@ -19,6 +19,9 @@ class _FakeWebRecorder implements WebAudioRecorderClient {
   Future<void> Function(Uint8List bytes)? _onChunk;
 
   @override
+  void Function()? onError;
+
+  @override
   Future<bool> ensurePermission() async {
     ensurePermissionCalls++;
     return granted;
@@ -528,14 +531,52 @@ void main() {
     });
   });
 
-  test('decode failure surfaced from webRecorder.stop leads to failed state',
+  test('a capture error shows at once and completes what arrived', () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      c.start();
+      async.flushMicrotasks();
+      webRecorder.emit(_wavBytes());
+      async.flushMicrotasks();
+
+      // Well before the minimum time: there is nothing left to wait for.
+      webRecorder.onError?.call();
+      async.flushMicrotasks();
+
+      expect(webRecorder.stopCalls, 1);
+      expect(c.state, RecorderState.done);
+      expect(c.partLost, isTrue);
+      expect(api.completions, hasLength(1));
+      c.dispose();
+    });
+  });
+
+  test('decode failure surfaced from webRecorder.stop completes what arrived',
       () {
     fakeAsync((async) {
       final c = makeWebController();
       c.start();
       async.flushMicrotasks();
-
       webRecorder.emit(_wavBytes());
+      async.flushMicrotasks();
+
+      webRecorder.throwOnStop = true;
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(c.partLost, isTrue);
+      expect(api.completions, hasLength(1));
+      c.dispose();
+    });
+  });
+
+  test('a capture error with nothing stored asks to record again',
+      () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      c.start();
       async.flushMicrotasks();
 
       webRecorder.throwOnStop = true;

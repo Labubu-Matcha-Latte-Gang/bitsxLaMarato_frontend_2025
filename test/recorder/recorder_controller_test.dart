@@ -852,6 +852,9 @@ void main() {
 
 class _DummyWebRecorder implements WebAudioRecorderClient {
   @override
+  void Function()? onError;
+
+  @override
   Future<bool> ensurePermission() async => true;
 
   @override
