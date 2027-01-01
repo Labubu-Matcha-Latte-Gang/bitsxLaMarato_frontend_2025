@@ -80,6 +80,7 @@ class ApiService {
       return false;
     }
 
+    await SessionManager.adoptAccount();
     try {
       await _refreshAccessToken();
       return true;

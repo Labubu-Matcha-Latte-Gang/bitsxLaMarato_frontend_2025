@@ -63,6 +63,38 @@ class SessionManager {
 
   static Map<String, dynamic>? _demoProfile;
 
+  static String? _account;
+
+  /// The account this tab is signed in as: the subject of its token, '' for a
+  /// token without one, null signed out. Kept in memory, as the other tabs
+  /// share the storage and may change it at any time.
+  static String? get account => isDemo ? 'demo' : _account;
+
+  static String? _accountOf(String? token) =>
+      token == null || token.isEmpty ? null : subjectOf(token) ?? '';
+
+  /// Takes the stored session as this tab's own.
+  static Future<void> adoptAccount() async {
+    if (!isDemo) _account = _accountOf(await getToken());
+  }
+
+  /// Whether this tab and the storage still hold [account] (read from
+  /// [account] when the work began). Ask before sending or storing for it. A
+  /// change made by another tab signs this one out and leads to sign-in.
+  static Future<bool> stillSignedInAs(String? account) async {
+    if (account == null || account != SessionManager.account) return false;
+    if (isDemo) return true;
+    final stored = _accountOf(await getToken());
+    // Changed by this tab while reading: nothing to tell.
+    if (account != SessionManager.account) return false;
+    if (stored == account) return true;
+    // The stored session is the other tab's now: it stays.
+    _account = null;
+    _clearKind();
+    _onSessionExpired?.call();
+    return false;
+  }
+
   /// Whether the in-memory demo layer is currently active.
   static bool get isDemo => _demoProfile != null;
 
@@ -80,6 +112,7 @@ class SessionManager {
   static Future<void> leaveDemo() async {
     _demoProfile = null;
     final token = await getToken();
+    _account = _accountOf(token);
     if (token != null && token.isNotEmpty) {
       final stored = await getUserData();
       profile.value = stored;
@@ -106,6 +139,7 @@ class SessionManager {
 
   static void configure({SecureKeyValueStore? secureStore}) {
     _secureStoreOverride = secureStore;
+    _account = null;
   }
 
   static SecureKeyValueStore get _secureStore =>
@@ -152,6 +186,8 @@ class SessionManager {
   static Future<bool> saveToken(String token) async {
     if (isDemo) return true;
     try {
+      // Before the write: a sign-out made during it must win.
+      _account = _accountOf(token);
       await _secureStore.write(_tokenKey, token);
       await _persistExpiryFromToken(token);
       return true;
@@ -265,6 +301,7 @@ class SessionManager {
       await leaveDemo();
       return true;
     }
+    _account = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await _secureStore
@@ -284,6 +321,7 @@ class SessionManager {
       await leaveDemo();
       return true;
     }
+    _account = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await _secureStore
