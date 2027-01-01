@@ -152,4 +152,23 @@ void main() {
     expect(redirects, 0);
     expect(SessionManager.account, 'a');
   });
+
+  for (final (what, exp) in [('a request', 4102444800), ('a renewal', 1)]) {
+    for (final next in ['b', null]) {
+      test('$what is not sent once another tab changed the account to $next',
+          () async {
+        await SessionManager.saveSession(
+            accessToken: token('a', 0, exp),
+            userData: {'user_type': 'patient'});
+        serve('/never');
+        await otherTab(next);
+        final theirs = await store.read('access_token');
+        await expectLater(
+            ApiService.getCurrentUser(), throwsA(isA<ApiException>()));
+        expect(sent, isEmpty);
+        expect(redirects, 1);
+        expect(await store.read('access_token'), theirs);
+      });
+    }
+  }
 }

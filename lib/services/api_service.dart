@@ -1080,34 +1080,30 @@ class ApiService {
     bool retryOnUnauthorized = true,
   }) async {
     final client = _sharedClient;
-    final wasDemo = SessionManager.isDemo;
     final account = SessionManager.account;
+    // Nothing is sent or kept once the session it began in has ended, whether
+    // this tab ended it or another one did.
+    Future<void> sameSession() async {
+      if (!identical(client, _sharedClient) ||
+          !await SessionManager.stillSignedInAs(account)) {
+        throw _sessionChanged();
+      }
+    }
+
+    // Without an account, asking for the token says there is no session.
+    if (account != null) await sameSession();
     var token = await _requireValidAccessToken();
-    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
-      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
-    }
-    _requireSameAccount(account, token);
+    await sameSession();
     var response = await requestFn(token, client);
-    // Nothing of an answer is kept once its session has ended, however it did.
-    if (!identical(client, _sharedClient) ||
-        !await SessionManager.stillSignedInAs(account)) {
-      throw _sessionChanged();
-    }
+    await sameSession();
     if (response.statusCode != 401 || !retryOnUnauthorized) {
       return response;
     }
 
-    final used = SessionManager.subjectOf(token);
     token = await _refreshAccessToken();
-    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
-      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
-    }
-    _requireSameAccount(used, token);
+    await sameSession();
     response = await requestFn(token, client);
-    if (!identical(client, _sharedClient) ||
-        !await SessionManager.stillSignedInAs(account)) {
-      throw _sessionChanged();
-    }
+    await sameSession();
     if (response.statusCode == 401) {
       await SessionManager.handleExpiredSession();
       throw ApiException(
@@ -1116,15 +1112,6 @@ class ApiService {
       );
     }
     return response;
-  }
-
-  // Signing in as another account keeps the client, so the token tells. One
-  // without an account claim is not judged.
-  static void _requireSameAccount(String? account, String token) {
-    final next = SessionManager.subjectOf(token);
-    if (account != null && next != null && account != next) {
-      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
-    }
   }
 
   static Future<String> _requireValidAccessToken() async {

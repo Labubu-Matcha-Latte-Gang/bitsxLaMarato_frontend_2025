@@ -382,15 +382,6 @@ class SessionManager {
     }
   }
 
-  /// [subjectOf] the stored token.
-  static Future<String?> storedSubject() async {
-    try {
-      return subjectOf(await getToken());
-    } catch (_) {
-      return null;
-    }
-  }
-
   static Future<void> _persistExpiryFromToken(String token) async {
     try {
       final expiry = _extractExpiry(token);

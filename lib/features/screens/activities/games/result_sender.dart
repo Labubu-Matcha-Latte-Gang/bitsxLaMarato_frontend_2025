@@ -26,7 +26,7 @@ class ResultSender extends ValueNotifier<SendState> {
   })  : _id = id,
         _kind = SessionManager.kind.value,
         _email = SessionManager.profile.value?['email'],
-        _account = SessionManager.storedSubject(),
+        _account = SessionManager.account,
         super(SendState.sending) {
     _run();
   }
@@ -40,7 +40,7 @@ class ResultSender extends ValueNotifier<SendState> {
   // patient leaves it as it was.
   final SessionKind _kind;
   final Object? _email;
-  final Future<String?> _account;
+  final String? _account;
   bool _over = false;
 
   /// Says whether the player still looks at the result. Without it, or when it
@@ -56,11 +56,9 @@ class ResultSender extends ValueNotifier<SendState> {
   void _end() => _over = true;
 
   Future<bool> _sameSession() async {
-    final account = await _account;
-    final current = await SessionManager.storedSubject();
-    if (SessionManager.kind.value != _kind ||
-        SessionManager.profile.value?['email'] != _email ||
-        current != account) {
+    if (!await SessionManager.stillSignedInAs(_account) ||
+        SessionManager.kind.value != _kind ||
+        SessionManager.profile.value?['email'] != _email) {
       _end();
     }
     return !_over;
