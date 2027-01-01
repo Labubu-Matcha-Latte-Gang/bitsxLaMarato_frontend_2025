@@ -1,142 +1,100 @@
-# API Integration - Patient Registration
+# Integració amb l'API
 
-## Descripción
-Se ha implementado la integración con el endpoint `/api/v1/user/patient` para el registro de pacientes en la aplicación Flutter.
+Resum de les crides que fa l'aplicació al backend. La referència completa és el Swagger del backend (`/api/docs`).
 
-## Archivos creados/modificados:
+El codi és a `lib/services/` (`api_service.dart`, `qr_api_service.dart`) i els models a `lib/models/`.
 
-### 1. `lib/models/patient_models.dart`
-- **PatientRegistrationRequest**: Modelo para enviar datos de registro
-- **PatientRegistrationResponse**: Modelo para recibir respuesta del servidor
-- **PatientRole**: Modelo para los datos específicos del rol de paciente
-- **ApiError**: Modelo para manejar errores de la API
+## Configuració
 
-### 2. `lib/services/api_service.dart`
-- **ApiService.registerPatient()**: Método para registrar pacientes
-- **ApiException**: Excepción personalizada para errores de API
-- Manejo completo de códigos de error HTTP (400, 404, 422, 500)
+L'adreça base es defineix en compilar amb `--dart-define=API_URL=...` (per defecte, `http://localhost:5000`, a `lib/config.dart`). Totes les rutes pengen de `/api/v1`.
 
-### 3. `lib/features/screens/register/registerPacient.dart`
-- Integración completa con la API
-- Validaciones mejoradas para campos numéricos
-- Dropdown para selección de sexo (male/female)
-- Indicador de carga durante el registro
-- Diálogos de éxito y error
-- Validaciones de formulario completas
+A la demo no es fa cap crida: les respostes surten de `lib/demo/`.
 
-## Funcionalidades implementadas:
+## Sessió
 
-## Funcionalidades implementadas:
+- El registre i l'inici de sessió retornen `access_token`. Les altres crides l'envien a `Authorization: Bearer <token>`.
+- Quan el token caduca, o davant d'un 401, l'aplicació demana un token nou amb `GET /user/login` i repeteix la crida una vegada. Si no pot, tanca la sessió.
 
-### ✅ Registro de Pacientes
-- **Endpoint**: POST `/api/v1/user/patient`
-- **Campos**: name, surname, email, password, ailments, gender, age, treatments, height_cm, weight_kg, doctors
+## Crides
 
-### ✅ Registro de Doctores
-- **Endpoint**: POST `/api/v1/user/doctor`  
-- **Campos**: name, surname, email, password, patients (array de emails)
+| Mètode i ruta | Ús |
+|---|---|
+| `POST /user/patient` | Registre de pacient |
+| `POST /user/doctor` | Registre de metge |
+| `POST /user/login` | Inici de sessió (`email`, `password`) |
+| `GET /user/login` | Renovació del token |
+| `GET /user` | Perfil de l'usuari |
+| `GET /user/{email}` | Dades d'un pacient |
+| `GET /user/doctor/patients/mine` | Pacients del metge |
+| `GET /user/doctor/patients/search?q=&limit=` | Cerca de pacients |
+| `POST /user/doctor/patients/assign` i `/unassign` | Afegir o desvincular pacients (`patients`: llista de correus) |
+| `GET /report/{email}?timezone=` | Informe en PDF |
+| `POST /qr` | Codi QR de l'informe |
+| `GET /activity` | Catàleg d'activitats, amb filtres |
+| `GET /activity/recommended` | Activitat recomanada |
+| `POST /activity/complete` | Resultat d'una activitat |
+| `GET /question/daily` i `/question/diary` | Pregunta del dia i del diari |
+| `POST /transcription/chunk` i `/complete` | Enviament de l'àudio per fragments |
+| `GET /llm-recommendation` | Tasca recomanada |
 
-### ✅ Validaciones de formulario (Pacientes)
-- **Diagnóstico**: Campo obligatorio
-- **Sexe**: Dropdown con opciones "Home" (male) y "Dona" (female)
-- **Tractament**: Campo obligatorio
-- **Edat**: Validación numérica (0-150 años)
-- **Altura**: Validación numérica con decimales (50-250 cm)
-- **Pes**: Validación numérica con decimales (20-500 kg)
-- **Nom i Cognom**: Campos obligatorios
-- **Email**: Validación de formato
-- **Password**: Patrón ^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$ (mínimo 8 caracteres, mayúscula, minúscula, número)
+## Llista de pacients
 
-### ✅ Integración con API
-- **Patient Endpoint**: POST `/api/v1/user/patient`
-- **Doctor Endpoint**: POST `/api/v1/user/doctor`
-- **Headers**: `Content-Type: application/json`
-- **Body**: JSON con todos los datos del usuario
-- **Respuesta 201**: Registro exitoso
-- **Respuestas de error**: 400, 404, 422, 500 manejadas correctamente
+L'aplicació demana `GET /user/doctor/patients/mine?include=activity`. Si un pacient arriba amb el camp `activity`, el fa servir. Si arriba sense, demana les dades d'aquell pacient amb `GET /user/{email}?graphs=false`, una a una. L'aplicació llegeix la resposta tant si porta gràfics com si no, de manera que funciona amb les dues respostes.
 
-### ✅ UX/UI mejoradas
-- Indicador de carga en el botón de registro
-- Diálogos informativos para éxito y error
-- Validación en tiempo real de formulario
-- Hints en campos numéricos
-- Campos deshabilitados durante la carga
+## Registre
 
-## Configuración
+### Pacient
 
-### URL de la API
-La URL base se configura en `lib/config.dart`:
-```dart
-class Config {
-  static const String apiUrl = String.fromEnvironment(
-    'API_URL', 
-    defaultValue: 'http://localhost:5000'
-  );
-}
-```
-
-### Dependencias añadidas
-En `pubspec.yaml`:
-```yaml
-dependencies:
-  http: ^1.1.0
-```
-
-## Uso
-
-1. El usuario completa los 3 pasos del formulario
-2. Al presionar "REGISTER" en el último paso:
-   - Se validan todos los campos
-   - Se muestra indicador de carga
-   - Se envía petición HTTP POST a la API
-   - Se muestra resultado (éxito o error)
-   - En caso de éxito, se navega de vuelta
-
-## Estructura de datos enviados a la API
-
-### Paciente
 ```json
 {
   "name": "Clara",
-  "surname": "Puig", 
+  "surname": "Puig",
   "email": "clara.puig@example.com",
   "password": "ClaraSegura1",
-  "ailments": "Asma",
-  "gender": "female", 
+  "gender": "female",
   "age": 28,
-  "treatments": "Inhalador diari",
   "height_cm": 168.5,
   "weight_kg": 64.3,
-  "doctors": []
+  "ailments": "Asma",
+  "treatments": "Inhalador diari"
 }
 ```
 
-### Doctor
+### Metge
+
 ```json
 {
-  "name": "Dr. Joan",
+  "name": "Joan",
   "surname": "García",
-  "email": "joan.garcia@hospital.com", 
+  "email": "joan.garcia@example.com",
   "password": "DrGarcia123",
-  "patients": [
-    "clara.puig@example.com",
-    "anna.lopez@example.com"
-  ]
+  "gender": "male"
 }
 ```
 
-## Respuesta esperada de la API
+El formulari no envia `doctors` ni `patients`: els pacients s'afegeixen després des de la llista del metge.
+
+### Validacions del formulari
+
+- Nom i cognoms: obligatoris.
+- Email: format vàlid.
+- Contrasenya: 8 caràcters o més, amb majúscula, minúscula i número.
+- Sexe: `male` o `female`.
+- Pacient: edat de 0 a 120, alçada de 50 a 250 cm, pes de 20 a 350 kg, diagnòstic i tractament obligatoris.
+
+### Resposta (201)
 
 ```json
 {
   "email": "clara.puig@example.com",
   "name": "Clara",
   "surname": "Puig",
+  "access_token": "...",
   "role": {
     "ailments": "Asma",
     "gender": "female",
     "age": 28,
-    "treatments": "Inhalador diari", 
+    "treatments": "Inhalador diari",
     "height_cm": 168.5,
     "weight_kg": 64.3,
     "doctors": []
@@ -144,17 +102,7 @@ dependencies:
 }
 ```
 
-## Manejo de errores
+## Errors
 
-- **400**: "Falta un camp obligatori o el correu ja està registrat"
-- **404**: "No s'ha trobat cap correu de metge indicat"
-- **422**: "El cos de la sol·licitud no ha superat la validació"
-- **500**: "Error inesperat del servidor en crear el pacient"
-- **Conexión**: "Error de connexió amb el servidor"
-
-## Próximos pasos
-
-1. **Campo doctors**: Implementar selector de médicos (actualmente vacío)
-2. **Autenticación**: Agregar JWT tokens si es necesario
-3. **Offline support**: Manejo de modo sin conexión
-4. **Retry logic**: Reintentos automáticos en caso de error temporal
+- L'aplicació mostra el `message` (o els `errors` d'un 422) del servidor. Si hi falta o conté detalls tècnics, i sempre amb un 500 o superior, mostra un text propi en català.
+- Si no hi ha connexió, demana de comprovar-la i tornar-ho a provar.
