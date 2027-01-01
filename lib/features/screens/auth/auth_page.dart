@@ -36,6 +36,13 @@ class _AuthPageState extends State<AuthPage> {
   final FocusNode _headingFocus = FocusNode();
   final _scrollController = SteadyScrollController();
 
+  /// Sign-ins and registrations on their way: no demo starts meanwhile.
+  int _sending = 0;
+
+  void _onSending(bool sending) {
+    if (mounted) setState(() => _sending += sending ? 1 : -1);
+  }
+
   void _scrollToTopAndFocusHeading() {
     _headingFocus.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -136,9 +143,10 @@ class _AuthPageState extends State<AuthPage> {
         ),
         SizedBox(height: formTop),
         if (_tab == AuthTab.login)
-          const LoginForm()
+          LoginForm(onSending: _onSending)
         else
           RegisterForm(
+            onSending: _onSending,
             onHeadingChanged: (step, role) {
               setState(() {
                 _regStep = step;
@@ -153,8 +161,8 @@ class _AuthPageState extends State<AuthPage> {
     final demoPanel = _DemoSidePanel(
       wide: wide,
       window: size,
-      onPatient: () => _enterDemo('patient'),
-      onDoctor: () => _enterDemo('doctor'),
+      onPatient: _sending > 0 ? null : () => _enterDemo('patient'),
+      onDoctor: _sending > 0 ? null : () => _enterDemo('doctor'),
     );
 
     final authContent = wide
@@ -270,8 +278,8 @@ class _DemoSidePanel extends StatelessWidget {
 
   final bool wide;
   final Size window;
-  final VoidCallback onPatient;
-  final VoidCallback onDoctor;
+  final VoidCallback? onPatient;
+  final VoidCallback? onDoctor;
 
   @override
   Widget build(BuildContext context) {

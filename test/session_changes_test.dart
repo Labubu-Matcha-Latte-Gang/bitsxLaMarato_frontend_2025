@@ -3,7 +3,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bitsxlamarato_frontend_2025/models/patient_models.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -171,4 +173,70 @@ void main() {
       });
     }
   }
+
+  const registered = {
+    'email': 'a@example.test',
+    'name': 'A',
+    'surname': 'B',
+    'access_token': 't',
+    'role': {'gender': 'female', 'patients': <String>[]},
+  };
+
+  Future<void> demoStores() async {
+    expect(await store.read('access_token'), isNull);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    await DemoMode.deactivate();
+    expect(SessionManager.kind.value, SessionKind.none);
+  }
+
+  Future<Object?> signInRequest() => ApiService.loginUser(
+      LoginRequest(email: 'a@example.test', password: 'x'));
+
+  for (final (what, held, send, answer) in [
+    (
+      'sign-in',
+      '/user/login',
+      signInRequest,
+      json({'access_token': token('a'), 'already_responded_today': false}),
+    ),
+    ('the profile of a sign-in', '/v1/user', signInRequest, json(profile)),
+    (
+      'a registration',
+      '/user/doctor',
+      () => ApiService.registerDoctor(DoctorRegistrationRequest(
+            name: 'A',
+            surname: 'B',
+            email: 'a@example.test',
+            password: 'x',
+            gender: 'female',
+            patients: const [],
+          )),
+      json(registered, 201),
+    ),
+  ]) {
+    test('a demo opened while $what is on its way keeps nothing of it',
+        () async {
+      addTearDown(DemoMode.deactivate);
+      serve(held);
+      final refused = expectLater(send(), throwsA(isA<ApiException>()));
+      while (!sent.any((request) => request.endsWith(held))) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await DemoMode.activate(role: 'doctor');
+      final demo = SessionManager.profile.value;
+      release.complete(answer);
+      await refused;
+      expect(SessionManager.profile.value, demo);
+      expect(SessionManager.kind.value, SessionKind.demoDoctor);
+      await demoStores();
+    });
+  }
+
+  test('an expiry found late does not end a demo', () async {
+    addTearDown(DemoMode.deactivate);
+    await DemoMode.activate(role: 'patient');
+    await SessionManager.handleExpiredSession();
+    expect(SessionManager.isDemo, isTrue);
+    expect(redirects, 0);
+  });
 }

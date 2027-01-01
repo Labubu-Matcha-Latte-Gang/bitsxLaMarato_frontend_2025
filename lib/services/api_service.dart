@@ -107,6 +107,7 @@ class ApiService {
       );
 
       if (response.statusCode == 201) {
+        _requireNoDemo();
         final responseData = json.decode(response.body);
         final registration = PatientRegistrationResponse.fromJson(responseData);
         await _persistSession(
@@ -499,6 +500,7 @@ class ApiService {
       );
 
       if (response.statusCode == 201) {
+        _requireNoDemo();
         final responseData = json.decode(response.body);
         final registration = DoctorRegistrationResponse.fromJson(responseData);
         await _persistSession(
@@ -576,6 +578,7 @@ class ApiService {
           final responseData = json.decode(response.body);
 
           final loginResponse = LoginResponse.fromJson(responseData);
+          _requireNoDemo();
           await _persistSession(
             accessToken: loginResponse.accessToken,
             refreshToken: null,
@@ -584,11 +587,12 @@ class ApiService {
             userData: {...loginResponse.toUserData(), 'pending_profile': true},
           );
           try {
+            _requireNoDemo();
             await getAndCacheCurrentUser(
               alreadyRespondedToday: loginResponse.alreadyRespondedToday,
             );
           } catch (_) {
-            await SessionManager.logout();
+            await SessionManager.dropSignIn(loginResponse.accessToken);
             rethrow;
           }
           return loginResponse;
@@ -1133,6 +1137,12 @@ class ApiService {
 
   static ApiException _sessionChanged() =>
       ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+
+  // A demo opened while a sign-in or a registration was on its way: its answer
+  // belongs to neither, so nothing of it is kept.
+  static void _requireNoDemo() {
+    if (SessionManager.isDemo) throw _sessionChanged();
+  }
 
   static Future<String> _refreshAccessToken({double? hoursValidity}) async {
     final account = SessionManager.account;

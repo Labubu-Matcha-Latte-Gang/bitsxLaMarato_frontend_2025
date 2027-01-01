@@ -303,10 +303,7 @@ class SessionManager {
     }
     _account = null;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await _secureStore
-          .deleteAll({_tokenKey, _refreshTokenKey, _tokenExpiryKey});
-      await prefs.remove(_userDataKey);
+      await _deleteStored();
       return true;
     } catch (e) {
       print('Error during logout: $e');
@@ -314,6 +311,26 @@ class SessionManager {
     } finally {
       _clearKind();
     }
+  }
+
+  static Future<void> _deleteStored() async {
+    final prefs = await SharedPreferences.getInstance();
+    await _secureStore
+        .deleteAll({_tokenKey, _refreshTokenKey, _tokenExpiryKey});
+    await prefs.remove(_userDataKey);
+  }
+
+  /// Takes back what a sign-in that did not finish stored for [token]'s
+  /// account. Unlike [logout] it does so in a demo too, and leaves the demo.
+  static Future<void> dropSignIn(String token) async {
+    final stored = _accountOf(await _secureStore.read(_tokenKey));
+    if (stored != _accountOf(token)) return;
+    if (!isDemo) {
+      await logout();
+      return;
+    }
+    _account = null;
+    await _deleteStored();
   }
 
   static Future<bool> clearSession() async {
@@ -336,6 +353,8 @@ class SessionManager {
   }
 
   static Future<void> handleExpiredSession() async {
+    // A demo has no session that could expire.
+    if (isDemo) return;
     await logout();
     _onSessionExpired?.call();
   }

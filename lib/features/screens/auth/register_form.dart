@@ -27,7 +27,11 @@ class RegisterForm extends StatefulWidget {
   const RegisterForm({
     super.key,
     required this.onHeadingChanged,
+    this.onSending,
   });
+
+  /// Told true when a registration is sent and false when it is over.
+  final ValueChanged<bool>? onSending;
 
   final void Function(int step, RegisterRole role) onHeadingChanged;
 
@@ -212,6 +216,9 @@ class _RegisterFormState extends State<RegisterForm> {
 
   Future<void> _submitDoctor() async {
     setState(() => _sending = true);
+    // Kept: the form can be gone before the answer.
+    final onSending = widget.onSending;
+    onSending?.call(true);
     try {
       if (DemoMode.isActive || SessionManager.isDemo) {
         await DemoMode.deactivate();
@@ -241,12 +248,16 @@ class _RegisterFormState extends State<RegisterForm> {
       setState(() => _serverError =
           'No s’ha pogut connectar. Comprova la connexió i torna-ho a provar.');
     } finally {
+      onSending?.call(false);
       if (mounted) setState(() => _sending = false);
     }
   }
 
   Future<void> _submitPatient() async {
     setState(() => _sending = true);
+    // Kept: the form can be gone before the answer.
+    final onSending = widget.onSending;
+    onSending?.call(true);
     try {
       if (DemoMode.isActive || SessionManager.isDemo) {
         await DemoMode.deactivate();
@@ -284,6 +295,7 @@ class _RegisterFormState extends State<RegisterForm> {
             'S’ha produït un error inesperat en processar el registre.';
       });
     } finally {
+      onSending?.call(false);
       if (mounted) setState(() => _sending = false);
     }
   }

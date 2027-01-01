@@ -16,7 +16,10 @@ final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// Sign-in form (`#auth` in the design; D762-778, Spec 4.2, Plan T16).
 class LoginForm extends StatefulWidget {
-  const LoginForm({super.key});
+  const LoginForm({super.key, this.onSending});
+
+  /// Told true when a sign-in is sent and false when it is over.
+  final ValueChanged<bool>? onSending;
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -74,6 +77,9 @@ class _LoginFormState extends State<LoginForm> {
     if (!_validate()) return;
 
     setState(() => _sending = true);
+    // Kept: the form can be gone before the answer.
+    final onSending = widget.onSending;
+    onSending?.call(true);
     try {
       // Sign-in always ends any active demo before hitting the real API.
       if (DemoMode.isActive || SessionManager.isDemo) {
@@ -109,6 +115,7 @@ class _LoginFormState extends State<LoginForm> {
             'No s’ha pogut connectar. Comprova la connexió i torna-ho a provar.';
       });
     } finally {
+      onSending?.call(false);
       if (mounted) setState(() => _sending = false);
     }
   }
