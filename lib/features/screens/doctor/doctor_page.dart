@@ -17,6 +17,7 @@ import '../../../services/session_manager.dart';
 import '../../../theme/motion.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/type.dart';
+import '../../../widgets/announce.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/chips.dart';
 import '../../../widgets/shell/doctor_shell.dart';
@@ -519,6 +520,12 @@ class _DoctorPageState extends State<DoctorPage> {
         .width;
 
     return [
+      // Keyed: it keeps its wait while the rows around it come and go.
+      SpokenResults(
+        key: const ValueKey('search-results'),
+        query: query,
+        count: _found == null ? null : shown.length + others.length,
+      ),
       if (searching && shown.isEmpty && !nobody)
         Text('Cap dels teus pacients coincideix amb la cerca.', style: muted),
       if (!searching) Padding(

@@ -11,6 +11,7 @@ import '../../../services/session_manager.dart';
 import '../../../theme/motion.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/type.dart';
+import '../../../widgets/announce.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/card_fan.dart';
 import '../../../widgets/chips.dart';
@@ -361,6 +362,10 @@ class _CataloguePageState extends State<CataloguePage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          SpokenResults(
+              key: const ValueKey('search-results'),
+              query: _query.text.trim(),
+              count: matches.length),
           if (categories.length > 2)
             Semantics(
               container: true,

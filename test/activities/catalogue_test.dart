@@ -111,10 +111,16 @@ void main() {
     expect(find.textContaining('Dificultat'), findsNothing);
     await tester.enterText(find.byType(TextField), 'MITJA');
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['1 resultat']);
     expect(find.text('Sudoku (mitjà)'), findsOneWidget);
     expect(find.text('Memory Animals'), findsNothing);
     await tester.enterText(find.byType(TextField), 'escacs');
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['Cap resultat']);
     expect(find.text('Cap activitat coincideix amb la cerca'), findsOneWidget);
     await tester.tap(find.text('Mostra-les totes'));
     await tester.pumpAndSettle();

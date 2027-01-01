@@ -275,8 +275,13 @@ void main() {
     expect(api.requests.last, '/user/doctor/patients/search?q=did&limit=12');
     expect(chip('Tots (4)'), findsNothing);
 
+    tester.takeAnnouncements();
     await tester.enterText(find.byType(TextField), 'gal');
     await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    // Said once typing has paused.
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['1 resultat']);
     expect(find.byType(PatientRow), findsNothing);
     expect(find.text('Cap dels teus pacients coincideix amb la cerca.'),
         findsOneWidget);
@@ -285,6 +290,9 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'zzz');
     await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['Cap resultat']);
     expect(find.text('Cap pacient coincideix amb la cerca'), findsOneWidget);
     await close(tester);
   });
