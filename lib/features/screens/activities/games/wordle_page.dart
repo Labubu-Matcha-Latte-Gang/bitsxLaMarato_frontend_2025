@@ -476,9 +476,10 @@ class _WordlePageState extends State<WordlePage> {
         );
 
     return LayoutBuilder(builder: (context, box) {
-      // Ten keys fill the top row of a phone; else they stop at 46 px.
-      final ten = (box.maxWidth - 9 * gap) / 10;
-      final width = phone ? ten : min(46.0, ten);
+      // Each row on its own (`.kb button{flex:0 1 46px}`): its keys share the
+      // width and stop at 46 px, so the shorter rows have wider ones.
+      double width(int keys) =>
+          min(46.0, (box.maxWidth - (keys - 1) * gap) / keys);
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -488,7 +489,7 @@ class _WordlePageState extends State<WordlePage> {
               children: [
                 for (var i = 0; i < keys.length; i++) ...[
                   if (i > 0) SizedBox(width: gap),
-                  letter(keys[i], width),
+                  letter(keys[i], width(keys.length)),
                 ],
               ],
             ),

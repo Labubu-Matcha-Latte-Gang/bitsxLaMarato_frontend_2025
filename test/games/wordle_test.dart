@@ -167,6 +167,20 @@ void main() {
     expect(await loadWordList(wordleDictionary), contains('PORTA'));
   });
 
+  testWidgets('a shorter row of the keyboard has wider keys, 46 px at most',
+      (tester) async {
+    await _show(tester);
+    tester.view.physicalSize = const Size(768, 1024);
+    await tester.pump();
+    await _begin(tester);
+    double width(String key) => tester.getSize(_key(key)).width;
+    expect(width('Q'), lessThan(width('A')));
+    expect(width('A'), lessThan(width('Z')));
+    expect(width('Z'), 46);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('"Comença" starts, keys type and erase, the toasts speak',
       (tester) async {
     await _show(tester);
