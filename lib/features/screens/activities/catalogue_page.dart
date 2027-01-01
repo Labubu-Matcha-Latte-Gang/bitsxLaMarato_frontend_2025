@@ -20,6 +20,7 @@ import '../../../widgets/ns_dialog.dart';
 import '../../../widgets/segmented.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
+import '../../../widgets/steady_scroll.dart';
 import 'activity_row.dart';
 
 typedef _Family = ({
@@ -56,6 +57,7 @@ class CataloguePage extends StatefulWidget {
 
 class _CataloguePageState extends State<CataloguePage> {
   final _query = TextEditingController();
+  final _scroll = SteadyScrollController();
   List<CatalogueItem> _items = [];
   String? _category;
   bool _loading = true;
@@ -84,6 +86,7 @@ class _CataloguePageState extends State<CataloguePage> {
   @override
   void dispose() {
     _query.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -273,6 +276,7 @@ class _CataloguePageState extends State<CataloguePage> {
         final bodyHeight = math.max(0.0, constraints.maxHeight -
             top - headlineHeight - beforeHeader - headerHeight - afterHeader - bottom);
         return SingleChildScrollView(
+          controller: _scroll,
           padding: EdgeInsets.fromLTRB(horizontal, top, horizontal, bottom),
           child: Center(
             child: ConstrainedBox(

@@ -68,20 +68,15 @@ async function type(page, box, value, kept = value) {
 }
 
 /**
- * Types a search and waits for its [effect]. In a window tall enough for every
- * result: otherwise the field loses the keyboard when the page starts or stops
- * scrolling (the known fault of the test marked `fail` below).
+ * Types a search and waits for its [effect].
  */
 async function search(page, value, effect) {
-  const size = page.viewportSize();
-  await page.setViewportSize({ width: size.width, height: 3000 });
   const box = app(page).getByRole('textbox').first();
   await expect(async () => {
     await type(page, box, '');
     await type(page, box, value);
     await expect(effect).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 60000 });
-  await page.setViewportSize(size);
 }
 
 // ---------------------------------------------------------------- the routes
@@ -456,20 +451,48 @@ test('the patient searches, filters and opens every entry of the catalogue', asy
   await hash(page).toBe('#/activities');
 });
 
-// Known fault of the app, not of the demo: Flutter's web engine makes a new DOM
-// element for a node that becomes scrollable or stops being it, and moves the
-// field into it, which blurs it. The doctor's search does the same. Once this
-// passes, drop `fail` and the tall window of `search`.
-test('typing in the catalogue search keeps the keyboard', async ({ page }) => {
-  test.fail();
-  await enterDemo(page, 'patient');
-  await comeBack(page, '/#/activities');
+// Flutter's web engine makes a new DOM element for a node that becomes
+// scrollable or stops being it, which blurs the field in it: see
+// lib/widgets/steady_scroll.dart.
+for (const [role, address, text] of [
+  ['patient', '/#/activities', 'memory'],
+  ['patient', '/#/tests', 'stroop'],
+  ['doctor', '/#/doctor', 'anna'],
+]) {
+  for (const [width, height] of [[390, 844], [1440, 900], [1366, 650]]) {
+    test(`typing in the search of ${address} keeps the keyboard at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await enterDemo(page, role);
+      await comeBack(page, address);
+      const box = app(page).getByRole('textbox').first();
+      await box.click();
+      await expect(box).toBeFocused();
+      await page.waitForTimeout(500);
+      await page.keyboard.type(text, { delay: 150 });
+      await expect(box).toHaveValue(text, { timeout: 5000 });
+      for (let i = 0; i < text.length; i++) await page.keyboard.press('Backspace', { delay: 100 });
+      await expect(box).toHaveValue('');
+      await expect(box).toBeFocused();
+    });
+  }
+}
+
+// As when a phone's keyboard opens over the page and closes again.
+test('a field keeps the keyboard when the window gets lower', async ({ page }) => {
+  await comeBack(page, '/#/auth');
   const box = app(page).getByRole('textbox').first();
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await page.waitForTimeout(500);
   await box.click();
   await expect(box).toBeFocused();
-  await page.waitForTimeout(500);
-  await page.keyboard.type('memory', { delay: 150 });
-  await expect(box).toHaveValue('memory', { timeout: 5000 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 390, height: 420 });
+  await page.waitForTimeout(700);
+  await page.keyboard.type('pau@', { delay: 100 });
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await page.waitForTimeout(700);
+  await page.keyboard.type('exemple.test', { delay: 100 });
+  await expect(box).toHaveValue('pau@exemple.test');
 });
 
 for (const [device, use] of [['phone', {}], ['desktop', DESKTOP]]) {

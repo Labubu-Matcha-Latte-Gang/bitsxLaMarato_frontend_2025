@@ -22,6 +22,7 @@ import '../../../widgets/chips.dart';
 import '../../../widgets/shell/doctor_shell.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/state_box.dart';
+import '../../../widgets/steady_scroll.dart';
 import '../../../widgets/toast.dart';
 import 'dialogs/compare_dialog.dart';
 import 'widgets/patient_row.dart';
@@ -43,7 +44,7 @@ class _DoctorPageState extends State<DoctorPage> {
   final _selected = <String>{};
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
-  final _scroll = ScrollController();
+  final _scroll = SteadyScrollController();
 
   /// Holds the focus of everything in the scrolling part.
   final _listFocus = FocusNode(canRequestFocus: false, skipTraversal: true);

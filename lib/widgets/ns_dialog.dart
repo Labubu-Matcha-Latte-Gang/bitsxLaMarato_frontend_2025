@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
+import 'steady_scroll.dart';
 
 /// Shows what [builder] returns, normally an [NsDialog], over the app. Escape
 /// closes it, the backdrop does not. The focus stays inside and goes back to
@@ -44,6 +45,13 @@ class _NsDialogRoute<T> extends PopupRoute<T> {
   final double width, textSize;
   final bool sheet, still;
   final Color color;
+  final _scroll = SteadyScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Duration get transitionDuration => still
@@ -117,6 +125,7 @@ class _NsDialogRoute<T> extends PopupRoute<T> {
           child: SizedBox(
             width: double.infinity,
             child: SingleChildScrollView(
+              controller: _scroll,
               padding: phone
                   ? EdgeInsets.fromLTRB(
                       20, 24, 20, math.max(20, media.padding.bottom))

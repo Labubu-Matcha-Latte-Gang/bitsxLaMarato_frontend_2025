@@ -13,6 +13,7 @@ import '../../../widgets/icons.dart';
 import '../../../widgets/panel.dart';
 import '../../../widgets/segmented.dart';
 import '../../../widgets/shell/theme_button.dart';
+import '../../../widgets/steady_scroll.dart';
 import 'login_form.dart';
 import 'register_form.dart';
 
@@ -33,7 +34,7 @@ class _AuthPageState extends State<AuthPage> {
   int _regStep = 0;
   RegisterRole _regRole = RegisterRole.patient;
   final FocusNode _headingFocus = FocusNode();
-  final ScrollController _scrollController = ScrollController();
+  final _scrollController = SteadyScrollController();
 
   void _scrollToTopAndFocusHeading() {
     _headingFocus.requestFocus();
