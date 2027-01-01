@@ -12,7 +12,8 @@ import '../../../../widgets/buttons.dart';
 import 'game_clock.dart';
 import 'game_frame.dart';
 
-const _colors = [
+@visibleForTesting
+const stroopColours = [
   ('Vermell', Color(0xFFFF6B6B)),
   ('Blau', Color(0xFF5C9DFF)),
   ('Verd', Color(0xFF46CF78)),
@@ -29,7 +30,7 @@ const _id = 'dacad4aa-fedd-420a-b381-b1f78877f22e';
 const _colorNote = 'Aquest test necessita distingir colors. El lector de '
     'pantalla llegeix la paraula, però no el seu color.';
 
-/// The word shown and the colour it is written in, as places in [_colors].
+/// The word shown and the colour it is written in, as places in [stroopColours].
 typedef _Item = ({int word, int ink});
 
 /// The moments of the design's QA pictures: answered items and seconds.
@@ -99,8 +100,8 @@ class _StroopPageState extends State<StroopPage> {
         _deck = [
           for (var i = 0; i < _items; i++)
             (
-              word: _random.nextInt(_colors.length),
-              ink: _random.nextInt(_colors.length),
+              word: _random.nextInt(stroopColours.length),
+              ink: _random.nextInt(stroopColours.length),
             ),
         ];
         _clock!.start();
@@ -167,7 +168,7 @@ class _StroopPageState extends State<StroopPage> {
         announcement: !_playing || _done
             ? ''
             : 'Paraula ${_answered + 1} de $_items: '
-                '${_colors[_deck[_answered].word].$1.toUpperCase()}',
+                '${stroopColours[_deck[_answered].word].$1.toUpperCase()}',
         builder: (context, room) =>
             _playing ? _board(context, room) : _intro(context),
       );
@@ -192,7 +193,7 @@ class _StroopPageState extends State<StroopPage> {
           child: Stack(children: [
             _Stage(
               'VERMELL',
-              color: _colors[1].$2,
+              color: stroopColours[1].$2,
               minHeight: shortest
                   ? 56
                   : short
@@ -238,7 +239,7 @@ class _StroopPageState extends State<StroopPage> {
     final low = window.width >= NsWidth.twoColumns &&
         window.height <= NsHeight.sortingColumnsMax;
     final columns = window.width >= NsWidth.activitiesHeaderWide ? 3 : 2;
-    final rows = _colors.length ~/ columns;
+    final rows = stroopColours.length ~/ columns;
 
     final gap = short || small ? 8.0 : 12.0;
     final buttonHeight = short
@@ -283,7 +284,7 @@ class _StroopPageState extends State<StroopPage> {
     final item = _deck[min(_items - 1, _answered)];
 
     Widget answer(int i) {
-      final (name, color) = _colors[i];
+      final (name, color) = stroopColours[i];
       return NsPressable(
         onPressed: () => _pick(i),
         radius: NsRadius.m,
@@ -319,8 +320,8 @@ class _StroopPageState extends State<StroopPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Stage(
-          _colors[item.word].$1.toUpperCase(),
-          color: _colors[item.ink].$2,
+          stroopColours[item.word].$1.toUpperCase(),
+          color: stroopColours[item.ink].$2,
           height: stage,
           size: stroopWordSize(window),
         ),
