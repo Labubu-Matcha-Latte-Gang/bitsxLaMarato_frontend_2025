@@ -351,7 +351,9 @@ module.exports = [
       ['patient/qr-colours', at('08a865c2', 'colors'), [click('Codi QR')], 'patient-detail',
         [click('Codi QR')]],
     ].map(([name, app, steps, design, designSteps = []]) => ({
-      name,
+      // Not 'patient': the patient's own home has that name, and compare.cjs
+      // names its pictures by it.
+      name: name.replace(/^patient/, 'detail'),
       app,
       role: 'doctor',
       design,
