@@ -120,7 +120,11 @@ class _GameFrameState extends State<GameFrame> {
                   child: SharedName(
                     tag: gameTitleTag(ModalRoute.of(context)?.settings.name),
                     child: Text(widget.title,
-                        maxLines: 1,
+                        // More lines only for enlarged text.
+                        maxLines:
+                            MediaQuery.textScalerOf(context).scale(10) > 10
+                                ? 3
+                                : 1,
                         overflow: TextOverflow.ellipsis,
                         style: nsText(phone ? 18 : 20, 650,
                             height: 1.2, tracking: -.018)),

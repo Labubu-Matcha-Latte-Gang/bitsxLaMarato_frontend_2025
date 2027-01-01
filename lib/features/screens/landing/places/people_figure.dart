@@ -64,7 +64,8 @@ class PeopleFigure extends StatelessWidget {
         style: nsText(labelSize, 400, height: 1.2)
             .copyWith(color: rest ? c.ink2 : c.ink),
         textAlign: right ? TextAlign.right : TextAlign.left,
-        softWrap: small,
+        // Large text wraps: one line would run off the screen.
+        softWrap: small || MediaQuery.textScalerOf(context).scale(10) > 10,
         overflow: TextOverflow.visible,
       );
       return Entering(

@@ -90,14 +90,17 @@ class DoctorShell extends StatelessWidget {
                                   children: [
                                     const NsMark(),
                                     const SizedBox(width: 10),
+                                    // Large text shrinks to the room: the
+                                    // name is never cut.
                                     Flexible(
-                                      child: Text(
-                                        'NeuroSight',
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        overflow: TextOverflow.fade,
-                                        style: nsText(19, 700, tracking: -.02)
-                                            .copyWith(color: c.ink),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'NeuroSight',
+                                          style:
+                                              nsText(19, 700, tracking: -.02)
+                                                  .copyWith(color: c.ink),
+                                        ),
                                       ),
                                     ),
                                   ],

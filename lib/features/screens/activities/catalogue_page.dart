@@ -477,6 +477,7 @@ class _SearchBox extends StatelessWidget {
         style: nsText(16, 400, height: 1.5).copyWith(color: colors.ink),
         decoration: InputDecoration(
           hintText: hint,
+          hintMaxLines: 3,
           hintStyle: nsText(16, 400, height: 1.5).copyWith(color: colors.ink2),
           prefixIcon: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),

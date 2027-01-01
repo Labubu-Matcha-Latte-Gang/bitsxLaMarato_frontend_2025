@@ -114,16 +114,18 @@ class PatientNavTile extends StatelessWidget {
           final Color labelColor = current ? c.ink : c.ink2;
 
           final lineHeight = shortWide || signOut ? 1.2 : 1.5;
-          final labelWidget = Text(
+          final text = Text(
             label,
-            maxLines: wide ? 2 : 1,
-            overflow: wide ? TextOverflow.visible : TextOverflow.ellipsis,
+            maxLines: wide ? 3 : 1,
             textAlign: TextAlign.center,
             style: nsText(labelSize, 600, height: lineHeight).copyWith(
               color: labelColor,
               leadingDistribution: wide ? TextLeadingDistribution.even : null,
             ),
           );
+          // Large text shrinks to its fifth of the bar: no word is cut.
+          final labelWidget =
+              wide ? text : FittedBox(fit: BoxFit.scaleDown, child: text);
           final atDefaultScale = MediaQuery.textScalerOf(context)
                   .scale(labelSize) == labelSize;
           return Container(

@@ -45,6 +45,7 @@ class PatientSearchBox extends StatelessWidget {
         style: style.copyWith(color: c.ink),
         decoration: InputDecoration(
           hintText: 'Nom o cognom, mínim 2 lletres',
+          hintMaxLines: 3,
           hintStyle: style.copyWith(color: c.ink2),
           prefixIcon: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),

@@ -103,14 +103,16 @@ class LandingHeader extends StatelessWidget {
                       children: [
                         const NsMark(),
                         const SizedBox(width: 10),
+                        // Large text shrinks to the room: the name is
+                        // never cut.
                         Flexible(
-                          child: Text('NeuroSight',
-                              maxLines: 1,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
-                              style:
-                                  nsText(19, 700, height: 1.5, tracking: -.02)
-                                      .copyWith(color: c.ink)),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('NeuroSight',
+                                style: nsText(19, 700,
+                                        height: 1.5, tracking: -.02)
+                                    .copyWith(color: c.ink)),
+                          ),
                         ),
                       ],
                     ),
@@ -330,19 +332,23 @@ class _Segment extends StatelessWidget {
             ),
             child: child,
           ),
+          // 48 px, and taller when large text needs it.
           child: Container(
             width: narrow ? 44 : null,
-            height: 48,
-            constraints: const BoxConstraints(minWidth: 44),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
             padding: const EdgeInsets.fromLTRB(2, 0, 2, 14),
-            // The factors keep a wide segment as wide as its name.
+            // The factors keep a wide segment as large as its name.
             child: Align(
               alignment: Alignment.bottomLeft,
               widthFactor: 1,
+              heightFactor: 1,
               child: narrow
                   ? null
                   : Text(label,
-                      maxLines: 1,
+                      // A second line only for enlarged text.
+                      maxLines: MediaQuery.textScalerOf(context).scale(10) > 10
+                          ? 2
+                          : 1,
                       overflow: TextOverflow.ellipsis,
                       style: nsText(15, 600, height: 1.5).copyWith(color: ink)),
             ),

@@ -43,9 +43,11 @@ class PatientSummaryView extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 NsIconView(NsIcon.flag, size: 20, color: c.warn),
                 const SizedBox(width: 8),
-                Text('Per revisar',
-                    style: nsText(sentenceSize, 550, height: 1.4)
-                        .copyWith(color: c.warn)),
+                Flexible(
+                  child: Text('Per revisar',
+                      style: nsText(sentenceSize, 550, height: 1.4)
+                          .copyWith(color: c.warn)),
+                ),
               ]),
             ),
             const WidgetSpan(child: SizedBox(width: 12)),
