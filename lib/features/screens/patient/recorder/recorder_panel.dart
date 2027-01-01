@@ -450,9 +450,9 @@ class _RecorderPanelState extends State<RecorderPanel> {
                   child: StateBox(
                     error: true,
                     title: 'No s’ha pogut enviar la gravació',
-                    text: recordAgain
-                        ? controller.message!
-                        : 'Comprova la connexió i torna-ho a provar.',
+                    // No message when the account changed under the recording.
+                    text: (recordAgain ? controller.message : null) ??
+                        'Comprova la connexió i torna-ho a provar.',
                     actions: [
                       NsButton(
                         'Torna-ho a provar',
