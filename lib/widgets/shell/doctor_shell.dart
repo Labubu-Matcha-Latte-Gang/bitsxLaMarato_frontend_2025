@@ -84,26 +84,31 @@ class DoctorShell extends StatelessWidget {
                                       '/doctor', (_) => false);
                                 }
                               },
-                              builder: (context, _) => ExcludeSemantics(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const NsMark(),
-                                    const SizedBox(width: 10),
-                                    // Large text shrinks to the room: the
-                                    // name is never cut.
-                                    Flexible(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'NeuroSight',
-                                          style:
-                                              nsText(19, 700, tracking: -.02)
-                                                  .copyWith(color: c.ink),
+                              builder: (context, _) => ConstrainedBox(
+                                // The design's link is 44 px high.
+                                constraints:
+                                    const BoxConstraints(minHeight: 44),
+                                child: ExcludeSemantics(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const NsMark(),
+                                      const SizedBox(width: 10),
+                                      // Large text shrinks to the room: the
+                                      // name is never cut.
+                                      Flexible(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'NeuroSight',
+                                            style:
+                                                nsText(19, 700, tracking: -.02)
+                                                    .copyWith(color: c.ink),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

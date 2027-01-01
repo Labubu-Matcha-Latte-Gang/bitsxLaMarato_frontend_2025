@@ -95,9 +95,9 @@ class LandingHeader extends StatelessWidget {
                   onPressed: onLogo,
                   radius: NsRadius.s,
                   pressScale: 1,
+                  // The design's link is 44 px high (`a{min-height:44px}`).
                   builder: (context, hovered) => ConstrainedBox(
-                    constraints:
-                        BoxConstraints(minHeight: _narrow(size) ? 44 : 37),
+                    constraints: const BoxConstraints(minHeight: 44),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

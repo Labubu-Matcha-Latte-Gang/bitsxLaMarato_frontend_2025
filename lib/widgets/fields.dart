@@ -236,21 +236,23 @@ class _NsSelectState<T> extends State<NsSelect<T>> {
             FocusManager.instance.highlightMode ==
                 FocusHighlightMode.traditional,
         radius: NsRadius.s,
-        child: Container(
-          constraints: BoxConstraints(
-              minHeight: nsFieldHeight(MediaQuery.sizeOf(context))),
-          decoration: BoxDecoration(
-            color: c.bg,
-            border: Border.all(
-                color: error == null ? c.outline : c.error,
-                width: error == null ? 1 : 2),
-            borderRadius: BorderRadius.circular(NsRadius.s),
-          ),
-          // The border takes its width from these, so the text stays put.
-          padding: EdgeInsets.symmetric(horizontal: error == null ? 15 : 14),
-          child: MergeSemantics(
-            child: Semantics(
-              label: name,
+        // The node is the whole field, border included: 44 px at the least.
+        child: MergeSemantics(
+          child: Semantics(
+            label: name,
+            child: Container(
+              constraints: BoxConstraints(
+                  minHeight: nsFieldHeight(MediaQuery.sizeOf(context))),
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border.all(
+                    color: error == null ? c.outline : c.error,
+                    width: error == null ? 1 : 2),
+                borderRadius: BorderRadius.circular(NsRadius.s),
+              ),
+              // The border takes its width from these, so the text stays put.
+              padding:
+                  EdgeInsets.symmetric(horizontal: error == null ? 15 : 14),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<T>(
                   value: widget.value,

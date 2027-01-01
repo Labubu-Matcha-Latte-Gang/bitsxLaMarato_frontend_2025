@@ -223,17 +223,22 @@ class _AuthPageState extends State<AuthPage> {
                               radius: NsRadius.s,
                               onPressed: () =>
                                   Navigator.of(context).pushNamed('/'),
-                              builder: (context, _) => Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const NsMark(width: 36),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    'NeuroSight',
-                                    style: nsText(19, 700, tracking: -.02)
-                                        .copyWith(color: c.ink),
-                                  ),
-                                ],
+                              // The design's link is 44 px high.
+                              builder: (context, _) => ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(minHeight: 44),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const NsMark(width: 36),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'NeuroSight',
+                                      style: nsText(19, 700, tracking: -.02)
+                                          .copyWith(color: c.ink),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             const Spacer(),

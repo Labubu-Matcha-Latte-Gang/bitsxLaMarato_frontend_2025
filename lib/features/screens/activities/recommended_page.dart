@@ -336,9 +336,19 @@ class _Recommendation extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: NsPressable(
               onPressed: onCatalogue,
-              builder: (context, _) => Text('Totes les activitats',
-                  style: regular.copyWith(
-                      color: colors.accent, decoration: TextDecoration.underline)),
+              // The design's link is 44 px high.
+              builder: (context, _) => ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  alignment: Alignment.centerLeft,
+                  child: Text('Totes les activitats',
+                      style: regular.copyWith(
+                          color: colors.accent,
+                          decoration: TextDecoration.underline)),
+                ),
+              ),
             ),
           ),
         ),

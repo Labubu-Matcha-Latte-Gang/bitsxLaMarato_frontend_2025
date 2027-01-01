@@ -281,9 +281,8 @@ class _PatientSidebarState extends State<_PatientSidebar> {
                       onPressed: () => widget.onNavigate('/patient'),
                       builder: (context, _) => SizedBox(
                         width: double.infinity,
-                        height: short
-                            ? (size.width < NsWidth.twoColumns ? 44 : 37)
-                            : 54,
+                        // At least the 44 px of the design's link.
+                        height: short ? 44 : 54,
                         child: Padding(
                           padding: EdgeInsets.only(top: short ? 0 : 2),
                           child: Align(
