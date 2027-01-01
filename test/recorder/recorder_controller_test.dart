@@ -103,6 +103,7 @@ class _FakeApiClient implements TranscriptionClient {
   bool dropResponseNextUpload = false;
   Completer<void>? uploadGate;
   Completer<void>? completeGate;
+  int? refuseStatus;
   String responseTranscript = 'Transcripció de prova.';
 
   @override
@@ -118,6 +119,9 @@ class _FakeApiClient implements TranscriptionClient {
     if (failAllUploads || failNextUpload) {
       failNextUpload = false;
       throw StateError('network upload failure');
+    }
+    if (refuseStatus != null) {
+      throw ApiException('refused', refuseStatus!);
     }
     if (!storedKeys.add(key)) {
       throw ApiException('Duplicate chunk ($key)', 422);
@@ -761,6 +765,86 @@ void main() {
       );
       expect(api.uploads[2].request.audioBytes, api.uploads[1].request.audioBytes);
       expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
+      c.dispose();
+    });
+  });
+
+  test('a last piece of 1000 bytes or less is not sent', () {
+    fakeAsync((async) {
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 10));
+      recorder.nextFileSizeBytes = 1000;
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(api.uploads, hasLength(2));
+      expect(c.partLost, isFalse);
+      c.dispose();
+    });
+  });
+
+  test('a refused piece does not hold back the ones that arrived', () {
+    fakeAsync((async) {
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5)); // S/0 arrives
+      api.refuseStatus = 400;
+      async.elapse(const Duration(seconds: 5)); // S/1 refused
+      api.refuseStatus = null;
+      expect(c.state, RecorderState.recording);
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(c.partLost, isTrue);
+      expect(api.completions, hasLength(1));
+      c.dispose();
+    });
+  });
+
+  test('when every piece is refused the patient is asked to record again', () {
+    fakeAsync((async) {
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+      api.refuseStatus = 400;
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.failed);
+      expect(c.canResend, isFalse);
+      expect(api.completions, isEmpty);
+      c.retry();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.idle);
+      c.dispose();
+    });
+  });
+
+  test('a piece refused on retry is dropped and the rest completes', () {
+    fakeAsync((async) {
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5));
+      api.failNextUpload = true;
+      async.elapse(const Duration(seconds: 5));
+      c.stop();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.failed);
+      expect(c.canResend, isTrue);
+
+      api.refuseStatus = 400;
+      c.retry();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(c.partLost, isTrue);
       c.dispose();
     });
   });

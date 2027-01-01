@@ -390,7 +390,11 @@ class _RecorderPanelState extends State<RecorderPanel> {
           final controller = widget.controller!;
           final state = controller.state;
 
+          final real = controller is RecorderController ? controller : null;
+
           if (state == RecorderState.failed) {
+            // Nothing left to send again: only a new recording can help.
+            final recordAgain = real != null && !real.canResend;
             return wrapColumn(
               Center(
                 child: ConstrainedBox(
@@ -398,7 +402,9 @@ class _RecorderPanelState extends State<RecorderPanel> {
                   child: StateBox(
                     error: true,
                     title: 'No s’ha pogut enviar la gravació',
-                    text: 'Comprova la connexió i torna-ho a provar.',
+                    text: recordAgain
+                        ? controller.message!
+                        : 'Comprova la connexió i torna-ho a provar.',
                     actions: [
                       NsButton(
                         'Torna-ho a provar',
@@ -482,6 +488,16 @@ class _RecorderPanelState extends State<RecorderPanel> {
                             padding: const EdgeInsets.only(bottom: 20),
                             child: Text(
                               widget.emptyDoneNote,
+                              textAlign: TextAlign.center,
+                              style: nsText(baseTextSize, 400, height: 1.5)
+                                  .copyWith(color: c.ink2),
+                            ),
+                          ),
+                        if (real?.partLost ?? false)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            child: Text(
+                              'Una part de la gravació no s’ha pogut processar.',
                               textAlign: TextAlign.center,
                               style: nsText(baseTextSize, 400, height: 1.5)
                                   .copyWith(color: c.ink2),

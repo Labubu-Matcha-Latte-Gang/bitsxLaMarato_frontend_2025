@@ -1,0 +1,93 @@
+import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_panel.dart';
+import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
+import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Web implements WebAudioRecorderClient {
+  Future<void> Function(Uint8List bytes)? onChunk;
+
+  @override
+  Future<bool> ensurePermission() async => true;
+
+  @override
+  Future<void> start(Future<void> Function(Uint8List bytes) onChunk) async =>
+      this.onChunk = onChunk;
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  void dispose() {}
+}
+
+class _Api implements TranscriptionClient {
+  bool refuse = false;
+
+  @override
+  Future<TranscriptionResponse> uploadChunk(
+      TranscriptionChunkRequest request) async {
+    if (refuse) throw ApiException('refused', 400);
+    return TranscriptionResponse(status: 'ok');
+  }
+
+  @override
+  Future<TranscriptionResponse> completeSession(
+          TranscriptionCompleteRequest request) async =>
+      TranscriptionResponse(status: 'completed', transcription: 'Hola.');
+}
+
+Future<void> _recordAndStop(
+    WidgetTester tester, _Web web, _Api api, List<bool> refused) async {
+  final controller = RecorderController(
+    questionId: 'q',
+    isWeb: true,
+    webRecorderFactory: (_) => web,
+    apiClient: api,
+  );
+  addTearDown(controller.dispose);
+  await tester.pumpWidget(MaterialApp(
+    theme: nsTheme(Brightness.dark),
+    home: Scaffold(
+      body: RecorderPanel(
+        questionText: 'Com et sents?',
+        controller: controller,
+        doneHeading: 'Resposta enregistrada!',
+        nextLabel: 'Veure les activitats',
+        onNext: () {},
+      ),
+    ),
+  ));
+  await controller.start();
+  for (final refuse in refused) {
+    api.refuse = refuse;
+    await web.onChunk!(Uint8List(2000));
+  }
+  await tester.pump(const Duration(seconds: 10));
+  await controller.stop();
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a lost part is told beside the saved answer', (tester) async {
+    await _recordAndStop(tester, _Web(), _Api(), [false, true]);
+    expect(find.text('Resposta enregistrada!'), findsOneWidget);
+    expect(find.text('Una part de la gravació no s’ha pogut processar.'),
+        findsOneWidget);
+  });
+
+  testWidgets('with nothing stored the patient is asked to record again',
+      (tester) async {
+    await _recordAndStop(tester, _Web(), _Api(), [true]);
+    expect(
+        find.text('No s’ha pogut enregistrar la resposta. Torna-la a explicar.'),
+        findsOneWidget);
+    expect(find.text('Comprova la connexió i torna-ho a provar.'), findsNothing);
+    await tester.tap(find.text('Torna-ho a provar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prem per començar'), findsWidgets);
+  });
+}
