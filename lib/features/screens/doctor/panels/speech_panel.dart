@@ -105,7 +105,7 @@ class SpeechPanel extends StatelessWidget {
           const PanelHeading('Evolució de les mètriques de la parla'),
           if (entries.isNotEmpty)
             Text(
-                'Darreres ${entries.length} respostes. El número és el darrer valor.',
+                '${entries.length == 1 ? 'Darrera resposta.' : 'Darreres ${entries.length} respostes.'} El número és el darrer valor.',
                 style: panelSmall(context)),
           Expanded(child: grid),
         ],

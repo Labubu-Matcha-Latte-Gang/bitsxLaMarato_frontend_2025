@@ -161,6 +161,16 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('speech: one answer is counted in the singular', (tester) async {
+    record(answers: [
+      _answer(1, 'words', 'Pregunta', 'Text', {'noun_count': 9}),
+    ]);
+    await open(tester, PatientTab.speech);
+    expect(find.text('Darrera resposta. El número és el darrer valor.'),
+        findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('speech: nothing at all shows nine dashes and no count',
       (tester) async {
     record();
