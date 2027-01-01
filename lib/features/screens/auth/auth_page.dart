@@ -35,6 +35,9 @@ class _AuthPageState extends State<AuthPage> {
   RegisterRole _regRole = RegisterRole.patient;
   final FocusNode _headingFocus = FocusNode();
   final _scrollController = SteadyScrollController();
+  // The layouts differ by window size; what is typed lives in the forms.
+  final _loginForm = GlobalKey();
+  final _registerForm = GlobalKey();
 
   /// Sign-ins and registrations on their way: no demo starts meanwhile.
   int _sending = 0;
@@ -143,9 +146,10 @@ class _AuthPageState extends State<AuthPage> {
         ),
         SizedBox(height: formTop),
         if (_tab == AuthTab.login)
-          LoginForm(onSending: _onSending)
+          LoginForm(key: _loginForm, onSending: _onSending)
         else
           RegisterForm(
+            key: _registerForm,
             onSending: _onSending,
             onHeadingChanged: (step, role) {
               setState(() {
