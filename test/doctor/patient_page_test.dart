@@ -330,4 +330,36 @@ void main() {
         check: (_) => expect(find.byType(StateBox), findsOneWidget));
     await tester.pump(const Duration(seconds: 6));
   });
+
+  // These two addresses have the same key.
+  for (final (what, email, shown) in [
+    ('from the list', 'p2222382@exemple.test', 'Dos Segon'),
+    ('from the address alone', null, null),
+  ]) {
+    testWidgets('two patients with one key, opened $what', (tester) async {
+      FakeBackend(
+        people: {'p2039599': ('U', 'Primer'), 'p2222382': ('Dos', 'Segon')},
+        mine: ['p2039599', 'p2222382'],
+        activity: {},
+      );
+      final key = patientKey('p2039599@exemple.test');
+      expect(patientKey('p2222382@exemple.test'), key);
+      await tester.pumpWidget(MaterialApp(
+        theme: nsTheme(Brightness.dark),
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          settings: RouteSettings(arguments: email),
+          builder: (_) => page(key),
+        ),
+      ));
+      await settle(tester);
+      expect(find.text('U Primer'), findsNothing);
+      if (shown != null) {
+        expect(find.text(shown), findsOneWidget);
+      } else {
+        expect(find.text('Dos Segon'), findsNothing);
+        expect(find.byType(StateBox), findsOneWidget);
+      }
+      await close(tester);
+    });
+  }
 }

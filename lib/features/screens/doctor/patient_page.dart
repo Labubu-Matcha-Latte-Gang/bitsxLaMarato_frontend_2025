@@ -78,6 +78,9 @@ class _PatientPageState extends State<PatientPage> {
   bool _failed = false;
   bool _opened = false;
 
+  /// The email the list opened this page with; the address alone has a key.
+  String? _email;
+
   /// The repository's session that [_entry] and [_data] belong to.
   int _session = 0;
 
@@ -102,6 +105,10 @@ class _PatientPageState extends State<PatientPage> {
     super.didChangeDependencies();
     if (_opened) return;
     _opened = true;
+    final arguments = ModalRoute.of(context)?.settings.arguments;
+    if (arguments is String && patientKey(arguments) == widget.id) {
+      _email = arguments;
+    }
     if (kQa && SessionManager.isDemo) {
       _preview = qaState(ModalRoute.of(context)?.settings);
       if (_preview == 'colors') {
@@ -128,12 +135,14 @@ class _PatientPageState extends State<PatientPage> {
     });
   }
 
-  /// Only the list says which patient a key stands for.
+  /// Only the list says which patient a key stands for. Two can share one:
+  /// then only the email tells, and without it neither is shown.
   PatientEntry? _find() {
-    for (final entry in _repository.patients ?? const <PatientEntry>[]) {
-      if (patientKey(entry.email) == widget.id) return entry;
-    }
-    return null;
+    final email = _email;
+    if (email != null) return _repository.byEmail(email);
+    final matches = (_repository.patients ?? const <PatientEntry>[])
+        .where((entry) => patientKey(entry.email) == widget.id);
+    return matches.length == 1 ? matches.first : null;
   }
 
   Future<void> _load() async {
