@@ -339,6 +339,17 @@ module.exports = [
       ['patient/nodata', '/doctor', anna, 'doctor', [{ ...anna[0], role: 'searchbox' }, ...anna.slice(2, -1), open('Anna Prova')]],
       ['patient/loading', at('08a865c2', 'loading'), [], 'patient-detail/loading'],
       ['patient/error', at('08a865c2', 'error'), [], 'patient-detail/error'],
+      // The other three tabs, for the demo patient and where others differ.
+      ...[['speech', 'Parla'], ['answers', 'Respostes'], ['results', 'Resultats']].flatMap(
+        ([tab, label]) => [['', '08a865c2'], ['-maria', '6c160bdb'], ['-pere', '7bb2eb15']].map(([who, key]) =>
+          [`patient/${tab}${who}`, at(key), [click(label)], who ? 'doctor' : `patient-detail/${tab}`,
+            who ? [open(who === '-maria' ? 'Maria Exemple' : 'Pere Fictici'), click(label, 'tab')] : []])),
+      ['patient/report', demo, [click('Descarrega l’informe')], 'patient-detail',
+        [click('Descarrega l’informe')]],
+      ['patient/qr', demo, [click('Codi QR')], 'patient-detail', [click('Codi QR')]],
+      // The design has no colour choice here: signed in only, shown by a QA build.
+      ['patient/qr-colours', at('08a865c2', 'colors'), [click('Codi QR')], 'patient-detail',
+        [click('Codi QR')]],
     ].map(([name, app, steps, design, designSteps = []]) => ({
       name,
       app,
