@@ -236,9 +236,10 @@ class _RegisterFormState extends State<RegisterForm> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _serverError = e.message);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() => _serverError = 'Error de connexió: ${e.toString()}');
+      setState(() => _serverError =
+          'No s’ha pogut connectar. Comprova la connexió i torna-ho a provar.');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -276,11 +277,11 @@ class _RegisterFormState extends State<RegisterForm> {
       } else if (result is PatientRegistrationFailure) {
         setState(() => _serverError = result.message);
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _serverError =
-            'S’ha produït un error inesperat en processar el registre: ${e.toString()}';
+            'S’ha produït un error inesperat en processar el registre.';
       });
     } finally {
       if (mounted) setState(() => _sending = false);

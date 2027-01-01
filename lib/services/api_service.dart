@@ -18,6 +18,11 @@ typedef _AuthorizedRequest = Future<http.Response> Function(
   http.Client client,
 );
 
+// An exception's text holds the address, often with an email in it, and a body
+// that is no JSON holds anything: neither is ever part of a message.
+const _offline =
+    'No s’ha pogut connectar. Comprova la connexió i torna-ho a provar.';
+
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   late http.Client _client;
@@ -154,8 +159,7 @@ class ApiService {
           throw ApiException(errorMessage, response.statusCode);
         } catch (e) {
           if (e is ApiException) rethrow;
-          throw ApiException(
-              '$errorMessage\nDetalls: ${response.body}', response.statusCode);
+          throw ApiException(errorMessage, response.statusCode);
         }
       }
     } catch (e) {
@@ -163,7 +167,7 @@ class ApiService {
         rethrow;
       }
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -200,7 +204,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -255,7 +259,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -291,7 +295,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -332,7 +336,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -372,7 +376,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -399,7 +403,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -429,7 +433,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -456,7 +460,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -483,7 +487,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -563,8 +567,7 @@ class ApiService {
           throw ApiException(errorMessage, response.statusCode);
         } catch (e) {
           if (e is ApiException) rethrow;
-          throw ApiException(
-              '$errorMessage\nDetalls: ${response.body}', response.statusCode);
+          throw ApiException(errorMessage, response.statusCode);
         }
       }
     } catch (e) {
@@ -572,7 +575,7 @@ class ApiService {
         rethrow;
       }
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -612,8 +615,8 @@ class ApiService {
           );
           return loginResponse;
         } catch (e) {
-          throw ApiException(
-              'Error processant la resposta: ${e.toString()}', 200);
+          if (e is ApiException) rethrow;
+          throw ApiException(_offline, 200);
         }
       } else {
         // Manejo de errores específicos
@@ -654,8 +657,7 @@ class ApiService {
             errorMessage = 'Error inesperat del servidor en iniciar sessió.';
             break;
           default:
-            errorMessage =
-                'Error desconegut (${response.statusCode}): ${response.body}';
+            errorMessage = 'Error inesperat del servidor en iniciar sessió.';
         }
 
         throw ApiException(errorMessage, response.statusCode);
@@ -665,7 +667,7 @@ class ApiService {
         rethrow;
       }
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -692,7 +694,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -733,7 +735,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -763,7 +765,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -789,7 +791,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -819,7 +821,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -850,7 +852,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -884,7 +886,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -898,7 +900,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -949,7 +951,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -979,7 +981,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -1023,7 +1025,7 @@ class ApiService {
       return completeResponse;
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw ApiException('Error uploading recording: ${e.toString()}', 0);
+      throw ApiException(_offline, 0);
     }
   }
 
@@ -1070,7 +1072,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -1244,7 +1246,7 @@ class ApiService {
       await SessionManager.handleExpiredSession();
       if (e is ApiException) rethrow;
       throw ApiException(
-        'No s\'ha pogut refrescar la sessió: ${e.toString()}',
+        'No s\'ha pogut refrescar la sessió.',
         401,
       );
     }
