@@ -167,7 +167,9 @@ async function enterDemo(page, role) {
   await ready(page);
   await semantics(page);
   const buttonName = role === 'doctor' ? 'Demo doctor' : 'Demo pacient';
-  const button = page.locator('flt-semantics-host').getByRole('button', { name: buttonName });
+  // The landing has this button twice, at the top and at the end, and it can
+  // still be on the tree beside /auth's while the page changes.
+  const button = page.locator('flt-semantics-host').getByRole('button', { name: buttonName }).first();
   await expect(button).toBeVisible();
   await button.click();
 }
