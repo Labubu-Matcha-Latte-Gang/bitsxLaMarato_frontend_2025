@@ -34,6 +34,8 @@ class _Web implements WebAudioRecorderClient {
 
 class _Api implements TranscriptionClient {
   bool refuse = false;
+  // Answers to the completion, first to last; then it succeeds.
+  List<int> completions = [];
 
   @override
   Future<TranscriptionResponse> uploadChunk(
@@ -44,8 +46,12 @@ class _Api implements TranscriptionClient {
 
   @override
   Future<TranscriptionResponse> completeSession(
-          TranscriptionCompleteRequest request) async =>
-      TranscriptionResponse(status: 'completed', transcription: 'Hola.');
+      TranscriptionCompleteRequest request) async {
+    if (completions.isNotEmpty) {
+      throw ApiException('no', completions.removeAt(0));
+    }
+    return TranscriptionResponse(status: 'completed', transcription: 'Hola.');
+  }
 }
 
 Future<void> _recordAndStop(
@@ -105,5 +111,18 @@ void main() {
     await tester.tap(find.text('Torna-ho a provar'));
     await tester.pumpAndSettle();
     expect(find.text('Prem per començar'), findsWidgets);
+  });
+
+  testWidgets('an answer that cannot be confirmed leaves only the way out',
+      (tester) async {
+    await _recordAndStop(
+        tester, _Web(), _Api()..completions = [500, 404], [false]);
+    await tester.tap(find.text('Torna-ho a provar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No sabem si la resposta s’ha desat.'), findsOneWidget);
+    expect(find.text('No s’ha pogut enviar la gravació'), findsNothing);
+    expect(find.text('Torna-ho a provar'), findsNothing);
+    expect(find.text('Veure les activitats'), findsOneWidget);
   });
 }

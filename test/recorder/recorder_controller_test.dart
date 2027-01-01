@@ -128,6 +128,7 @@ class _FakeApiClient implements TranscriptionClient {
   Completer<void>? holdNext;
   Completer<void>? completeGate;
   int? refuseStatus;
+  int? completeStatus;
   String responseTranscript = 'Transcripció de prova.';
 
   @override
@@ -173,6 +174,9 @@ class _FakeApiClient implements TranscriptionClient {
     if (failNextComplete) {
       failNextComplete = false;
       throw StateError('network complete failure');
+    }
+    if (completeStatus != null) {
+      throw ApiException('refused', completeStatus!);
     }
     completions.add(request);
     return TranscriptionResponse(
@@ -791,6 +795,46 @@ void main() {
         expect(c.partLost, isTrue, reason: 'last: $last');
         expect(api.uploads, hasLength(2));
         expect(api.completions, hasLength(1));
+        c.dispose();
+      }
+    });
+  });
+
+  test('a completion the server can never accept is not retried', () {
+    fakeAsync((async) {
+      for (final (status, lost, unconfirmed) in [
+        (422, false, false), // nothing understandable in it
+        (422, true, false),
+        (404, true, true), // stored before the answer was lost, or never there
+      ]) {
+        api = _FakeApiClient();
+        final c = makeController();
+        c.start();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 10));
+        if (lost) {
+          api.failNextComplete = true;
+        } else {
+          api.completeStatus = status;
+        }
+        c.stop();
+        async.flushMicrotasks();
+        if (lost) {
+          expect(c.canResend, isTrue);
+          api.completeStatus = status;
+          c.retry();
+          async.flushMicrotasks();
+        }
+
+        expect(c.state, RecorderState.failed, reason: '$status $lost');
+        expect(c.canResend, isFalse, reason: '$status $lost');
+        expect(c.unconfirmed, unconfirmed);
+        expect(
+          c.message,
+          unconfirmed
+              ? 'No sabem si la resposta s’ha desat.'
+              : 'No s’ha pogut enregistrar la resposta. Torna-la a explicar.',
+        );
         c.dispose();
       }
     });

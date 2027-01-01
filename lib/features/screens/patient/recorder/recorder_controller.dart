@@ -168,6 +168,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   static const String _recordAgain =
       'No s’ha pogut enregistrar la resposta. Torna-la a explicar.';
+  static const String _maybeStored = 'No sabem si la resposta s’ha desat.';
 
   static String _defaultSessionId() => const Uuid().v4();
 
@@ -249,6 +250,11 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   /// After a failure: whether [retry] has something to send again.
   bool get canResend => _retrySessionId != null;
+
+  /// The pieces are gone from the server and no answer to the completion that
+  /// took them arrived, so whether it was stored is not known.
+  bool get unconfirmed =>
+      _state == RecorderState.failed && _message == _maybeStored;
 
   /// Silently checks microphone permission on non-web targets ahead of start.
   Future<void> prefetchPermission() async {
@@ -602,12 +608,23 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         _state = RecorderState.failed;
         return;
       }
-      final response = await _apiClient.completeSession(
-        TranscriptionCompleteRequest(
-          sessionId: sessionId,
-          questionId: questionId,
-        ),
-      );
+      final TranscriptionResponse response;
+      try {
+        response = await _apiClient.completeSession(
+          TranscriptionCompleteRequest(
+            sessionId: sessionId,
+            questionId: questionId,
+          ),
+        );
+      } on ApiException catch (e) {
+        // 422: nothing in it to store. 404: nothing left under this id.
+        if (e.statusCode != 422 && e.statusCode != 404) rethrow;
+        if (_dropped) return;
+        _retrySessionId = null;
+        _message = e.statusCode == 422 ? _recordAgain : _maybeStored;
+        _state = RecorderState.failed;
+        return;
+      }
       if (_dropped) return;
 
       _transcript = response.transcription ?? response.partialText ?? '';
@@ -859,12 +876,18 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
       _transcript = response.transcription ?? response.partialText ?? '';
       success = true;
-    } catch (_) {
+    } catch (e) {
       if (_dropped) return;
-      _hasUploadError = true;
-      _retrySessionId = sessionId;
-      _message =
-          "No s'ha pogut completar la transcripció, però pots continuar.";
+      // Silence, nothing understandable: sending it again changes nothing.
+      if (e is ApiException && e.statusCode == 422) {
+        _retrySessionId = null;
+        _message = _recordAgain;
+      } else {
+        _hasUploadError = true;
+        _retrySessionId = sessionId;
+        _message =
+            "No s'ha pogut completar la transcripció, però pots continuar.";
+      }
     } finally {
       _isUploading = false;
       _currentSessionId = null;

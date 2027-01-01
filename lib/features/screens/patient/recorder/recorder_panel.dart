@@ -443,22 +443,29 @@ class _RecorderPanelState extends State<RecorderPanel> {
           if (state == RecorderState.failed) {
             // Nothing left to send again: only a new recording can help.
             final recordAgain = real != null && !real.canResend;
+            // It may be stored: neither "not sent" nor "say it again" is sure.
+            final unconfirmed = real?.unconfirmed ?? false;
             return wrapColumn(
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: StateBox(
                     error: true,
-                    title: 'No s’ha pogut enviar la gravació',
+                    title: unconfirmed
+                        ? controller.message!
+                        : 'No s’ha pogut enviar la gravació',
                     // No message when the account changed under the recording.
-                    text: (recordAgain ? controller.message : null) ??
-                        'Comprova la connexió i torna-ho a provar.',
+                    text: unconfirmed
+                        ? null
+                        : (recordAgain ? controller.message : null) ??
+                            'Comprova la connexió i torna-ho a provar.',
                     actions: [
-                      NsButton(
-                        'Torna-ho a provar',
-                        kind: NsButtonKind.fill,
-                        onPressed: controller.retry,
-                      ),
+                      if (!unconfirmed)
+                        NsButton(
+                          'Torna-ho a provar',
+                          kind: NsButtonKind.fill,
+                          onPressed: controller.retry,
+                        ),
                       NsButton(
                         widget.secondaryFailLabel,
                         kind: NsButtonKind.line,
