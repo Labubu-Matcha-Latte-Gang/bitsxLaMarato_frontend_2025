@@ -1,4 +1,5 @@
 import 'package:bitsxlamarato_frontend_2025/app_state.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/landing/landing_scroll.dart';
 import 'package:bitsxlamarato_frontend_2025/platform/platform.dart';
 import 'package:bitsxlamarato_frontend_2025/qa/qa.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
@@ -84,7 +85,41 @@ class _MyAppState extends State<MyApp> {
   final _observer = NsRouteObserver();
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_keepFocusSeen);
+  }
+
+  FocusNode? _focused;
+
+  // Flutter scrolls only the way the traversal goes: after the last control the
+  // first one takes the focus and stays above the window.
+  void _keepFocusSeen() {
+    final node = FocusManager.instance.primaryFocus;
+    if (node == _focused) return;
+    _focused = node;
+    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = node?.context;
+      if (context == null || !context.mounted || !node!.hasPrimaryFocus) return;
+      // The landing rests on its places and moves itself.
+      if (Scrollable.maybeOf(context)?.widget.physics is LandingPhysics) return;
+      // Each does nothing when that edge is already inside.
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeListener(_keepFocusSeen);
     _observer.dispose();
     super.dispose();
   }

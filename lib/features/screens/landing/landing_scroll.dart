@@ -206,6 +206,22 @@ class LandingScroll {
     _move(r[i].$1, instant: instant);
   }
 
+  /// Brings [top] to [bottom] of the place [index] into the window, at an
+  /// offset where the landing can rest.
+  void reveal(int index, double top, double bottom) {
+    if (!controller.hasClients || index >= heights().length) return;
+    final (lo, hi) = ranges[index];
+    final window = _position.viewportDimension, pixels = _position.pixels;
+    if (pixels >= lo - 1 &&
+        pixels <= hi + 1 &&
+        lo + top >= pixels - 1 &&
+        lo + bottom <= pixels + window + 1) {
+      return;
+    }
+    _target = index;
+    _move((lo + top - (window - (bottom - top)) / 2).clamp(lo, hi));
+  }
+
   /// The neighbour of the place [from]: its top going down, and going back the
   /// end of it, so that a taller place is read backwards without a gap.
   void _leave(int from, int direction) {

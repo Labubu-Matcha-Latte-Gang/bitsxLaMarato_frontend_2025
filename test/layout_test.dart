@@ -1,5 +1,5 @@
 // Over every route of the app (plan T48): text at 200 % neither overflows nor
-// is cut.
+// is cut, and the keyboard focus is never hidden under a bar or a strip.
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/icons.dart';
@@ -26,6 +26,22 @@ List<String> _cut(WidgetTester tester) => [
                         tester.view.physicalSize.width + .5)))
           '"${p.text.toPlainText()}" ${p.size}',
     ];
+
+/// Whether something that is not [box] or part of it lies over [at].
+bool _covered(WidgetTester tester, RenderBox box, Offset at) {
+  final result = HitTestResult();
+  tester.binding.hitTestInView(result, at, tester.view.viewId);
+  // A bar over it takes the hit: then nothing of [box] is reached.
+  return !result.path.any((entry) {
+    var target = entry.target is RenderObject
+        ? entry.target as RenderObject
+        : null;
+    for (; target != null; target = target.parent) {
+      if (identical(target, box)) return true;
+    }
+    return false;
+  });
+}
 
 void main() {
   setUpAll(() async {
@@ -64,5 +80,48 @@ void main() {
       expect(tester.getSize(mark.first).height, greaterThanOrEqualTo(44));
       await closeApp(tester);
     });
+  }
+
+  for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+    for (final path in routePaths) {
+      testWidgets('$path at ${size.width.toInt()}: focus is never hidden',
+          (tester) async {
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic);
+        setWindow(tester, size);
+        await useSession(path);
+        await openApp(tester, '$path${queries[path] ?? ''}');
+        await arrive(tester);
+        await steps(tester, 30);
+        final hidden = <String>{};
+        for (var i = 0; i < 60; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await steps(tester, 25);
+          final node = FocusManager.instance.primaryFocus;
+          final box = node?.context?.findRenderObject();
+          if (node is FocusScopeNode || box is! RenderBox) continue;
+          final rect = MatrixUtils.transformRect(
+              box.getTransformTo(null), Offset.zero & box.size);
+          final points = [
+            rect.center,
+            rect.topCenter + const Offset(0, 3),
+            rect.bottomCenter - const Offset(0, 3),
+          ];
+          final screen = Offset.zero & size;
+          if (points.any(
+              (p) => !screen.contains(p) || _covered(tester, box, p))) {
+            final name = node!.context!
+                .findAncestorWidgetOfExactType<Semantics>()
+                ?.properties
+                .label;
+            hidden.add('$name ${node.context!.widget.runtimeType} $rect');
+          }
+        }
+        expect(hidden, isEmpty);
+        await closeApp(tester);
+      });
+    }
   }
 }

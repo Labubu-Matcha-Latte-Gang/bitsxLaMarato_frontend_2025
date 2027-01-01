@@ -59,10 +59,35 @@ class _LandingScreenState extends State<LandingScreen>
   void initState() {
     super.initState();
     _scroll.controller.addListener(_onScroll);
+    FocusManager.instance.addListener(_onFocus);
+  }
+
+  FocusNode? _focused;
+
+  /// The keyboard reached a control of a place: the landing goes there.
+  void _onFocus() {
+    final node = FocusManager.instance.primaryFocus;
+    if (node == _focused) return;
+    _focused = node;
+    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || node == null || !node.hasPrimaryFocus) return;
+      final box = node.context?.findRenderObject();
+      for (final (i, key) in _places.indexed) {
+        final place = key.currentContext?.findRenderObject();
+        if (place == null) continue;
+        final rect = layoutRectOf(box, place);
+        if (rect != null) return _scroll.reveal(i, rect.top, rect.bottom);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onFocus);
     _scroll.dispose();
     _thread.dispose();
     for (final node in _headings) {

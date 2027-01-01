@@ -30,8 +30,11 @@ class ThreadKeys {
 
 /// The box of [key] inside [page], as laid out: entrances move and scale what
 /// is drawn, not where it belongs.
-Rect? layoutRect(GlobalKey key, RenderObject page) {
-  final box = key.currentContext?.findRenderObject();
+Rect? layoutRect(GlobalKey key, RenderObject page) =>
+    layoutRectOf(key.currentContext?.findRenderObject(), page);
+
+/// Where [box] is laid out in [page]; null when it is not in it.
+Rect? layoutRectOf(RenderObject? box, RenderObject page) {
   if (box is! RenderBox || !box.hasSize) return null;
   var offset = Offset.zero;
   RenderObject? node = box;
