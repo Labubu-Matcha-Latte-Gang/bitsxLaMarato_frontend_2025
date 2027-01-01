@@ -74,12 +74,9 @@ class QRApiService {
       } else if (response.statusCode == 422) {
         throw Exception(
             'El cos de la sol·licitud no ha superat la validació.');
-      } else if (response.statusCode == 500) {
-        throw Exception(
-            'Error inesperat del servidor en generar el codi QR.');
       } else {
         throw Exception(
-            'Error ${response.statusCode}: ${response.reasonPhrase}\n${response.body}');
+            'Error inesperat del servidor en generar el codi QR.');
       }
     } catch (e) {
       return {

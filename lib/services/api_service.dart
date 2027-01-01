@@ -23,6 +23,10 @@ typedef _AuthorizedRequest = Future<http.Response> Function(
 const _offline =
     'No s’ha pogut connectar. Comprova la connexió i torna-ho a provar.';
 
+// An address, an email or an exception's name in a server's text.
+final _leak = RegExp(
+    r'https?:|www\.|/api/|uri=|\S@\S+\.\w|[a-z](Error|Exception)\b|\bException\b|Traceback');
+
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   late http.Client _client;
@@ -142,25 +146,8 @@ class ApiService {
             errorMessage = 'Error desconegut en registrar el pacient.';
         }
 
-        // Intentar parsear el error del servidor
-        try {
-          final errorData = json.decode(response.body);
-
-          // Para 422, intentar mostrar los errores específicos de validación
-          if (response.statusCode == 422 && errorData.containsKey('errors')) {
-            final errors = errorData['errors'] as Map<String, dynamic>;
-            final errorDetails =
-                errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-            errorMessage = 'Errors de validació:\n$errorDetails';
-          } else if (errorData.containsKey('message')) {
-            errorMessage = errorData['message'];
-          }
-
-          throw ApiException(errorMessage, response.statusCode);
-        } catch (e) {
-          if (e is ApiException) rethrow;
-          throw ApiException(errorMessage, response.statusCode);
-        }
+        throw ApiException(
+            _serverMessage(response, errorMessage), response.statusCode);
       }
     } catch (e) {
       if (e is ApiException) {
@@ -550,25 +537,8 @@ class ApiService {
             errorMessage = 'Error desconegut en registrar el metge.';
         }
 
-        // Intentar parsear el error del servidor
-        try {
-          final errorData = json.decode(response.body);
-
-          // Para 422, intentar mostrar los errores específicos de validación
-          if (response.statusCode == 422 && errorData.containsKey('errors')) {
-            final errors = errorData['errors'] as Map<String, dynamic>;
-            final errorDetails =
-                errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-            errorMessage = 'Errors de validació:\n$errorDetails';
-          } else if (errorData.containsKey('message')) {
-            errorMessage = errorData['message'];
-          }
-
-          throw ApiException(errorMessage, response.statusCode);
-        } catch (e) {
-          if (e is ApiException) rethrow;
-          throw ApiException(errorMessage, response.statusCode);
-        }
+        throw ApiException(
+            _serverMessage(response, errorMessage), response.statusCode);
       }
     } catch (e) {
       if (e is ApiException) {
@@ -642,8 +612,9 @@ class ApiService {
                     validationErrors.addAll(messages.cast<String>());
                   }
                 });
-                errorMessage =
-                    'Errors de validació:\n${validationErrors.join('\n')}';
+                errorMessage = _safe(
+                    'Errors de validació:\n${validationErrors.join('\n')}',
+                    'Error de validació: El cos de la sol·licitud no ha superat la validació.');
               } else {
                 errorMessage =
                     'Error de validació: El cos de la sol·licitud no ha superat la validació.';
@@ -1281,26 +1252,31 @@ class ApiService {
         message = fallbackMessage;
     }
 
-    try {
-      if (response.body.isNotEmpty) {
-        final errorData = json.decode(response.body);
-        if (errorData is Map<String, dynamic>) {
-          if (response.statusCode == 422 &&
-              errorData['errors'] is Map<String, dynamic>) {
-            final errors = errorData['errors'] as Map<String, dynamic>;
-            final errorDetails =
-                errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-            message = 'Errors de validació:\n$errorDetails';
-          } else if (errorData['message'] is String &&
-              (errorData['message'] as String).isNotEmpty) {
-            message = errorData['message'];
-          }
-        }
-      }
-    } catch (_) {}
-
-    return ApiException(message, response.statusCode);
+    return ApiException(
+        _serverMessage(response, message), response.statusCode);
   }
+
+  /// The only way the server's words reach a message. [fallback] stands in for
+  /// a server error, whose text is an exception's, and for a text that [_safe]
+  /// refuses.
+  static String _serverMessage(http.Response response, String fallback) {
+    if (response.statusCode >= 500) return fallback;
+    try {
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final errors = data['errors'];
+      if (response.statusCode == 422 && errors is Map<String, dynamic>) {
+        final details =
+            errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+        return _safe('Errors de validació:\n$details', fallback);
+      }
+      return _safe(data['message'] as String, fallback);
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  static String _safe(String text, String fallback) =>
+      text.isEmpty || _leak.hasMatch(text) ? fallback : text;
 }
 
 class ApiException implements Exception {
