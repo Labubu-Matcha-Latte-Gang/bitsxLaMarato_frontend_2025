@@ -67,6 +67,8 @@ test.describe('the recorder is announced', () => {
     await button(page, 'Prem per començar').click();
     await expect.poll(() => times(page, 'No podem sentir-te')).toBe(1);
     expect(await times(page, 'El navegador ha bloquejat el micròfon.')).toBe(1);
+    await button(page, 'Torna a demanar el micròfon').click();
+    await expect.poll(() => times(page, 'No podem sentir-te')).toBe(2);
   });
 });
 
@@ -86,6 +88,17 @@ test.describe('short messages are announced', () => {
     await fill(page, /Cerca/, 'memory');
     await expect.poll(async () => (await said(page)).filter((m) => /^\d+ resultats?$/.test(m))).toHaveLength(1);
   });
+});
+
+test('the number keys answer in the browser', async ({ context, page }) => {
+  await watch(context);
+  await page.setViewportSize(DESKTOP.viewport);
+  await demo(page, 'patient');
+  await open(page, '/#/tests/stroop');
+  await button(page, 'Comença').click();
+  await expect(app(page).getByText(/1 de 20/).or(app(page).getByLabel(/1 de 20/)).first()).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(app(page).getByText(/2 de 20/).or(app(page).getByLabel(/2 de 20/)).first()).toBeVisible();
 });
 
 test.describe('the current page and tab are in the name', () => {
@@ -156,9 +169,14 @@ test.describe('a focus ring is drawn', () => {
     ['text link of the strip', 'patient', null, (page) => button(page, 'Surt de la demo')],
     ['chip', 'doctor', null, (page) => app(page).getByRole('switch', { name: /^Per revisar/ })],
     ['unlink button', 'doctor', null, (page) => app(page).getByRole('button', { name: /^Desvincula/ }).first()],
+    ['patient link of a row', 'doctor', null, (page) => link(page, 'Maria Exemple')],
+    ['line button', 'doctor', '/#/doctor/patient?p=08a865c2', (page) => button(page, 'Torna a Els meus pacients')],
+    ['text button', 'doctor', '/#/doctor/patient?p=08a865c2', (page) => button(page, 'Taula')],
+    ['tab', 'doctor', '/#/doctor/patient?p=08a865c2', (page) => button(page, 'Puntuacions, pestanya seleccionada')],
+    ['tonal button', null, '/#/auth', (page) => button(page, 'Demo pacient')],
   ]) {
     test(kind, async ({ page }) => {
-      await demo(page, role);
+      if (role) await demo(page, role);
       if (address) await open(page, address);
       await ringShows(page, control(page));
     });
