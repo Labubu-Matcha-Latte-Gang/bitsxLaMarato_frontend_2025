@@ -408,6 +408,52 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a box ticked by keyboard is not left under the new bar, '
+      'a clicked one stays', (tester) async {
+    final people = {
+      for (var i = 0; i < 9; i++) 'p$i': ('Persona', 'Número $i'),
+    };
+    FakeBackend(people: people, mine: people.keys.toList(), activity: {});
+    await open(tester, size: const Size(390, 844));
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    // The second row's box at the very bottom of the window.
+    final box = find.byType(Checkbox).at(1);
+    Future<void> toBottom() async {
+      position.jumpTo(position.pixels + tester.getRect(box).bottom - 836);
+      await settle(tester);
+    }
+
+    await toBottom();
+    final before = position.pixels;
+    await tester.tap(box);
+    await settle(tester);
+    expect(position.pixels, before);
+    await tester.tap(box);
+    await settle(tester);
+
+    Focus.of(tester.element(find
+            .descendant(of: box, matching: find.byType(CustomPaint))
+            .first))
+        .requestFocus();
+    await settle(tester);
+    await toBottom();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(tester.widget<Checkbox>(box).value, isTrue);
+    expect(
+        tester.getRect(box).bottom,
+        lessThan(tester
+            .getRect(find
+                .ancestor(
+                    of: find.text('1 pacient seleccionat'),
+                    matching: find.byType(Container))
+                .first)
+            .top));
+    await close(tester);
+  });
+
   for (final size in const [Size(390, 844), Size(768, 1024)]) {
     testWidgets(
         'the list runs under the compare bar and focus stays clear of it at '

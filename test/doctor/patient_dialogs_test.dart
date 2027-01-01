@@ -353,6 +353,14 @@ void main() {
       await settle(tester);
       expect(find.byType(QrView), findsNothing);
       expect(find.byType(NsDialog), findsNothing);
+      // A dialog under another page is not built: back to it before trusting
+      // that it went.
+      if (name == 'a page lies over it') {
+        navigator().pop();
+        await settle(tester);
+        expect(find.byType(QrView), findsNothing);
+        expect(find.byType(NsDialog), findsNothing);
+      }
       await close(tester);
     });
   }

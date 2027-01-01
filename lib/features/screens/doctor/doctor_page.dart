@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../demo/clock.dart' as app_clock;
 import '../../../domain/patient_summary.dart';
@@ -49,6 +51,11 @@ class _DoctorPageState extends State<DoctorPage> {
   /// The compare bar, which lies over the list, and its height once laid out.
   final _barKey = GlobalKey();
   double _barHeight = 66;
+  bool _barShown = false;
+
+  /// A key was used more lately than a pointer: only then is the list moved
+  /// for the focus. A click leaves it where it is.
+  bool _keyboard = false;
 
   /// Emails with an add or unlink on its way.
   final _busy = <String>{};
@@ -72,6 +79,17 @@ class _DoctorPageState extends State<DoctorPage> {
     _session = _repository.session;
     _repository.addListener(_changed);
     FocusManager.instance.addListener(_reveal);
+    HardwareKeyboard.instance.addHandler(_key);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
+  }
+
+  bool _key(KeyEvent event) {
+    _keyboard = true;
+    return false;
+  }
+
+  void _pointer(PointerEvent event) {
+    if (event is PointerDownEvent) _keyboard = false;
   }
 
   /// The list runs on under the compare bar: a control that takes the focus
@@ -79,7 +97,12 @@ class _DoctorPageState extends State<DoctorPage> {
   void _reveal() {
     final focused = FocusManager.instance.primaryFocus;
     final bar = _barKey.currentContext?.findRenderObject() as RenderBox?;
-    if (bar == null || !_listFocus.hasFocus || !_scroll.hasClients) return;
+    if (!_keyboard ||
+        bar == null ||
+        !_listFocus.hasFocus ||
+        !_scroll.hasClients) {
+      return;
+    }
     final box = focused?.context?.findRenderObject();
     if (box is! RenderBox || !box.attached) return;
     final bottom = box.localToGlobal(box.size.bottomLeft(Offset.zero)).dy;
@@ -109,6 +132,8 @@ class _DoctorPageState extends State<DoctorPage> {
     _search.dispose();
     _searchFocus.dispose();
     FocusManager.instance.removeListener(_reveal);
+    HardwareKeyboard.instance.removeHandler(_key);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
     _scroll.dispose();
     _listFocus.dispose();
     super.dispose();
@@ -246,13 +271,16 @@ class _DoctorPageState extends State<DoctorPage> {
         for (final entry in _repository.patients ?? const <PatientEntry>[])
           if (_selected.contains(entry.email)) entry,
     ];
+    final appears = selected.isNotEmpty && !_barShown;
+    _barShown = selected.isNotEmpty;
     if (selected.isNotEmpty) {
-      // It grows with the reader's text size.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final height = _barKey.currentContext?.size?.height;
-        if (mounted && height != null && height != _barHeight) {
-          setState(() => _barHeight = height);
-        }
+        if (!mounted || height == null) return;
+        // It grows with the reader's text size.
+        if (height != _barHeight) setState(() => _barHeight = height);
+        // It may have come down over the control that has the focus.
+        if (appears) _reveal();
       });
     }
     return DoctorShell(

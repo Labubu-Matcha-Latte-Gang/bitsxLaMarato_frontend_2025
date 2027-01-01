@@ -341,9 +341,9 @@ module.exports = [
       ['patient/error', at('08a865c2', 'error'), [], 'patient-detail/error'],
       // The other three tabs, for the demo patient and where others differ.
       ...[['speech', 'Parla'], ['answers', 'Respostes'], ['results', 'Resultats']].flatMap(
-        ([tab, label]) => [['', '08a865c2'], ['-maria', '6c160bdb'], ['-pere', '7bb2eb15']].map(([who, key]) =>
+        ([tab, label]) => [['', '08a865c2'], ['-maria', '6c160bdb'], ['-joan', '7320f837'], ['-pere', '7bb2eb15']].map(([who, key]) =>
           [`patient/${tab}${who}`, at(key), [click(label)], who ? 'doctor' : `patient-detail/${tab}`,
-            who ? [open(who === '-maria' ? 'Maria Exemple' : 'Pere Fictici'), click(label, 'tab')] : []])),
+            who ? [open({ '-maria': 'Maria Exemple', '-joan': 'Joan Mostra', '-pere': 'Pere Fictici' }[who]), click(label, 'tab')] : []])),
       ['patient/report', demo, [click('Descarrega l’informe')], 'patient-detail',
         [click('Descarrega l’informe')]],
       ['patient/qr', demo, [click('Codi QR')], 'patient-detail', [click('Codi QR')]],

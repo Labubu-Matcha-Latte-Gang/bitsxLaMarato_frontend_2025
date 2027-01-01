@@ -52,7 +52,7 @@ void keepSemanticLinksInApp() {
       'click',
       ((web.Event event) {
         final target = event.target as web.Element?;
-        if (target?.closest('flt-semantics-host a[href]') != null) {
+        if (target?.closest('flt-semantics-host a[href^="#/"]') != null) {
           event.preventDefault();
         }
       }).toJS,
