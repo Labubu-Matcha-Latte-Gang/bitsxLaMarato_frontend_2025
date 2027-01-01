@@ -507,6 +507,20 @@ void main() {
     });
   }
 
+  testWidgets('a list that cannot be fetched after adding says so',
+      (tester) async {
+    final api = _backend();
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'gal');
+    await settle(tester);
+    api.statuses['/mine'] = 500;
+    await tester.tap(button('Afegeix Gal·la Forana'));
+    await settle(tester);
+    expect(find.text('No s’han pogut carregar els pacients'), findsOneWidget);
+    expect(find.text('Pacient afegit a la teva llista.'), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('the search asks for twelve patients', (tester) async {
     final urls = <Uri>[];
     ApiService.configure(

@@ -213,7 +213,7 @@ class _DoctorPageState extends State<DoctorPage> {
   Future<void> _change(
     String email, {
     required Future<bool> Function(String email) send,
-    required String done,
+    required String Function() done,
     required String failed,
     VoidCallback? then,
   }) async {
@@ -221,7 +221,7 @@ class _DoctorPageState extends State<DoctorPage> {
     String message;
     try {
       if (!await send(email) || !mounted) return;
-      message = done;
+      message = done();
       then?.call();
     } catch (_) {
       if (!mounted) return;
@@ -234,7 +234,10 @@ class _DoctorPageState extends State<DoctorPage> {
   void _add(UserProfile patient) => _change(
         patient.email,
         send: _repository.add,
-        done: 'Pacient afegit a la teva llista.',
+        // Added, but the list on screen may be the old one: say so.
+        done: () => _repository.failed
+            ? 'No s’han pogut carregar els pacients'
+            : 'Pacient afegit a la teva llista.',
         failed: 'No s’ha pogut afegir el pacient.',
         then: () {
           _search.clear();
@@ -245,7 +248,7 @@ class _DoctorPageState extends State<DoctorPage> {
   void _unlink(PatientEntry entry) => _change(
         entry.email,
         send: _repository.unlink,
-        done: 'Pacient eliminat de la teva llista.',
+        done: () => 'Pacient eliminat de la teva llista.',
         failed: 'No s’ha pogut desvincular el pacient.',
         then: () => _selected.remove(entry.email),
       );
