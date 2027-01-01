@@ -251,15 +251,22 @@ async function playSudoku(page, solution = SUDOKU) {
 }
 
 // Right or wrong, six rows end the game.
+/**
+ * Six guesses of a word that is never the secret, so the game is always lost: a
+ * win shows its result in the middle of the typing, and the next Enter presses
+ * it. Each guess is repeated until its row is marked, as Enter does nothing
+ * before the word lists are read.
+ */
 async function playWordle(page) {
   await button(page, 'Comença').click();
   await expect(button(page, 'Comença')).toHaveCount(0);
-  const result = button(page, 'Accepta');
-  for (let guess = 0; guess < 6; guess++) {
-    for (const letter of 'PORTA') await page.keyboard.press(`Key${letter}`);
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
-    if (await result.count()) break;
+  for (let row = 1; row <= 6; row++) {
+    const marked = app(page).getByRole('img', { name: new RegExp(`^Intent ${row}: .*(lloc|no hi és)`) });
+    await expect(async () => {
+      for (const letter of 'CASAL') await page.keyboard.press(`Key${letter}`);
+      await page.keyboard.press('Enter');
+      await expect(marked).toBeVisible({ timeout: 2000 });
+    }).toPass();
   }
 }
 
