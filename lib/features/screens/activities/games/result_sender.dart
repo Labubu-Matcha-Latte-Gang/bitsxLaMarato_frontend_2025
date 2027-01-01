@@ -80,7 +80,13 @@ class ResultSender extends ValueNotifier<SendState> {
     } catch (e) {
       debugPrint('Result of $title not sent: $e');
     }
-    final same = await _sameSession();
+    // A storage that cannot be read must not leave the result "sending".
+    var same = false;
+    try {
+      same = await _sameSession();
+    } catch (e) {
+      debugPrint('Session of $title not read: $e');
+    }
     SessionManager.kind.removeListener(_end);
     if (same && !(onScreen?.call() ?? false)) {
       final message = ok ? sentMessage : resultFailedMessage;
