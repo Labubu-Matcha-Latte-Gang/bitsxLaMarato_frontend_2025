@@ -2,15 +2,11 @@
 // over every route of the app, that nothing keeps moving.
 import 'dart:ui' as ui;
 
-import 'package:bitsxlamarato_frontend_2025/app_state.dart';
-import 'package:bitsxlamarato_frontend_2025/demo/demo_data.dart';
-import 'package:bitsxlamarato_frontend_2025/demo/demo_http_client.dart';
 import 'package:bitsxlamarato_frontend_2025/domain/activity_registry.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/activity_row.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/game_frame.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/landing/landing_screen.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/landing/landing_scroll.dart';
-import 'package:bitsxlamarato_frontend_2025/main.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/page_transition.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/patient_key.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
@@ -25,23 +21,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/app.dart';
 import 'helpers/doctor.dart';
-import 'utils/test_secure_storage.dart';
-
-/// What an address needs beside its path.
-final _queries = {
-  '/doctor/patient': '?p=${patientKey(DemoData.demoPatientEmail)}',
-};
 
 NavigatorState get _navigator => NavigationService.navigatorKey.currentState!;
-
-void _window(WidgetTester tester, Size size) {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-}
 
 void _calm(WidgetTester tester) {
   tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -49,60 +33,15 @@ void _calm(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
-/// The demo that [path] needs, answering at once, or no session.
-Future<void> _session(String path) async {
-  SharedPreferences.setMockInitialValues({});
-  SessionManager.configure(secureStore: InMemorySecureStore());
-  ApiService.reset();
-  await DemoMode.deactivate();
-  await SessionManager.logout();
-  final role = path.startsWith('/doctor')
-      ? 'doctor'
-      : resolveRoute(path, SessionKind.none, respondedToday: false) ==
-                  '/auth' &&
-              !path.startsWith('/auth')
-          ? 'patient'
-          : null;
-  if (role == null) return;
-  await DemoMode.activate(role: role);
-  ApiService.setDemoClient(DemoHttpClient(role: role, delay: Duration.zero));
-}
-
-/// Lets answers and files arrive without moving the clock on.
-Future<void> _arrive(WidgetTester tester) async {
-  for (var i = 0; i < 8; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(Duration.zero);
-  }
-}
-
-final _shot = GlobalKey();
-
 Future<Uint8List> _pixels(WidgetTester tester) async {
   final boundary =
-      _shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      appKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   return (await tester.runAsync(() async {
     final image = await boundary.toImage();
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     image.dispose();
     return data!.buffer.asUint8List();
   }))!;
-}
-
-Future<AppState> _open(WidgetTester tester, String address) async {
-  final state = AppState();
-  addTearDown(state.dispose);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _shot,
-    child: MyApp(appState: state, initialRoute: address),
-  ));
-  return state;
-}
-
-Future<void> _close(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await tester.pump(const Duration(seconds: 6));
 }
 
 /// The screen asked for, with its data: not the sign-in, not an error box.
@@ -113,12 +52,6 @@ void _expectScreen(WidgetTester tester, String path) {
   expect(find.textContaining('carregant'), findsNothing, reason: path);
   if (path == '/doctor/patient') {
     expect(find.text('Demo Pacient'), findsWidgets);
-  }
-}
-
-Future<void> _steps(WidgetTester tester, int count) async {
-  for (var i = 0; i < count; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
@@ -149,34 +82,34 @@ void main() {
   });
 
   for (final path in routePaths) {
-    final address = '$path${_queries[path] ?? ''}';
+    final address = '$path${queries[path] ?? ''}';
 
     testWidgets('calm: $path shows its last frame at once', (tester) async {
-      _window(tester, const Size(1440, 900));
+      setWindow(tester, const Size(1440, 900));
       _calm(tester);
-      await _session(path);
-      await _open(tester, address);
-      await _arrive(tester);
+      await useSession(path);
+      await openApp(tester, address);
+      await arrive(tester);
       _expectScreen(tester, path);
       expect(tester.binding.transientCallbackCount, 0);
       final first = await _pixels(tester);
-      await _steps(tester, 30);
+      await steps(tester, 30);
       expect(tester.binding.transientCallbackCount, 0);
       final last = await _pixels(tester);
       expect(listEquals(first, last), isTrue);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('$path: nothing runs 3 seconds after opening', (tester) async {
-      _window(tester, const Size(1440, 900));
-      await _session(path);
-      await _open(tester, address);
-      await _arrive(tester);
-      await _steps(tester, 30);
+      setWindow(tester, const Size(1440, 900));
+      await useSession(path);
+      await openApp(tester, address);
+      await arrive(tester);
+      await steps(tester, 30);
       _expectScreen(tester, path);
       expect(tester.binding.transientCallbackCount, 0, reason: path);
       expect(tester.binding.hasScheduledFrame, isFalse, reason: path);
-      await _close(tester);
+      await closeApp(tester);
     });
   }
 
@@ -187,7 +120,7 @@ void main() {
 
     Future<void> list(WidgetTester tester,
         {Size size = const Size(1440, 900), double textScale = 1}) async {
-      _window(tester, size);
+      setWindow(tester, size);
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       FakeBackend(
@@ -199,8 +132,8 @@ void main() {
         mine: ['one', 'two', 'long'],
         activity: {},
       );
-      await _open(tester, '/doctor');
-      await _steps(tester, 10);
+      await openApp(tester, '/doctor');
+      await steps(tester, 10);
     }
 
     Future<void> openLong(WidgetTester tester) async {
@@ -234,7 +167,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 30));
           expect(tester.takeException(), isNull);
         }
-        await _steps(tester, 10);
+        await steps(tester, 10);
         expect(_flying(long), findsNothing);
         expect(find.text(long), findsOneWidget);
         expect(_seen(tester, find.text(long)), isTrue);
@@ -245,12 +178,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
         expect(_flying(long), findsOneWidget);
         expect(_styleOf(tester, _flying(long)), flown);
-        await _steps(tester, 10);
+        await steps(tester, 10);
         expect(_flying(long), findsNothing);
         expect(_seen(tester, find.text(long)), isTrue);
         expect(tester.takeException(), isNull);
         semantics.dispose();
-        await _close(tester);
+        await closeApp(tester);
       });
     }
 
@@ -267,16 +200,16 @@ void main() {
         // And at once the other one.
         await tester.tap(find.text('Anna Prova').last, warnIfMissed: false);
         await tester.pump();
-        await _steps(tester, 10);
+        await steps(tester, 10);
         expect(tester.takeException(), isNull);
         _navigator.popUntil((route) => route.isFirst);
-        await _steps(tester, 10);
+        await steps(tester, 10);
       }
       expect(find.text('Anna Prova'), findsNWidgets(2));
       for (var i = 0; i < 2; i++) {
         expect(_seen(tester, find.text('Anna Prova').at(i)), isTrue);
       }
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('is gone the moment the session ends in flight',
@@ -288,10 +221,10 @@ void main() {
       await tester.runAsync(SessionManager.logout);
       await tester.pump();
       expect(find.text(long), findsNothing);
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(find.text(long), findsNothing);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('does not fly under reduced motion, nor from an address',
@@ -301,90 +234,90 @@ void main() {
       await openLong(tester);
       expect(find.byType(Hero), findsNothing);
       expect(find.text(long), findsOneWidget);
-      await _close(tester);
+      await closeApp(tester);
 
       // Opened by its address, as after a reload: no flight, Back works.
       tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
-      await _open(
+      await openApp(
           tester, '/doctor/patient?p=${patientKey('long@exemple.test')}');
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(_flying(long), findsNothing);
       expect(_seen(tester, find.text(long)), isTrue);
       _navigator.pop();
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(_seen(tester, find.text(long)), isTrue);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
   });
 
   group('a game’s title', () {
     testWidgets('flies from the opened row, and Back flies it home',
         (tester) async {
-      _window(tester, const Size(390, 844));
-      await _session('/activities');
-      await _open(tester, '/activities');
-      await _arrive(tester);
+      setWindow(tester, const Size(390, 844));
+      await useSession('/activities');
+      await openApp(tester, '/activities');
+      await arrive(tester);
       await tester.enterText(find.byType(TextField), 'memory');
-      await _steps(tester, 10);
+      await steps(tester, 10);
       await tester.tap(find.byType(ActivityRow).first);
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       final title = tester.widget<GameFrame>(find.byType(GameFrame)).title;
       expect(_flying(title), findsOneWidget);
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(find.text(title), findsOneWidget);
       expect(tester.takeException(), isNull);
       _navigator.pop();
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(_seen(tester, find.text(title)), isTrue);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('flies from the Stroop tile, and back to it', (tester) async {
-      _window(tester, const Size(1440, 900));
-      await _session('/tests');
-      await _open(tester, '/tests');
-      await _arrive(tester);
-      await _steps(tester, 10);
+      setWindow(tester, const Size(1440, 900));
+      await useSession('/tests');
+      await openApp(tester, '/tests');
+      await arrive(tester);
+      await steps(tester, 10);
       await tester.tap(find.text('Stroop Test'));
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       final title = tester.widget<GameFrame>(find.byType(GameFrame)).title;
       expect(_flying(title), findsOneWidget);
-      await _steps(tester, 10);
+      await steps(tester, 10);
       _navigator.pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       expect(_flying(title), findsOneWidget);
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(_seen(tester, find.text('Stroop Test')), isTrue);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('flies from the recommended card', (tester) async {
-      _window(tester, const Size(1440, 900));
-      await _session('/recommended');
-      await _open(tester, '/recommended');
-      await _arrive(tester);
+      setWindow(tester, const Size(1440, 900));
+      await useSession('/recommended');
+      await openApp(tester, '/recommended');
+      await arrive(tester);
       await tester.tap(find.text('Comença l’activitat'));
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       final title = tester.widget<GameFrame>(find.byType(GameFrame)).title;
       expect(_flying(title), findsWidgets);
-      await _steps(tester, 10);
+      await steps(tester, 10);
       expect(tester.takeException(), isNull);
-      await _close(tester);
+      await closeApp(tester);
     });
 
     testWidgets('a screen with one game twice still flies one of them',
         (tester) async {
-      _window(tester, const Size(1440, 900));
+      setWindow(tester, const Size(1440, 900));
       final twice = [
         for (final title in ['Sorting', 'Iniciació Guiada'])
           CatalogueItem.fromEntry(lookupActivity(title)!),
@@ -414,10 +347,10 @@ void main() {
       ));
       for (final i in [0, 1]) {
         await tester.tap(find.byType(ActivityRow).at(i));
-        await _steps(tester, 10);
+        await steps(tester, 10);
         expect(tester.takeException(), isNull);
         _navigator.pop();
-        await _steps(tester, 10);
+        await steps(tester, 10);
         expect(tester.takeException(), isNull);
       }
     });
@@ -425,10 +358,10 @@ void main() {
 
   testWidgets('the mic, the nav pill and the family tiles move as Spec 3.2',
       (tester) async {
-    _window(tester, const Size(390, 844));
-    await _session('/patient');
-    await _open(tester, '/patient');
-    await _arrive(tester);
+    setWindow(tester, const Size(390, 844));
+    await useSession('/patient');
+    await openApp(tester, '/patient');
+    await arrive(tester);
     final mic = tester
         .widgetList<AnimatedScale>(find.byType(AnimatedScale))
         .where((w) => w.duration == NsDuration.micHover);
@@ -439,13 +372,13 @@ void main() {
             .where((w) => w.duration == NsDuration.navPill),
         isNotEmpty);
     _navigator.pushNamed('/activities');
-    await _steps(tester, 10);
-    await _arrive(tester);
-    await _steps(tester, 10);
+    await steps(tester, 10);
+    await arrive(tester);
+    await steps(tester, 10);
     final tile = find.ancestor(
         of: find.text('Memory'), matching: find.byType(NsPressable));
     expect(tester.widget<NsPressable>(tile.first).pressScale, .985);
-    await _close(tester);
+    await closeApp(tester);
   });
 
   group('the place that is left', () {
@@ -470,13 +403,13 @@ void main() {
         testWidgets(
             'on the landing at ${size.width.toInt()}'
             '${still ? ', calm' : ''}', (tester) async {
-          _window(tester, size);
+          setWindow(tester, size);
           if (still) _calm(tester);
           await tester.pumpWidget(MaterialApp(
             theme: nsTheme(Brightness.dark),
             home: const LandingScreen(),
           ));
-          await _steps(tester, 30);
+          await steps(tester, 30);
           final scroll = tester
               .widget<LandingLeave>(find.byType(LandingLeave).first)
               .scroll;
