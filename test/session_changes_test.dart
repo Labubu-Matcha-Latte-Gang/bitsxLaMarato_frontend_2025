@@ -1,18 +1,32 @@
 // The session changes under work that is under way: a sign-out, another tab
 // signing in, the demo. All accounts and tokens are invented.
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'utils/test_secure_storage.dart';
 
-String token(String account, [int n = 0]) {
-  final claims = base64Url.encode(
-      utf8.encode(jsonEncode({'sub': account, 'exp': 4102444800, 'n': n})));
+String token(String account, [int n = 0, int exp = 4102444800]) {
+  final claims = base64Url
+      .encode(utf8.encode(jsonEncode({'sub': account, 'exp': exp, 'n': n})));
   return 'a.$claims.b';
 }
+
+http.Response json(Object body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status);
+
+const profile = {
+  'email': 'a@example.test',
+  'name': 'A',
+  'surname': 'B',
+  'role': {'patients': <String>[]},
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +42,39 @@ void main() {
     SessionManager.kind.value = SessionKind.none;
     SessionManager.profile.value = null;
     redirects = 0;
+    ApiService.reset();
   });
+  tearDown(ApiService.reset);
+
+  /// A server whose answer to a path ending in [held] waits for [release].
+  var release = Completer<http.Response>();
+  var sent = <String>[];
+  void serve(String held) {
+    release = Completer<http.Response>();
+    sent = [];
+    ApiService.configure(client: MockClient((request) async {
+      sent.add('${request.method} ${request.url.path}');
+      if (request.url.path.endsWith(held)) return release.future;
+      if (request.url.path.endsWith('/user/login')) {
+        return json(
+            {'access_token': token('a', 2), 'already_responded_today': true});
+      }
+      return json(profile);
+    }));
+  }
+
+  Future<void> arrived() async {
+    while (sent.isEmpty) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  Future<void> nothingStored() async {
+    expect(await store.read('access_token'), isNull);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    expect(SessionManager.kind.value, SessionKind.none);
+    expect(redirects, 0);
+  }
 
   Future<void> signIn(String account) => SessionManager.saveSession(
       accessToken: token(account), userData: {'user_type': 'patient'});
@@ -66,4 +112,44 @@ void main() {
       expect(await store.read('access_token'), theirs);
     });
   }
+
+  test('a profile that arrives after sign-out is not stored', () async {
+    await signIn('a');
+    serve('/unassign');
+    final work = ApiService.unassignPatientsFromDoctor(['p@example.test']);
+    final refused = expectLater(work, throwsA(isA<ApiException>()));
+    await arrived();
+    await SessionManager.logout();
+    release.complete(json(profile));
+    await refused;
+    await nothingStored();
+  });
+
+  for (final status in [200, 401]) {
+    test('a renewal answered $status after sign-out changes nothing', () async {
+      await SessionManager.saveSession(
+          accessToken: token('a', 0, 1), userData: {'user_type': 'patient'});
+      serve('/user/login');
+      final refused =
+          expectLater(ApiService.getCurrentUser(), throwsA(isA<ApiException>()));
+      await arrived();
+      await SessionManager.logout();
+      release.complete(json(
+          {'access_token': token('a', 2), 'already_responded_today': true},
+          status));
+      await refused;
+      await nothingStored();
+      expect(sent, hasLength(1));
+    });
+  }
+
+  test('two requests that both renew the token both go through', () async {
+    await SessionManager.saveSession(
+        accessToken: token('a', 0, 1), userData: {'user_type': 'patient'});
+    serve('/never');
+    await Future.wait(
+        [ApiService.getCurrentUser(), ApiService.getCurrentUser()]);
+    expect(redirects, 0);
+    expect(SessionManager.account, 'a');
+  });
 }

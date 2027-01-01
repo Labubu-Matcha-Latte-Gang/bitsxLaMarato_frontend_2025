@@ -1081,15 +1081,17 @@ class ApiService {
   }) async {
     final client = _sharedClient;
     final wasDemo = SessionManager.isDemo;
-    final account = await SessionManager.storedSubject();
+    final account = SessionManager.account;
     var token = await _requireValidAccessToken();
     if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
       throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
     }
     _requireSameAccount(account, token);
     var response = await requestFn(token, client);
-    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
-      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    // Nothing of an answer is kept once its session has ended, however it did.
+    if (!identical(client, _sharedClient) ||
+        !await SessionManager.stillSignedInAs(account)) {
+      throw _sessionChanged();
     }
     if (response.statusCode != 401 || !retryOnUnauthorized) {
       return response;
@@ -1102,8 +1104,9 @@ class ApiService {
     }
     _requireSameAccount(used, token);
     response = await requestFn(token, client);
-    if (!identical(client, _sharedClient) || wasDemo != SessionManager.isDemo) {
-      throw ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+    if (!identical(client, _sharedClient) ||
+        !await SessionManager.stillSignedInAs(account)) {
+      throw _sessionChanged();
     }
     if (response.statusCode == 401) {
       await SessionManager.handleExpiredSession();
@@ -1141,7 +1144,11 @@ class ApiService {
     return token;
   }
 
+  static ApiException _sessionChanged() =>
+      ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+
   static Future<String> _refreshAccessToken({double? hoursValidity}) async {
+    final account = SessionManager.account;
     var refreshToken = await SessionManager.getRefreshToken();
     refreshToken ??= await SessionManager.getToken();
     if (refreshToken == null || refreshToken.isEmpty) {
@@ -1175,6 +1182,10 @@ class ApiService {
         }
 
         final loginResponse = LoginResponse.fromJson(data);
+        // A sign-out made while this was on its way stands.
+        if (!await SessionManager.stillSignedInAs(account)) {
+          throw _sessionChanged();
+        }
         await SessionManager.saveToken(loginResponse.accessToken);
 
         // Merge existing user data with the fresh daily flag
@@ -1182,6 +1193,7 @@ class ApiService {
             await SessionManager.getUserData() ?? <String, dynamic>{};
         final mergedUserData = Map<String, dynamic>.from(existingUserData)
           ..['already_responded_today'] = loginResponse.alreadyRespondedToday;
+        if (account != SessionManager.account) throw _sessionChanged();
         await SessionManager.saveUserData(mergedUserData);
 
         return loginResponse.accessToken;
@@ -1192,6 +1204,10 @@ class ApiService {
         'No s\'ha pogut refrescar la sessió.',
       );
     } catch (e) {
+      // Only the session that asked can expire.
+      if (account != null && !await SessionManager.stillSignedInAs(account)) {
+        throw _sessionChanged();
+      }
       await SessionManager.handleExpiredSession();
       if (e is ApiException) rethrow;
       throw ApiException(
