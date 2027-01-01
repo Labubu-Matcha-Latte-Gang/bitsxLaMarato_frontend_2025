@@ -285,6 +285,14 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.pump();
+    tester.takeAnnouncements();
+    await tester.ensureVisible(find.widgetWithText(NsButton, 'Crea el compte'));
+    await tester.tap(find.widgetWithText(NsButton, 'Crea el compte'));
+    await tester.pump();
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['Escriu el nom.']);
+
     // Go back, pick patient, check step 1 password rule and focus on first error.
     await tester.ensureVisible(find.widgetWithText(NsButton, 'Enrere'));
     await tester.tap(find.widgetWithText(NsButton, 'Enrere'));

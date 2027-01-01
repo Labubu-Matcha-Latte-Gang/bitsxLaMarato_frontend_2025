@@ -360,6 +360,24 @@ void main() {
     }
   });
 
+  testWidgets('the same toast twice is a new live node each time',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, opener());
+    const text = 'Aquesta paraula no és al diccionari.';
+    int node() => tester.getSemantics(find.text(text)).id;
+    showNsToast(text);
+    await tester.pumpAndSettle();
+    final first = node();
+    showNsToast(text);
+    await tester.pumpAndSettle();
+    expect(node(), isNot(first));
+    expect(tester.getSemantics(find.text(text)),
+        containsSemantics(label: text, isLiveRegion: true));
+    await tester.pump(const Duration(seconds: 6));
+    handle.dispose();
+  });
+
   testWidgets('one toast, announced, through a page change, for five seconds',
       (tester) async {
     final handle = tester.ensureSemantics();

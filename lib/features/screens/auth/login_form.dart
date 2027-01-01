@@ -8,6 +8,7 @@ import '../../../services/navigation_service.dart';
 import '../../../services/session_manager.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/type.dart';
+import '../../../widgets/announce.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/fields.dart';
 import '../../../widgets/icons.dart';
@@ -61,9 +62,9 @@ class _LoginFormState extends State<LoginForm> {
       _passwordError = passwordBad ? 'Escriu la contrasenya.' : null;
     });
     if (emailBad) {
-      _emailFocus.requestFocus();
+      nsFocusError(_emailFocus, _emailError!);
     } else if (passwordBad) {
-      _passwordFocus.requestFocus();
+      nsFocusError(_passwordFocus, _passwordError!);
     }
     return !emailBad && !passwordBad;
   }

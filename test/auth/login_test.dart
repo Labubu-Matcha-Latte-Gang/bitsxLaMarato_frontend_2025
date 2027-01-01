@@ -82,6 +82,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Escriu la contrasenya.'), findsOneWidget);
+    // The focus moved to the field, which reads it. Pressed again with the
+    // focus already there, the error is said.
+    await tester.pump();
+    expect(tester.takeAnnouncements(), isEmpty);
+    await tester.tap(submitButton());
+    await tester.pump();
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['Escriu un email vàlid, com nom@exemple.cat.']);
 
     final emailEditable = tester.widget<EditableText>(
       find.descendant(

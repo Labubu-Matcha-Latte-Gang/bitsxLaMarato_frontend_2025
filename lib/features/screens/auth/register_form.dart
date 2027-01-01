@@ -10,6 +10,7 @@ import '../../../services/session_manager.dart';
 import '../../../theme/motion.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/type.dart';
+import '../../../widgets/announce.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/fields.dart';
 import '../../../widgets/focus_ring.dart';
@@ -136,15 +137,15 @@ class _RegisterFormState extends State<RegisterForm> {
     });
 
     if (nameBad) {
-      _nameFocus.requestFocus();
+      nsFocusError(_nameFocus, _nameError!);
     } else if (surnameBad) {
-      _surnameFocus.requestFocus();
+      nsFocusError(_surnameFocus, _surnameError!);
     } else if (sexBad) {
-      _genderFocus.requestFocus();
+      nsFocusError(_genderFocus, _genderError!);
     } else if (emailBad) {
-      _emailFocus.requestFocus();
+      nsFocusError(_emailFocus, _emailError!);
     } else if (pwBad) {
-      _passwordFocus.requestFocus();
+      nsFocusError(_passwordFocus, _passwordError!);
     }
 
     return !nameBad && !surnameBad && !sexBad && !emailBad && !pwBad;
@@ -175,17 +176,17 @@ class _RegisterFormState extends State<RegisterForm> {
     });
 
     if (sexBad) {
-      _genderFocus.requestFocus();
+      nsFocusError(_genderFocus, _genderError!);
     } else if (ageBad) {
-      _ageFocus.requestFocus();
+      nsFocusError(_ageFocus, _ageError!);
     } else if (heightBad) {
-      _heightFocus.requestFocus();
+      nsFocusError(_heightFocus, _heightError!);
     } else if (weightBad) {
-      _weightFocus.requestFocus();
+      nsFocusError(_weightFocus, _weightError!);
     } else if (dxBad) {
-      _dxFocus.requestFocus();
+      nsFocusError(_dxFocus, _dxError!);
     } else if (txBad) {
-      _txFocus.requestFocus();
+      nsFocusError(_txFocus, _txError!);
     }
 
     return !sexBad &&

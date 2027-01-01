@@ -56,6 +56,10 @@ class _ToastView extends StatefulWidget {
 class _ToastViewState extends State<_ToastView> {
   Timer? _timer;
 
+  // A live region is read when it is new or its text changes, so each message
+  // gets a node of its own: the same one twice is said twice.
+  int _message = 0;
+
   @override
   void initState() {
     super.initState();
@@ -66,7 +70,7 @@ class _ToastViewState extends State<_ToastView> {
   void _restart() {
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 5), widget.toast.remove);
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _message++);
   }
 
   @override
@@ -98,6 +102,7 @@ class _ToastViewState extends State<_ToastView> {
                 offset: Offset(0, 16 * (1 - t)), child: child),
           ),
           child: Semantics(
+            key: ValueKey(_message),
             container: true,
             liveRegion: true,
             child: Material(
