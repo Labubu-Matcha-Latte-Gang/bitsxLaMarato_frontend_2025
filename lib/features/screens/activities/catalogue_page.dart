@@ -289,6 +289,7 @@ class _CataloguePageState extends State<CataloguePage> {
                     child: Semantics(
                       header: true,
                       child: Focus(
+                        skipTraversal: true,
                         child: Text(widget.tests ? 'Tests' : 'Activitats',
                             style: nsText(titleSize, 650,
                                     height: headlineHeight / titleSize, tracking: -.026)

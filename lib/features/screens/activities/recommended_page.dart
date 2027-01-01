@@ -159,6 +159,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
                 child: Semantics(
                   header: true,
                   child: Focus(
+                    skipTraversal: true,
                     child: Text('Activitat recomanada',
                         style: nsText(titleSize, 650,
                                 height: (compactPhone ? 44 : 48) / titleSize,

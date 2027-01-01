@@ -383,6 +383,7 @@ class _RecorderPanelState extends State<RecorderPanel> {
                     child: Semantics(
                       header: true,
                       child: Focus(
+                        skipTraversal: true,
                         child: Text(
                           widget.heading!,
                           style: nsText(

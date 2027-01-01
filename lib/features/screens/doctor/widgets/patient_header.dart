@@ -42,6 +42,7 @@ class PatientHeading extends StatelessWidget {
       child: Semantics(
         header: true,
         child: Focus(
+          skipTraversal: true,
           child: tag == null ? title : SharedName(tag: tag!, child: title),
         ),
       ),

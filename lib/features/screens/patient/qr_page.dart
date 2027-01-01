@@ -141,6 +141,7 @@ class _QrPageState extends State<QrPage> {
               child: Semantics(
                 header: true,
                 child: Focus(
+                  skipTraversal: true,
                   child: Text('Informe mèdic',
                       style: nsText(titleSize, 650,
                               height: (compactPhone ? 44 : 48) / titleSize,

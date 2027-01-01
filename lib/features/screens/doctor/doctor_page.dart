@@ -386,6 +386,7 @@ class _DoctorPageState extends State<DoctorPage> {
         Semantics(
           header: true,
           child: Focus(
+            skipTraversal: true,
             child: Text('Els meus pacients',
                 style: nsText(doctorTitleSize(size), 650,
                         height: 1.2, tracking: -.026)

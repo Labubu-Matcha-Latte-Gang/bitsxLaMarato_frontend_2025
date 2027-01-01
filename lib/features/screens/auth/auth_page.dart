@@ -114,6 +114,7 @@ class _AuthPageState extends State<AuthPage> {
         Semantics(
           header: true,
           child: Focus(
+            skipTraversal: true,
             focusNode: _headingFocus,
             child: Text(
               _heading,

@@ -137,6 +137,7 @@ class _GameFrameState extends State<GameFrame> {
             children: [
               // The route observer moves the focus here after a page change.
               Focus(
+                skipTraversal: true,
                 child: Semantics(
                   header: true,
                   child: SharedName(

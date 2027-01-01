@@ -233,6 +233,7 @@ class _SuperatPageState extends State<SuperatPage> {
                   child: Semantics(
                     header: true,
                     child: Focus(
+                      skipTraversal: true,
                       child: Text('Supera’t',
                           style: nsText(titleSize, 650,
                                   height: (compactPhone ? 44 : 48) / titleSize,

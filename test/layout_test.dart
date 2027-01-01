@@ -97,12 +97,25 @@ void main() {
         await arrive(tester);
         await steps(tester, 30);
         final hidden = <String>{};
+        // A heading has no focus ring, so Tab must not stop on one.
+        final headings = <String>{};
         for (var i = 0; i < 60; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await steps(tester, 25);
           final node = FocusManager.instance.primaryFocus;
           final box = node?.context?.findRenderObject();
           if (node is FocusScopeNode || box is! RenderBox) continue;
+          final own = node!.context!;
+          bool isHeading(Widget w) =>
+              w is Semantics && w.properties.header == true;
+          final around = own.findAncestorWidgetOfExactType<Semantics>();
+          final within = find.descendant(
+              of: find.byElementPredicate((e) => e == own),
+              matching: find.byWidgetPredicate(isHeading));
+          if (around != null && isHeading(around) ||
+              within.evaluate().isNotEmpty) {
+            headings.add('$i');
+          }
           final rect = MatrixUtils.transformRect(
               box.getTransformTo(null), Offset.zero & box.size);
           final points = [
@@ -113,7 +126,7 @@ void main() {
           final screen = Offset.zero & size;
           if (points.any(
               (p) => !screen.contains(p) || _covered(tester, box, p))) {
-            final name = node!.context!
+            final name = node.context!
                 .findAncestorWidgetOfExactType<Semantics>()
                 ?.properties
                 .label;
@@ -121,6 +134,7 @@ void main() {
           }
         }
         expect(hidden, isEmpty);
+        expect(headings, isEmpty);
         await closeApp(tester);
       });
     }
