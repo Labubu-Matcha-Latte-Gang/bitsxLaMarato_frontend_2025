@@ -124,4 +124,19 @@ void main() {
       });
     }
   }
+
+  test('leaving a demo does not give a role to a sign-in without its profile',
+      () async {
+    await SessionManager.saveSession(
+      accessToken: 't',
+      userData: {'user_type': 'unknown', 'pending_profile': true},
+    );
+    // A start inside a demo leaves the stored session as it is.
+    await DemoMode.activate(role: 'patient');
+    await DemoMode.deactivate();
+    expect(SessionManager.kind.value, SessionKind.none);
+    expect(SessionManager.account, isNull);
+    // Kept: another tab may be signing in.
+    expect(await SessionManager.getUserData(), isNotNull);
+  });
 }

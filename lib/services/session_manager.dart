@@ -112,12 +112,16 @@ class SessionManager {
   static Future<void> leaveDemo() async {
     _demoProfile = null;
     final token = await getToken();
-    _account = _accountOf(token);
-    if (token != null && token.isNotEmpty) {
-      final stored = await getUserData();
+    final stored = await getUserData();
+    // A sign-in that never got its profile has no known role: a start asks.
+    if (token != null &&
+        token.isNotEmpty &&
+        stored?['pending_profile'] != true) {
+      _account = _accountOf(token);
       profile.value = stored;
       kind.value = kindOf(stored);
     } else {
+      _account = null;
       _clearKind();
     }
   }
