@@ -68,15 +68,19 @@ async function type(page, box, value, kept = value) {
 }
 
 /**
- * Types a search and waits for its [effect].
+ * Types a search over the one before, with keys, and waits for its [effect].
+ * Not `fill('')`: in an empty field that is an input no keyboard makes.
  */
 async function search(page, value, effect) {
   const box = app(page).getByRole('textbox').first();
-  await expect(async () => {
-    await type(page, box, '');
-    await type(page, box, value);
-    await expect(effect).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 60000 });
+  await box.click();
+  await expect(box).toBeFocused();
+  await page.waitForTimeout(500);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await page.keyboard.type(value, { delay: 60 });
+  await expect(box).toHaveValue(value);
+  await expect(effect).toBeVisible();
 }
 
 // ---------------------------------------------------------------- the routes
