@@ -186,6 +186,28 @@ void main() {
         NsColors.dark.onAccent);
   });
 
+  testWidgets('a microphone refused again is said again', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      home: Scaffold(
+        body: PatientHomePage(
+          loadQuestion: _question,
+          recorderBuilder: (_, {required isDemo}) =>
+              _Recorder()..state = RecorderState.denied,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    tester.takeAnnouncements();
+    // The state and so the live text stay as they are.
+    await tester.tap(_mic('Torna a demanar el micròfon'));
+    await tester.pumpAndSettle();
+    final said = [for (final a in tester.takeAnnouncements()) a.message];
+    expect(said, hasLength(1));
+    expect(said.single, startsWith('No podem sentir-te'));
+    expect(said.single, contains('no té permís'));
+  });
+
   testWidgets('a failed question can be loaded again', (tester) async {
     var loads = 0;
     await tester.pumpWidget(MaterialApp(

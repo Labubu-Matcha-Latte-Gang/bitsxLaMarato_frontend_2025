@@ -9,6 +9,7 @@ import '../../../../services/session_manager.dart';
 import '../../../../theme/motion.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/announce.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/icons.dart';
 import '../../../../widgets/ns_dialog.dart';
@@ -617,21 +618,6 @@ class _RecorderPanelState extends State<RecorderPanel> {
             RecorderState.denied => NsIcon.micOff,
             RecorderState.done || RecorderState.failed => NsIcon.mic,
           };
-          final VoidCallback? micOnPressed = switch (state) {
-            RecorderState.idle || RecorderState.denied => controller.start,
-            RecorderState.recording => () {
-                if (!controller.hasReachedMinimumDuration) {
-                  setState(() {
-                    _shortStopSeconds = 10 - controller.elapsed.inSeconds;
-                  });
-                }
-                controller.stop();
-              },
-            RecorderState.sending ||
-            RecorderState.done ||
-            RecorderState.failed =>
-              null,
-          };
           final statusTitle = switch (state) {
             RecorderState.recording => 'Gravant…',
             RecorderState.denied => 'No podem sentir-te',
@@ -663,6 +649,28 @@ class _RecorderPanelState extends State<RecorderPanel> {
                 'Parla almenys 10 segons, sense presses.';
           }
 
+          final VoidCallback? micOnPressed = switch (state) {
+            RecorderState.idle => controller.start,
+            // Refused again nothing on the page changes, so it is said anew.
+            RecorderState.denied => () async {
+                await controller.start();
+                if (mounted && controller.state == RecorderState.denied) {
+                  nsAnnounce('$statusTitle. $statusSubtitle');
+                }
+              },
+            RecorderState.recording => () {
+                if (!controller.hasReachedMinimumDuration) {
+                  setState(() {
+                    _shortStopSeconds = 10 - controller.elapsed.inSeconds;
+                  });
+                }
+                controller.stop();
+              },
+            RecorderState.sending ||
+            RecorderState.done ||
+            RecorderState.failed =>
+              null,
+          };
           final title = Text(
             statusTitle,
             textAlign: TextAlign.center,
