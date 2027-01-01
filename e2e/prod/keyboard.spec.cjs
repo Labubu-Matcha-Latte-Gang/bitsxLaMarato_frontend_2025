@@ -26,6 +26,17 @@ async function expectSeen(page, what) {
   }).toBe('seen');
 }
 
+/**
+ * Presses [key] and waits for the focus to move. It may stay where it is, as a
+ * press that reaches nothing new does, so the wait gives up after a while.
+ */
+async function move(page, key) {
+  const from = await page.evaluateHandle(() => document.activeElement);
+  await page.keyboard.press(key);
+  await page.waitForFunction((e) => document.activeElement !== e, from, { timeout: 2000 }).catch(() => {});
+  await from.dispose();
+}
+
 /** Whether the focus went out of the page, to where the browser's own controls are. */
 const outside = (page) => page.evaluate(
   () => ['BODY', 'FLUTTER-VIEW'].includes(document.activeElement?.tagName));
@@ -42,8 +53,7 @@ async function tabTo(page, name, key = 'Tab') {
   let out = 0;
   let wraps = 0;
   for (let i = 0; i < 90; i++) {
-    await page.keyboard.press(key);
-    await page.waitForTimeout(120);
+    await move(page, key);
     if (await outside(page)) {
       if (out === 0) wraps++;
       expect(++out, `focus outside the page after "${passed.at(-1)}"`).toBeLessThanOrEqual(2);
