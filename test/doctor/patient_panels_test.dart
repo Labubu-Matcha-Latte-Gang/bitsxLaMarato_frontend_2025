@@ -1,5 +1,6 @@
 // The tabs Parla, Respostes and Resultats, reached through the patient page.
 // All people and figures are invented.
+import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/panels/results_panel.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/patient_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/doctor/panels/panel_parts.dart';
 import 'package:bitsxlamarato_frontend_2025/routing/patient_key.dart';
@@ -247,6 +248,36 @@ void main() {
     expect(find.text('—'), findsOneWidget);
     await close(tester);
   });
+
+  for (final still in [false, true]) {
+    testWidgets('results: the scores count up when the tab is picked'
+        '${still ? ', not when calm' : ''}', (tester) async {
+      if (still) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      }
+      final semantics = tester.ensureSemantics();
+      record();
+      await open(tester, PatientTab.scores);
+      await tester.ensureVisible(find.text(PatientTab.results.label));
+      await tester.pump();
+      await tester.tap(find.text(PatientTab.results.label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      // On screen the numbers are on their way; a screen reader has the score.
+      final shown = find.descendant(
+          of: find.byType(ResultsPanel), matching: find.text('80'));
+      expect(shown, still ? findsNWidgets(2) : findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'Memory Animals\n80')),
+          findsOneWidget);
+      await settle(tester);
+      expect(shown, findsNWidgets(2));
+      semantics.dispose();
+      await close(tester);
+    });
+  }
 
   testWidgets('a long answer scrolls at every size', (tester) async {
     record(answers: [

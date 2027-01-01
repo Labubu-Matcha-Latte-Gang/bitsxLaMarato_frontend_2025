@@ -110,8 +110,9 @@ class NsPageRoute<T> extends PageRouteBuilder<T> {
   }
 }
 
-/// A name that flies to the screen that has the same [tag], 360 ms. The two
-/// texts change into each other on the way. Nothing flies when calm.
+/// A name that flies to the screen that has the same [tag], 360 ms. One text
+/// flies both ways, the page title's: two cross-fading ones looked doubled.
+/// Nothing flies when calm.
 class SharedName extends StatelessWidget {
   const SharedName({super.key, required this.tag, required this.child});
 
@@ -128,8 +129,9 @@ class SharedName extends StatelessWidget {
     BuildContext fromContext,
     BuildContext toContext,
   ) {
-    // The text as it stands at one end, scaled to the box on the way.
-    Widget end(BuildContext hero) {
+    // The page title is the Hero on the screen being opened, or being left.
+    // Its text is scaled to the box on the way.
+    Widget title(BuildContext hero) {
       final style = DefaultTextStyle.of(hero);
       final size = (hero.findRenderObject()! as RenderBox).size;
       return FittedBox(
@@ -149,25 +151,17 @@ class SharedName extends StatelessWidget {
       );
     }
 
-    final from = end(fromContext), to = end(toContext);
+    final text = title(
+        direction == HeroFlightDirection.push ? toContext : fromContext);
     final session = _session();
     return ListenableBuilder(
-      listenable: Listenable.merge(
-          [animation, SessionManager.kind, SessionManager.profile]),
-      builder: (context, _) {
-        // A name must not outlive its session, not even for a flight.
-        if (_session() != session) return const SizedBox.shrink();
-        final t = direction == HeroFlightDirection.push
-            ? animation.value
-            : 1 - animation.value;
-        // The screens' own texts are the ones a screen reader reads.
-        return ExcludeSemantics(
-          child: Stack(fit: StackFit.expand, children: [
-            Opacity(opacity: 1 - t, child: from),
-            Opacity(opacity: t, child: to),
-          ]),
-        );
-      },
+      listenable:
+          Listenable.merge([SessionManager.kind, SessionManager.profile]),
+      // A name must not outlive its session, not even for a flight. The
+      // screens' own texts are the ones a screen reader reads.
+      builder: (context, _) => _session() != session
+          ? const SizedBox.shrink()
+          : ExcludeSemantics(child: text),
     );
   }
 

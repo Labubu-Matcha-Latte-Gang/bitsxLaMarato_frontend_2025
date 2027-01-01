@@ -7,6 +7,7 @@ import '../../../../models/user_models.dart';
 import '../../../../theme/motion.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/count_up.dart';
 import 'answers_panel.dart';
 import 'panel_parts.dart';
 
@@ -40,6 +41,11 @@ class ResultsPanel extends StatelessWidget {
         second: _recent(context),
       );
 
+  /// Counts up when the tab is picked (D969, `data-cu`).
+  Widget _score(int? value, TextStyle style) => value == null
+      ? Text('—', style: style)
+      : NsCountUp(value, style: style);
+
   Widget _areas(BuildContext context) {
     final c = NsColors.of(context);
     final size = MediaQuery.sizeOf(context);
@@ -65,8 +71,9 @@ class ResultsPanel extends StatelessWidget {
               children: [
                 Row(children: [
                   Expanded(child: Text(area, style: text)),
-                  Text('${latestOfArea(summary, area) ?? '—'}',
-                      style: nsText(16, 700, height: 1.5).copyWith(
+                  _score(
+                      latestOfArea(summary, area),
+                      nsText(16, 700, height: 1.5).copyWith(
                           color: c.ink,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ]),
@@ -121,8 +128,9 @@ class ResultsPanel extends StatelessWidget {
                                 .copyWith(color: c.ink)),
                       ),
                       const SizedBox(width: 12),
-                      Text('${(score.score * 10).round()}',
-                          style: nsText(20, 650, height: 1.5).copyWith(
+                      _score(
+                          (score.score * 10).round(),
+                          nsText(20, 650, height: 1.5).copyWith(
                               color: c.ink,
                               fontFeatures: const [
                                 FontFeature.tabularFigures()

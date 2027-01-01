@@ -223,12 +223,19 @@ class LandingDock extends StatelessWidget {
               ),
               const SizedBox(width: 10),
             ],
-            // Down, and up once there is nothing further.
-            AnimatedRotation(
-              turns: last ? .75 : .25,
+            // Down, and up once there is nothing further. Under the pointer
+            // it dips 3 px, on the way down only.
+            AnimatedContainer(
               duration: calm(context) ? Duration.zero : NsDuration.nextArrow,
               curve: NsCurve.out,
-              child: NsIconView(NsIcon.chev, color: c.accent),
+              transform: Matrix4.translationValues(
+                  0, hovered && !last && !calm(context) ? 3 : 0, 0),
+              child: AnimatedRotation(
+                turns: last ? .75 : .25,
+                duration: calm(context) ? Duration.zero : NsDuration.nextArrow,
+                curve: NsCurve.out,
+                child: NsIconView(NsIcon.chev, color: c.accent),
+              ),
             ),
           ],
         ),

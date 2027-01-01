@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../domain/activity_registry.dart';
 import '../../../models/activity_models.dart';
 import '../../../qa/qa.dart';
+import '../../../routing/page_transition.dart';
 import '../../../services/api_service.dart';
 import '../../../services/session_manager.dart';
 import '../../../theme/motion.dart';
@@ -397,6 +398,7 @@ class _CataloguePageState extends State<CataloguePage> {
             description: item.description,
             picture: item.pictureKey,
             tests: true,
+            route: item.unavailable ? null : item.route,
             unavailable: item.unavailable
                 ? _demo ? 'No disponible a la demo' : 'Encara no disponible'
                 : null,
@@ -551,6 +553,7 @@ class _CatalogueTile extends StatelessWidget {
     required this.onPressed,
     this.familyDetail,
     this.unavailable,
+    this.route,
   });
 
   final int index;
@@ -563,6 +566,9 @@ class _CatalogueTile extends StatelessWidget {
   final VoidCallback onPressed;
   final String? familyDetail;
   final String? unavailable;
+
+  /// The game this tile opens without a dialog in between; its name flies there.
+  final String? route;
 
   @override
   Widget build(BuildContext context) {
@@ -580,9 +586,12 @@ class _CatalogueTile extends StatelessWidget {
       if (tests || size.width >= 600) description,
       if (familyDetail != null) familyDetail!,
     ];
+    final name = Text(title,
+        style: nsText(titleSize, 650, height: 1.25).copyWith(color: colors.ink));
     final content = NsPressable(
       onPressed: onPressed,
       radius: radius,
+      pressScale: .985,
       builder: (context, hovered) => Container(
         constraints: BoxConstraints(minHeight: height),
         padding: EdgeInsets.symmetric(
@@ -607,7 +616,10 @@ class _CatalogueTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: nsText(titleSize, 650, height: 1.25).copyWith(color: colors.ink)),
+                  if (route == null)
+                    name
+                  else
+                    SharedName(tag: gameTitleTag(route), child: name),
                   if (wide) SizedBox(height: tests ? 4 : 8),
                   for (final detail in detailText)
                     Text(detail, style: nsText(subtitleSize, 400, height: wide ? 1.35 : size.width < 600 ? 27 / 16 : 1.5).copyWith(color: colors.ink2)),
@@ -626,7 +638,7 @@ class _CatalogueTile extends StatelessWidget {
                 width: tests ? smallArt ? 120 : 180 : 210,
                 child: ExcludeSemantics(
                   child: AnimatedScale(
-                    duration: calm(context) ? Duration.zero : const Duration(milliseconds: 350),
+                    duration: calm(context) ? Duration.zero : NsDuration.tileArtHover,
                     curve: NsCurve.out,
                     scale: hovered && !calm(context) ? 1.04 : 1,
                     child: Center(child: art),

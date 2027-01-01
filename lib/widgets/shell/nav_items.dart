@@ -136,7 +136,8 @@ class PatientNavTile extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 64),
                   child: AnimatedContainer(
                     duration:
-                        calm(context) ? Duration.zero : NsDuration.hoverFill,
+                        calm(context) ? Duration.zero : NsDuration.navPill,
+                    curve: Curves.ease,
                     width: double.infinity,
                     height: pillHeight,
                     alignment: Alignment.center,

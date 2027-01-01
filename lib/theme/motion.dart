@@ -23,6 +23,8 @@ abstract final class NsDuration {
   static const hoverFill = Duration(milliseconds: 150);
   static const hoverMove = Duration(milliseconds: 200);
   static const nextArrow = Duration(milliseconds: 250);
+  static const micHover = Duration(milliseconds: 150);
+  static const navPill = Duration(milliseconds: 200);
   static const tileArtHover = Duration(milliseconds: 350);
 
   // Landing.

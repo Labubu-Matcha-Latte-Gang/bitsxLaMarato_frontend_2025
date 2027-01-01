@@ -324,8 +324,9 @@ class WeekChartPainter extends CustomPainter {
       if (point == null) continue;
       final alpha = drawn >= 1
           ? 1.0
-          : ((elapsed - 120 - i * 70) / NsDuration.pointFade.inMilliseconds)
-              .clamp(0.0, 1.0);
+          : NsCurve.out.transform(
+              ((elapsed - 120 - i * 70) / NsDuration.pointFade.inMilliseconds)
+                  .clamp(0.0, 1.0));
       if (alpha == 0) continue;
       canvas
         ..drawCircle(

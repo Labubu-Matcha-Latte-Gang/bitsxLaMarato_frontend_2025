@@ -616,7 +616,8 @@ class _RecorderPanelState extends State<RecorderPanel> {
                             scale: hovered && !calm(context) ? 1.03 : 1,
                             duration: calm(context)
                                 ? Duration.zero
-                                : NsDuration.hoverMove,
+                                : NsDuration.micHover,
+                            curve: NsCurve.out,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,

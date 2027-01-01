@@ -18,7 +18,9 @@ import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
 import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/motion.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -120,6 +122,12 @@ Future<void> _steps(WidgetTester tester, int count) async {
   }
 }
 
+TextStyle _styleOf(WidgetTester tester, Finder text) => tester
+    .renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)))
+    .text
+    .style!;
+
 /// Whether [finder]'s text can be seen: not a name's empty place.
 bool _seen(WidgetTester tester, Finder finder) => tester
     .widgetList<Opacity>(
@@ -216,8 +224,10 @@ void main() {
         final start = tester.getRect(find.text(long));
         await openLong(tester);
         // The shuttle starts where the row's name stood.
-        expect(tester.getRect(_flying(long).first).topLeft.dx,
+        expect(tester.getRect(_flying(long)).topLeft.dx,
             closeTo(start.left, 1));
+        // One text, the page title's, not two cross-fading ones.
+        final flown = _styleOf(tester, _flying(long));
         // The heading keeps its name for a screen reader all along.
         expect(find.bySemanticsLabel(long), findsWidgets);
         for (var i = 0; i < 12; i++) {
@@ -228,11 +238,13 @@ void main() {
         expect(_flying(long), findsNothing);
         expect(find.text(long), findsOneWidget);
         expect(_seen(tester, find.text(long)), isTrue);
+        expect(flown, _styleOf(tester, find.text(long)));
 
         _navigator.pop();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 150));
-        expect(_flying(long), findsNWidgets(2));
+        expect(_flying(long), findsOneWidget);
+        expect(_styleOf(tester, _flying(long)), flown);
         await _steps(tester, 10);
         expect(_flying(long), findsNothing);
         expect(_seen(tester, find.text(long)), isTrue);
@@ -272,7 +284,7 @@ void main() {
       await list(tester);
       await openLong(tester);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(_flying(long), findsNWidgets(2));
+      expect(_flying(long), findsOneWidget);
       await tester.runAsync(SessionManager.logout);
       await tester.pump();
       expect(find.text(long), findsNothing);
@@ -320,13 +332,36 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       final title = tester.widget<GameFrame>(find.byType(GameFrame)).title;
-      expect(_flying(title), findsNWidgets(2));
+      expect(_flying(title), findsOneWidget);
       await _steps(tester, 10);
       expect(find.text(title), findsOneWidget);
       expect(tester.takeException(), isNull);
       _navigator.pop();
       await _steps(tester, 10);
       expect(_seen(tester, find.text(title)), isTrue);
+      expect(tester.takeException(), isNull);
+      await _close(tester);
+    });
+
+    testWidgets('flies from the Stroop tile, and back to it', (tester) async {
+      _window(tester, const Size(1440, 900));
+      await _session('/tests');
+      await _open(tester, '/tests');
+      await _arrive(tester);
+      await _steps(tester, 10);
+      await tester.tap(find.text('Stroop Test'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final title = tester.widget<GameFrame>(find.byType(GameFrame)).title;
+      expect(_flying(title), findsOneWidget);
+      await _steps(tester, 10);
+      _navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(_flying(title), findsOneWidget);
+      await _steps(tester, 10);
+      expect(_seen(tester, find.text('Stroop Test')), isTrue);
       expect(tester.takeException(), isNull);
       await _close(tester);
     });
@@ -386,6 +421,31 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+  });
+
+  testWidgets('the mic, the nav pill and the family tiles move as Spec 3.2',
+      (tester) async {
+    _window(tester, const Size(390, 844));
+    await _session('/patient');
+    await _open(tester, '/patient');
+    await _arrive(tester);
+    final mic = tester
+        .widgetList<AnimatedScale>(find.byType(AnimatedScale))
+        .where((w) => w.duration == NsDuration.micHover);
+    expect(mic.single.curve, NsCurve.out);
+    expect(
+        tester
+            .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+            .where((w) => w.duration == NsDuration.navPill),
+        isNotEmpty);
+    _navigator.pushNamed('/activities');
+    await _steps(tester, 10);
+    await _arrive(tester);
+    await _steps(tester, 10);
+    final tile = find.ancestor(
+        of: find.text('Memory'), matching: find.byType(NsPressable));
+    expect(tester.widget<NsPressable>(tile.first).pressScale, .985);
+    await _close(tester);
   });
 
   group('the place that is left', () {
