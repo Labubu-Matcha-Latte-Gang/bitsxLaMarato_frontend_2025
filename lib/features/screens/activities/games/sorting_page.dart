@@ -265,7 +265,7 @@ class _SortingPageState extends State<SortingPage> {
     );
     final own = _own(context, columns);
 
-    return Center(
+    final board = Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
             maxWidth: columns
@@ -288,6 +288,13 @@ class _SortingPageState extends State<SortingPage> {
                 children: [targets, own],
               ),
       ),
+    );
+    return DigitKeys(
+      count: sortingReferences.length,
+      onKey: (target) {
+        if (!_game.finished) _select(target);
+      },
+      child: board,
     );
   }
 
@@ -440,7 +447,7 @@ class _Targets extends StatelessWidget {
         final card = sortingReferences[i];
         final select = onSelect;
         if (select == null) return _CardFace(card, width: width);
-        return NsPressable(
+        final button = NsPressable(
           label: _cardName(card),
           radius: NsRadius.m,
           onPressed: () => select(i),
@@ -453,6 +460,11 @@ class _Targets extends StatelessWidget {
             ),
             child: _CardFace(card, width: width),
           ),
+        );
+        if (!KeyHint.shown(context)) return button;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [button, const SizedBox(height: 4), KeyHint(i)],
         );
       }
 

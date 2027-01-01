@@ -107,6 +107,9 @@ Future<List<Map<String, dynamic>>> _server() async {
   return sent;
 }
 
+Finder _hint(String digit) => find.byWidgetPredicate(
+    (w) => w is Text && w.data == digit && w.key == const ValueKey('key-hint'));
+
 void main() {
   setUpAll(() async {
     final font = FontLoader('Inter')
@@ -127,7 +130,31 @@ void main() {
   });
 
   for (final level in ['guided', 'std', 'flex']) {
-    testWidgets('$level shows its name and rules', (tester) async {
+    testWidgets('keys 1 to 4 choose the pile, with a hint when wide',
+      (tester) async {
+    await _show(tester);
+    await _begin(tester);
+    expect(_hint('4'), findsOneWidget);
+    final shadow = _shadow('guided');
+    for (var i = 0; i < 3; i++) {
+      final target = _right(shadow);
+      await tester.sendKeyEvent(LogicalKeyboardKey(
+          LogicalKeyboardKey.digit1.keyId + target));
+      shadow.select(target);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Correcte'), findsWidgets);
+    expect(find.text('Error. Prova una altra regla.'), findsNothing);
+    expect(find.textContaining('4 de '), findsOneWidget);
+    shadow.clock.stop();
+    await _end(tester);
+
+    await _show(tester, size: const Size(390, 844));
+    expect(_hint('4'), findsNothing);
+    await _end(tester);
+  });
+
+  testWidgets('$level shows its name and rules', (tester) async {
       await _show(tester, level: level);
       expect(find.text(sortingNames[level]!), findsOneWidget);
       expect(find.text('Veus la pista de la regla actual: color, forma o nombre.'),

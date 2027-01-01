@@ -115,6 +115,26 @@ void main() {
     ApiService.reset();
   });
 
+  testWidgets('keys 1 to 6 answer, once a press, with a hint when wide',
+      (tester) async {
+    await _show(tester);
+    await _press(tester, 'Comença');
+    expect(find.text('6'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpad6);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit7);
+    await tester.pumpAndSettle();
+    expect(find.text('3 de 20'), findsOneWidget);
+    await _end(tester);
+
+    await _show(tester, size: const Size(390, 844));
+    await _press(tester, 'Comença');
+    expect(find.text('6'), findsNothing);
+    await _end(tester);
+  });
+
   testWidgets('a whole game follows the draws and is scored by the ink',
       (tester) async {
     final sent = await _server();

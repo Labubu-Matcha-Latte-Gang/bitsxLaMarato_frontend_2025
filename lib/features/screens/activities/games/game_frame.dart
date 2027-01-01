@@ -3,6 +3,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../routing/page_transition.dart';
 import '../../../../theme/motion.dart';
@@ -16,6 +17,79 @@ import '../../../../widgets/shell/theme_button.dart';
 import '../../../../widgets/toast.dart';
 import 'game_clock.dart';
 import 'result_sender.dart';
+
+/// Keys 1 to [count] of a keyboard press [onKey] with 0 to count - 1, wherever
+/// the focus is on the page. A held key answers once.
+class DigitKeys extends StatefulWidget {
+  const DigitKeys({
+    super.key,
+    required this.count,
+    required this.onKey,
+    required this.child,
+  });
+
+  final int count;
+  final ValueChanged<int> onKey;
+  final Widget child;
+
+  @override
+  State<DigitKeys> createState() => _DigitKeysState();
+}
+
+class _DigitKeysState extends State<DigitKeys> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handle);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handle);
+    super.dispose();
+  }
+
+  bool _handle(KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        // A dialog over the page takes the keys.
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return false;
+    }
+    final digit = int.tryParse(RegExp(r'^(?:Numpad )?([1-9])$')
+            .firstMatch(event.logicalKey.keyLabel)
+            ?.group(1) ??
+        '');
+    if (digit == null || digit > widget.count) return false;
+    widget.onKey(digit - 1);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// The digit of [DigitKeys] beside what it presses, only where a keyboard is
+/// likely: a wide window. It is not part of the control's name.
+class KeyHint extends StatelessWidget {
+  const KeyHint(this.index, {super.key});
+
+  final int index;
+
+  static bool shown(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= NsWidth.twoColumns;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Text('${index + 1}',
+            key: const ValueKey('key-hint'),
+            style: nsText(15, 400, height: 1.5)
+                .copyWith(color: NsColors.of(context).ink2)),
+      );
+}
 
 /// A statistic: its name and its value.
 typedef GameStat = (String, String);

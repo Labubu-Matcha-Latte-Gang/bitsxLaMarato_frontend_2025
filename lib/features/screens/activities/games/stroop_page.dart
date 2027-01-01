@@ -310,52 +310,57 @@ class _StroopPageState extends State<StroopPage> {
             Expanded(
               child: Text(name, style: nsText(textSize, 650, height: 1.5)),
             ),
+            if (KeyHint.shown(context)) KeyHint(i),
           ]),
         ),
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Stage(
-          stroopColours[item.word].$1.toUpperCase(),
-          color: stroopColours[item.ink].$2,
-          height: stage,
-          size: stroopWordSize(window),
-        ),
-        Padding(
-          padding: EdgeInsets.only(top: above, bottom: below),
-          child: Semantics(
-            header: true,
-            child: Text('De quin color és la lletra?',
-                style:
-                    nsText(questionSize, 650, height: 1.2, tracking: -.018)),
+    return DigitKeys(
+      count: stroopColours.length,
+      onKey: _pick,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Stage(
+            stroopColours[item.word].$1.toUpperCase(),
+            color: stroopColours[item.ink].$2,
+            height: stage,
+            size: stroopWordSize(window),
           ),
-        ),
-        // Equal columns, but one grows before its word breaks, as the grid
-        // of the design does: a Table with a column of its own for each gap.
-        Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
-          columnWidths: {
-            for (var i = 1; i < columns * 2 - 1; i += 2)
-              i: FixedColumnWidth(gap),
-          },
-          children: [
-            for (var row = 0; row < rows; row++)
-              TableRow(children: [
-                for (var i = 0; i < columns * 2 - 1; i++)
-                  Padding(
-                    padding: EdgeInsets.only(top: row == 0 ? 0 : gap),
-                    child: i.isOdd
-                        ? const SizedBox()
-                        : answer(row * columns + i ~/ 2),
-                  ),
-              ]),
-          ],
-        ),
-      ],
+          Padding(
+            padding: EdgeInsets.only(top: above, bottom: below),
+            child: Semantics(
+              header: true,
+              child: Text('De quin color és la lletra?',
+                  style:
+                      nsText(questionSize, 650, height: 1.2, tracking: -.018)),
+            ),
+          ),
+          // Equal columns, but one grows before its word breaks, as the grid
+          // of the design does: a Table with a column of its own for each gap.
+          Table(
+            defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+            columnWidths: {
+              for (var i = 1; i < columns * 2 - 1; i += 2)
+                i: FixedColumnWidth(gap),
+            },
+            children: [
+              for (var row = 0; row < rows; row++)
+                TableRow(children: [
+                  for (var i = 0; i < columns * 2 - 1; i++)
+                    Padding(
+                      padding: EdgeInsets.only(top: row == 0 ? 0 : gap),
+                      child: i.isOdd
+                          ? const SizedBox()
+                          : answer(row * columns + i ~/ 2),
+                    ),
+                ]),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
