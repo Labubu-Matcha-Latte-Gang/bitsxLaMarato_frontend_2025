@@ -146,6 +146,12 @@ class _AuthPageState extends State<AuthPage> {
           },
         ),
         SizedBox(height: formTop),
+        // The public site has no database behind it: nobody can sign in.
+        Text(
+          'Només funciona la demo: ara no es pot entrar ni crear comptes.',
+          style: nsText(16, 400, height: 1.5).copyWith(color: c.warn),
+        ),
+        SizedBox(height: formTop),
         if (_tab == AuthTab.login)
           LoginForm(key: _loginForm, onSending: _onSending)
         else

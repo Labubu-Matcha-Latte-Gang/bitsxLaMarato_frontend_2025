@@ -171,6 +171,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(3), ' Cefalea ');
     await tester.enterText(find.byType(TextField).at(4), ' Repos ');
 
+    await tester.ensureVisible(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.tap(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.pumpAndSettle();
 
@@ -238,6 +239,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), ' marc@exemple.cat ');
     await tester.enterText(find.byType(TextField).at(3), 'Doctor123');
 
+    await tester.ensureVisible(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.tap(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.pumpAndSettle();
 
@@ -270,6 +272,7 @@ void main() {
     await tester.tap(find.widgetWithText(NsButton, 'Continua'));
     await tester.pump();
 
+    await tester.ensureVisible(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.tap(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.pump();
 
@@ -446,6 +449,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), 'marc@exemple.cat');
     await tester.enterText(find.byType(TextField).at(3), 'Doctor123');
 
+    await tester.ensureVisible(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.tap(find.widgetWithText(NsButton, 'Crea el compte'));
     await tester.pumpAndSettle();
 

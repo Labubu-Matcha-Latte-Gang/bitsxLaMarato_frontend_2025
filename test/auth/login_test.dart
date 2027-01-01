@@ -393,6 +393,19 @@ void main() {
     }
   });
 
+  for (final tab in AuthTab.values) {
+    testWidgets('${tab.name}: says that only the demo works', (tester) async {
+      await pumpAtSizes(
+        tester,
+        () => AuthPage(initialTab: tab),
+        act: () async => expect(
+          find.textContaining('Només funciona la demo'),
+          findsOneWidget,
+        ),
+      );
+    });
+  }
+
   testWidgets('AuthPage fits every size without FlutterError', (tester) async {
     await pumpAtSizes(tester, () => const AuthPage());
   });
