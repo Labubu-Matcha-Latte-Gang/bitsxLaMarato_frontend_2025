@@ -82,6 +82,28 @@ class GameFrame extends StatefulWidget {
 }
 
 class _GameFrameState extends State<GameFrame> {
+  // Time the app is hidden or paused is not time played.
+  late final AppLifecycleListener _lifecycle;
+  bool _away = _isAway(WidgetsBinding.instance.lifecycleState);
+
+  static bool _isAway(AppLifecycleState? state) =>
+      state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: (state) {
+      _away = _isAway(state);
+      _hold();
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -95,8 +117,8 @@ class _GameFrameState extends State<GameFrame> {
   }
 
   // Runs again whenever a route comes over this page or leaves it.
-  void _hold() =>
-      widget.clock?.held = !(ModalRoute.of(context)?.isCurrent ?? true);
+  void _hold() => widget.clock?.held =
+      _away || !(ModalRoute.of(context)?.isCurrent ?? true);
 
   Widget _header(NsColors c, bool phone) {
     final gap = SizedBox(width: phone ? 0 : 8);
