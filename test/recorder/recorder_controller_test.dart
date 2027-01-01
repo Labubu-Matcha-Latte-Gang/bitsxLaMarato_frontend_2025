@@ -44,6 +44,11 @@ class _FakeNativeRecorder implements NativeAudioRecorder {
   String? currentPath;
   int nextFileSizeBytes = 1500;
   Completer<bool>? permissionCompleter;
+  bool recording = false;
+  Completer<void>? startGate;
+  Completer<void>? stopGate;
+  // 'start', 'stop' and the file and upload events, in the order they happen.
+  List<String> events = [];
 
   @override
   Future<bool> hasPermission() async {
@@ -60,15 +65,21 @@ class _FakeNativeRecorder implements NativeAudioRecorder {
   @override
   Future<void> start(RecordConfig config, {required String path}) async {
     startCalls++;
+    events.add('start');
     if (throwOnStart) {
       throw StateError('start error');
     }
+    await startGate?.future;
+    recording = true;
     currentPath = path;
   }
 
   @override
   Future<String?> stop() async {
     stopCalls++;
+    events.add('stop');
+    await stopGate?.future;
+    recording = false;
     final path = currentPath;
     if (path != null && nextFileSizeBytes > 0) {
       final bytes = Uint8List(nextFileSizeBytes);
@@ -106,6 +117,8 @@ class _FakeApiClient implements TranscriptionClient {
   bool failNextComplete = false;
   bool dropResponseNextUpload = false;
   Completer<void>? uploadGate;
+  // Holds only the next upload.
+  Completer<void>? holdNext;
   Completer<void>? completeGate;
   int? refuseStatus;
   String responseTranscript = 'Transcripció de prova.';
@@ -117,6 +130,9 @@ class _FakeApiClient implements TranscriptionClient {
     final key = '${request.sessionId}/${request.chunkIndex}';
     attemptedUploads.add(request);
     eventOrder.add('upload:$key');
+    final held = holdNext;
+    holdNext = null;
+    await held?.future;
     if (uploadGate != null) {
       await uploadGate!.future;
     }
@@ -375,6 +391,8 @@ void main() {
       api.uploadGate = gate;
       async.elapse(const Duration(seconds: 5)); // 10 s -> S/1 in flight
 
+      // Nearly nothing is said between that cut and the stop.
+      recorder.nextFileSizeBytes = 500;
       var stopped = false;
       c.stop().then((_) => stopped = true);
       async.flushMicrotasks();
@@ -401,6 +419,7 @@ void main() {
       // Case B: 10 s piece is in flight, stop() is called, then S/1 fails.
       // _currentChunkPath was cleared on read so stop() never sends it again.
       api = _FakeApiClient();
+      recorder.nextFileSizeBytes = 1500;
       final c2 = makeController();
       c2.start();
       async.flushMicrotasks();
@@ -410,6 +429,7 @@ void main() {
       api.uploadGate = gate2;
       async.elapse(const Duration(seconds: 5));
 
+      recorder.nextFileSizeBytes = 500;
       c2.stop();
       async.flushMicrotasks();
 
@@ -615,7 +635,7 @@ void main() {
       c.start();
       async.flushMicrotasks();
 
-      // Middle chunk <= 1000 bytes is skipped without advancing index.
+      // Middle chunk <= 1000 bytes is skipped; its index stays unused.
       recorder.nextFileSizeBytes = 500;
       async.elapse(const Duration(seconds: 5));
       expect(api.uploads, isEmpty);
@@ -628,9 +648,9 @@ void main() {
 
       expect(c.state, RecorderState.done);
       expect(api.uploads, hasLength(2));
-      expect(api.uploads[0].request.chunkIndex, 0);
+      expect(api.uploads[0].request.chunkIndex, 2);
       expect(api.uploads[0].request.audioBytes.length, 10 * 1024 * 1024);
-      expect(api.uploads[1].request.chunkIndex, 1);
+      expect(api.uploads[1].request.chunkIndex, 3);
       expect(api.uploads[1].request.audioBytes.length, 512);
 
       c.dispose();
@@ -650,35 +670,132 @@ void main() {
     expect(webCtrl.state, RecorderState.recording);
   });
 
-  test('stop during a middle upload: all that was recorded is under S, once',
+  List<String> keys(Iterable<TranscriptionChunkRequest> requests) =>
+      [for (final r in requests) '${r.sessionId}/${r.chunkIndex}'];
+
+  test('a slow upload neither stops the microphone nor delays the next cut',
       () {
     fakeAsync((async) {
       final c = makeController();
       c.start();
       async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 10)); // S/0, S/1
 
-      final gate = Completer<void>();
-      api.uploadGate = gate;
-      async.elapse(const Duration(seconds: 5)); // 15 s piece in flight
+      final slow = api.holdNext = Completer<void>();
+      async.elapse(const Duration(seconds: 5)); // S/0 starts and hangs
+      async.elapse(const Duration(seconds: 15)); // three more cuts
+
+      expect(recorder.startCalls, 5);
+      expect(recorder.recording, isTrue);
+      // Every cut starts the next recording at once.
+      expect(recorder.events, [
+        'start',
+        for (var i = 0; i < 4; i++) ...['stop', 'start'],
+      ]);
+      expect(keys(api.attemptedUploads), ['S/0', 'S/1', 'S/2', 'S/3']);
+
+      async.elapse(const Duration(seconds: 2));
       c.stop();
       async.flushMicrotasks();
-      api.uploadGate = null;
-      gate.complete();
+      expect(api.completions, isEmpty); // S/0 is still on its way
+      slow.complete();
       async.flushMicrotasks();
 
       expect(c.state, RecorderState.done);
-      expect(
-        api.uploads
-            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
-            .toList(),
-        ['S/0', 'S/1', 'S/2'],
-      );
-      // One upload for each recording made: none lost, none sent twice.
-      expect(recorder.stopCalls, recorder.startCalls);
-      expect(api.uploads, hasLength(recorder.startCalls));
-      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
+      expect(keys(api.attemptedUploads), ['S/0', 'S/1', 'S/2', 'S/3', 'S/4']);
+      expect(api.completions, hasLength(1));
+      expect(fileStore.files, isEmpty);
       c.dispose();
+    });
+  });
+
+  test('failed middle pieces keep their index and file until the retry', () {
+    fakeAsync((async) {
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
+      api.failAllUploads = true;
+      async.elapse(const Duration(seconds: 10)); // S/0 and S/1 fail
+      api.failAllUploads = false;
+      expect(recorder.recording, isTrue);
+      async.elapse(const Duration(seconds: 5));
+      c.stop();
+      async.flushMicrotasks();
+      expect(c.state, RecorderState.failed);
+      expect(fileStore.files, hasLength(2));
+
+      c.retry();
+      async.flushMicrotasks();
+
+      expect(c.state, RecorderState.done);
+      expect(keys(api.uploads.map((u) => u.request)),
+          ['S/2', 'S/3', 'S/0', 'S/1']);
+      expect(fileStore.files, isEmpty);
+      c.dispose();
+    });
+  });
+
+  test('a recording that cannot restart is said at once and completed', () {
+    fakeAsync((async) {
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
+      recorder.throwOnStart = true;
+      async.elapse(const Duration(seconds: 5));
+
+      expect(c.state, RecorderState.done);
+      expect(c.partLost, isTrue);
+      expect(keys(api.uploads.map((u) => u.request)), ['S/0']);
+      expect(api.completions, hasLength(1));
+      c.dispose();
+    });
+  });
+
+  test('stop while a cut is taking the file or starting the next recording', () {
+    fakeAsync((async) {
+      for (final starting in [false, true]) {
+        api = _FakeApiClient();
+        recorder = _FakeNativeRecorder(fileStore: fileStore, tempDir: tempDir);
+        final c = makeController();
+        c.start();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 9));
+        final gate = Completer<void>();
+        if (starting) {
+          recorder.startGate = gate;
+        } else {
+          recorder.stopGate = gate;
+        }
+        async.elapse(const Duration(seconds: 1)); // the 10 s cut hangs
+        c.stop();
+        async.flushMicrotasks();
+        expect(api.completions, isEmpty);
+        gate.complete();
+        async.flushMicrotasks();
+
+        expect(c.state, RecorderState.done, reason: 'starting: $starting');
+        expect(recorder.recording, isFalse);
+        expect(recorder.startCalls, starting ? 3 : 2);
+        expect(keys(api.uploads.map((u) => u.request)),
+            ['S/0', 'S/1', if (starting) 'S/2']);
+        expect(api.completions, hasLength(1));
+        c.dispose();
+      }
+    });
+  });
+
+  test('leaving while a cut starts the next recording leaves none running', () {
+    fakeAsync((async) {
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
+      final gate = recorder.startGate = Completer<void>();
+      async.elapse(const Duration(seconds: 5));
+      c.dispose();
+      gate.complete();
+      async.flushMicrotasks();
+
+      expect(recorder.recording, isFalse);
+      expect(api.completions, isEmpty);
     });
   });
 

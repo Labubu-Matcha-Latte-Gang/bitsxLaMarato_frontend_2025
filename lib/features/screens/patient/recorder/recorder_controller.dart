@@ -188,6 +188,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   WebAudioRecorderClient? _webRecorder;
   Timer? _timer;
   Timer? _chunkTimer;
+  // The cut under way on the phone, if any.
+  Future<void>? _cut;
   final List<Uint8List> _mp4ChunkBuffer = [];
   String? _mp4Format;
   String? _mp4ContentType;
@@ -220,7 +222,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   // Saved on failure so retry() can re-upload failed pieces and/or complete.
   String? _retrySessionId;
   final List<TranscriptionChunkRequest> _failedChunks = [];
-  String? _failedChunkFilePath;
+  final List<String> _failedFiles = [];
 
   @override
   RecorderState get state => _state;
@@ -322,7 +324,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _hasUploadError = false;
     _retrySessionId = null;
     _failedChunks.clear();
-    _failedChunkFilePath = null;
+    _failedFiles.clear();
     _mp4BufferFlushTimer?.cancel();
     _mp4BufferFlushTimer = null;
     _mp4ChunkBuffer.clear();
@@ -427,11 +429,9 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _chunkTimer?.cancel();
     _chunkTimer = Timer.periodic(
       const Duration(seconds: maxChunkSeconds),
-      (_) async {
-        if (_disposed || _currentSessionId == null || _isUploading) return;
-        final future = _sendCurrentMobileChunkSimple();
-        _pendingChunkUploads.add(future);
-        unawaited(future.whenComplete(() => _pendingChunkUploads.remove(future)));
+      (_) {
+        if (_disposed || _currentSessionId == null || _cut != null) return;
+        _cut = _cutPiece().whenComplete(() => _cut = null);
       },
     );
   }
@@ -507,8 +507,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       } catch (_) {}
     } else {
-      // Wait for in-flight middle pieces first so stop() never reads the same
-      // file twice or collides with a 10 s periodic chunk upload.
+      // A cut under way ends first, then every middle piece on its way.
+      await _cut;
       try {
         if (_pendingChunkUploads.isNotEmpty) {
           await Future.wait(List<Future<void>>.from(_pendingChunkUploads));
@@ -583,12 +583,12 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       }
 
-      if (_failedChunkFilePath != null) {
+      for (final path in _failedFiles) {
         try {
-          await _fileStore.delete(_failedChunkFilePath!);
+          await _fileStore.delete(path);
         } catch (_) {}
-        _failedChunkFilePath = null;
       }
+      _failedFiles.clear();
 
       if (questionId.isEmpty) {
         throw StateError('Pregunta diària no carregada');
@@ -647,70 +647,63 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _isNativeRecording = true;
   }
 
-  Future<void> _sendCurrentMobileChunkSimple() async {
-    if (_dropped || _currentSessionId == null || _isUploading) return;
+  /// Ends a piece and starts the next at once, so that nothing said is lost;
+  /// the file is read and sent only after that.
+  Future<void> _cutPiece() async {
+    String? filePath;
+    try {
+      filePath = await _recorder.stop() ?? _currentChunkPath;
+      _isNativeRecording = false;
+      _currentChunkPath = null;
+      // Stop may have been pressed meanwhile: then nothing new is started.
+      if (!_dropped && _state == RecorderState.recording) {
+        await _startNewMobileRecording();
+      }
+    } catch (_) {
+      // Of the recording that did not start there is no file.
+      if (filePath != null) _currentChunkPath = null;
+      _onCaptureError();
+    }
 
+    if (_dropped) {
+      // The page left while the next recording was starting.
+      if (_isNativeRecording) {
+        try {
+          await _recorder.stop();
+        } catch (_) {}
+      }
+      return;
+    }
+    if (filePath == null) return;
+
+    // The index is fixed here, at the cut, whichever upload ends first.
+    final upload = _sendPiece(filePath, _nextChunkIndex++);
+    _pendingChunkUploads.add(upload);
+    unawaited(upload.whenComplete(() => _pendingChunkUploads.remove(upload)));
+  }
+
+  Future<void> _sendPiece(String filePath, int index) async {
+    _activeUploads++;
     _isUploading = true;
     _notify();
 
-    TranscriptionChunkRequest? attemptedRequest;
     try {
-      final path = await _recorder.stop();
-      _isNativeRecording = false;
+      if (!await _fileStore.exists(filePath)) return;
+      final bytes = await _fileStore.readBytes(filePath);
       if (_dropped) return;
-
-      final filePath = path ?? _currentChunkPath;
-      _currentChunkPath = null;
-      if (filePath != null) {
-        if (await _fileStore.exists(filePath)) {
-          final bytes = await _fileStore.readBytes(filePath);
-          if (bytes.length > _minMobileChunkBytes) {
-            final chunkIndex = _nextChunkIndex;
-            _nextChunkIndex += 1;
-
-            final chunkRequest = TranscriptionChunkRequest(
-              sessionId: _currentSessionId!,
-              chunkIndex: chunkIndex,
-              audioBytes: bytes,
-              filename: 'chunk_$chunkIndex.webm',
-              contentType: 'audio/webm',
-            );
-            attemptedRequest = chunkRequest;
-
-            await _upload(chunkRequest);
-            attemptedRequest = null;
-            if (_dropped) return;
-
-            try {
-              await _fileStore.delete(filePath);
-            } catch (_) {}
-          }
-        }
-      }
-
-      if (!_dropped &&
-          _state == RecorderState.recording &&
-          _currentSessionId != null) {
-        await _startNewMobileRecording();
+      if (bytes.length > _minMobileChunkBytes) {
+        await _sendAudioInChunks(bytes, filePath, index: index);
+      } else {
+        await _fileStore.delete(filePath);
       }
     } catch (_) {
       if (_dropped) return;
       _hasUploadError = true;
       _message = "Error en enviar l'àudio. Torna-ho a provar.";
-      if (attemptedRequest != null) {
-        _failedChunks.add(attemptedRequest);
-      }
-
-      if (_state == RecorderState.recording && _currentSessionId != null) {
-        try {
-          await _startNewMobileRecording();
-        } catch (_) {}
-      }
     } finally {
-      if (!_dropped) {
-        _isUploading = false;
-        _notify();
-      }
+      _activeUploads--;
+      _isUploading = _activeUploads > 0;
+      _notify();
     }
   }
 
@@ -769,22 +762,23 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   Future<void> _sendAudioInChunks(
     List<int> audioBytes,
-    String filePath,
-  ) async {
+    String filePath, {
+    int? index,
+  }) async {
     if (audioBytes.length <= _maxMobileChunkSizeBytes) {
+      final chunkIndex = index ?? _nextChunkIndex++;
       final chunkRequest = TranscriptionChunkRequest(
         sessionId: _currentSessionId!,
-        chunkIndex: _nextChunkIndex,
+        chunkIndex: chunkIndex,
         audioBytes: audioBytes,
-        filename: 'chunk_$_nextChunkIndex.webm',
+        filename: 'chunk_$chunkIndex.webm',
         contentType: 'audio/webm',
       );
-      _nextChunkIndex += 1;
       try {
         await _upload(chunkRequest);
       } catch (e) {
         _failedChunks.add(chunkRequest);
-        _failedChunkFilePath = filePath;
+        _failedFiles.add(filePath);
         rethrow;
       }
     } else {
@@ -811,7 +805,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
           await _upload(pending[i]);
         } catch (e) {
           _failedChunks.addAll(pending.sublist(i));
-          _failedChunkFilePath = filePath;
+          _failedFiles.add(filePath);
           rethrow;
         }
       }
