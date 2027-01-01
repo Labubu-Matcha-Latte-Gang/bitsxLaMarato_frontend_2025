@@ -113,11 +113,24 @@ void main() {
     await tester.tap(_mic('Prem per començar'));
     await tester.pumpAndSettle();
     expect(find.text('No podem sentir-te'), findsOneWidget);
-    expect(_liveMessage('No podem sentir-te'), findsNothing);
+    expect(_liveMessage('No podem sentir-te'), findsOneWidget);
+    // The reason and the remedy are one message.
+    expect(
+      tester.getSemantics(find.text('No podem sentir-te')),
+      containsSemantics(isLiveRegion: true),
+    );
+    expect(tester.getSemantics(find.text('No podem sentir-te')).label,
+        contains('no té permís'));
     await tester.tap(_mic('Torna a demanar el micròfon'));
     await tester.pump();
     expect(recorder.starts, 2);
     expect(find.text('Gravant…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    // The title is said once: it does not change with the hint under it.
+    expect(
+      tester.getSemantics(find.text('Gravant…')),
+      containsSemantics(isLiveRegion: true, label: 'Gravant…'),
+    );
 
     await tester.tap(_mic('Atura i envia'));
     await tester.pump();
@@ -132,7 +145,7 @@ void main() {
     await tester.tap(_mic('Atura i envia'));
     await tester.pumpAndSettle();
     expect(tester.widget<NsPressable>(_mic('S’està processant la resposta')).onPressed, isNull);
-    expect(_liveMessage('S’està processant la resposta'), findsNothing);
+    expect(_liveMessage('S’està processant la resposta'), findsOneWidget);
 
     recorder.show(RecorderState.failed);
     await tester.pumpAndSettle();
@@ -146,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Transcript>(find.byType(Transcript)).text, 'Em sento bé.');
     expect(find.text(_demoNote), findsNothing);
-    expect(_liveMessage('Resposta enregistrada!'), findsNothing);
+    expect(_liveMessage('Resposta enregistrada!'), findsOneWidget);
     expect(
       tester.widget<NsButton>(
         find.ancestor(of: find.text('Veure les activitats'), matching: find.byType(NsButton)),

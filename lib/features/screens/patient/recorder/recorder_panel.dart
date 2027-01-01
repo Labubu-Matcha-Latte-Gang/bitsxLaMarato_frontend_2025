@@ -496,7 +496,9 @@ class _RecorderPanelState extends State<RecorderPanel> {
                       children: [
                         NsIconView(NsIcon.check, size: 36, color: c.accent),
                         Semantics(
+                          container: true,
                           header: true,
+                          liveRegion: true,
                           child: Text(
                             widget.doneHeading,
                             textAlign: TextAlign.center,
@@ -551,11 +553,15 @@ class _RecorderPanelState extends State<RecorderPanel> {
                         if (real?.partLost ?? false)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 20),
-                            child: Text(
-                              'Una part de la gravació no s’ha pogut processar.',
-                              textAlign: TextAlign.center,
-                              style: nsText(baseTextSize, 400, height: 1.5)
-                                  .copyWith(color: c.ink2),
+                            child: Semantics(
+                              container: true,
+                              liveRegion: true,
+                              child: Text(
+                                'Una part de la gravació no s’ha pogut processar.',
+                                textAlign: TextAlign.center,
+                                style: nsText(baseTextSize, 400, height: 1.5)
+                                    .copyWith(color: c.ink2),
+                              ),
                             ),
                           ),
                         SizedBox(height: gap),
@@ -644,6 +650,21 @@ class _RecorderPanelState extends State<RecorderPanel> {
                 'Parla almenys 10 segons, sense presses.';
           }
 
+          final title = Text(
+            statusTitle,
+            textAlign: TextAlign.center,
+            style: nsText(24, 650, height: 1.5).copyWith(
+              color: c.ink,
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+          );
+          final subtitle = Text(
+            statusSubtitle,
+            textAlign: TextAlign.center,
+            style: nsText(baseTextSize, 400, height: 1.5)
+                .copyWith(color: c.ink2),
+          );
+
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -719,15 +740,12 @@ class _RecorderPanelState extends State<RecorderPanel> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          statusTitle,
-                          textAlign: TextAlign.center,
-                          style: nsText(24, 650, height: 1.5).copyWith(
-                            color: c.ink,
-                            leadingDistribution: TextLeadingDistribution.even,
-                          ),
-                        ),
-                        if (state == RecorderState.recording)
+                        // Said once each. While recording the title and the
+                        // hint are two messages, so that a new hint does not
+                        // repeat the title; the clock is not said at all.
+                        if (state == RecorderState.recording) ...[
+                          Semantics(
+                              container: true, liveRegion: true, child: title),
                           ExcludeSemantics(
                             child: Text(
                               _formatElapsed(controller.elapsed),
@@ -741,23 +759,20 @@ class _RecorderPanelState extends State<RecorderPanel> {
                               ),
                             ),
                           ),
-                        if (state == RecorderState.recording)
                           Semantics(
-                            liveRegion: true,
-                            container: true,
-                            child: Text(
-                              statusSubtitle,
-                              textAlign: TextAlign.center,
-                              style: nsText(baseTextSize, 400, height: 1.5)
-                                  .copyWith(color: c.ink2),
+                              container: true,
+                              liveRegion: true,
+                              child: subtitle),
+                        ] else if (state == RecorderState.idle &&
+                            controller.message == null) ...[
+                          title,
+                          subtitle,
+                        ] else
+                          MergeSemantics(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Column(children: [title, subtitle]),
                             ),
-                          )
-                        else
-                          Text(
-                            statusSubtitle,
-                            textAlign: TextAlign.center,
-                            style: nsText(baseTextSize, 400, height: 1.5)
-                                .copyWith(color: c.ink2),
                           ),
                       ],
                     ),

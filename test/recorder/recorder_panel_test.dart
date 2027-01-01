@@ -99,6 +99,11 @@ void main() {
     expect(find.text('Resposta enregistrada!'), findsOneWidget);
     expect(find.text('Una part de la gravació no s’ha pogut processar.'),
         findsOneWidget);
+    expect(
+      tester.getSemantics(
+          find.text('Una part de la gravació no s’ha pogut processar.')),
+      containsSemantics(isLiveRegion: true),
+    );
   });
 
   testWidgets('with nothing stored the patient is asked to record again',
