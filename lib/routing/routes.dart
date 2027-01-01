@@ -411,7 +411,10 @@ FocusNode? _findHeadingFocus(BuildContext root) {
     final widget = element.widget;
     if (widget is Semantics && widget.properties.header == true) {
       final ancestor = Focus.maybeOf(element, createDependency: false);
-      result = (ancestor != null && ancestor is! FocusScopeNode)
+      // One around a whole page, there only to watch the focus, cannot take it.
+      result = (ancestor != null &&
+              ancestor is! FocusScopeNode &&
+              ancestor.canRequestFocus)
           ? ancestor
           : _findChildFocus(element);
       return;

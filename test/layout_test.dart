@@ -3,6 +3,7 @@
 import 'package:bitsxlamarato_frontend_2025/routing/routes.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/icons.dart';
+import 'package:bitsxlamarato_frontend_2025/services/navigation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -124,4 +125,25 @@ void main() {
       });
     }
   }
+
+  testWidgets('after a page change the doctor\u2019s heading has the focus',
+      (tester) async {
+    setWindow(tester, const Size(1440, 900));
+    await useSession('/doctor');
+    await openApp(tester, '/');
+    await arrive(tester);
+    NavigationService.navigatorKey.currentState!.pushNamed('/doctor');
+    await arrive(tester);
+    await steps(tester, 25);
+    final node = FocusManager.instance.primaryFocus!;
+    expect(node, isNot(isA<FocusScopeNode>()));
+    final focused = node.context!;
+    expect(
+        find.descendant(
+            of: find.byElementPredicate((e) => e == focused),
+            matching: find.text('Els meus pacients')),
+        findsOneWidget);
+    await closeApp(tester);
+  });
+
 }
