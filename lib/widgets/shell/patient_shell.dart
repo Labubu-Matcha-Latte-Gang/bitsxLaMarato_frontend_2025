@@ -17,7 +17,7 @@ import 'theme_button.dart';
 /// Shared patient frame: optional demo strip, responsive sidebar (>=840 px) or
 /// bottom bar (<840 px), floating theme button and 18 px base content size
 /// (D223-237, D416-431, D628-632, D657, D667).
-class PatientShell extends StatelessWidget {
+class PatientShell extends StatefulWidget {
   const PatientShell({
     super.key,
     required this.currentRoute,
@@ -26,11 +26,6 @@ class PatientShell extends StatelessWidget {
 
   final String currentRoute;
   final Widget child;
-
-  void _go(BuildContext context, String route) {
-    if (route == currentRoute) return;
-    Navigator.of(context).pushReplacementNamed(route);
-  }
 
   /// Sign-out confirmation dialog (D657, Appendix B; 16 px text and 560 width).
   static Future<void> showSignOutDialog(BuildContext context) {
@@ -127,6 +122,24 @@ class PatientShell extends StatelessWidget {
   }
 
   @override
+  State<PatientShell> createState() => _PatientShellState();
+}
+
+class _PatientShellState extends State<PatientShell> {
+  // The page keeps its state when the width moves it between the two frames.
+  final _content = GlobalKey();
+
+  String get currentRoute => widget.currentRoute;
+
+  void _go(BuildContext context, String route) {
+    if (route == currentRoute) return;
+    Navigator.of(context).pushReplacementNamed(route);
+  }
+
+  static const showSignOutDialog = PatientShell.showSignOutDialog;
+  static const showMoreDialog = PatientShell.showMoreDialog;
+
+  @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
     final size = MediaQuery.sizeOf(context);
@@ -134,13 +147,14 @@ class PatientShell extends StatelessWidget {
     final bottomPadding = math.max(8.0, MediaQuery.paddingOf(context).bottom);
 
     final content = Stack(
+      key: _content,
       children: [
         Positioned.fill(
           child: NsTextSize(
             size: 18,
             child: DefaultTextStyle(
               style: nsText(18, 400, height: 1.5).copyWith(color: c.ink),
-              child: child,
+              child: widget.child,
             ),
           ),
         ),
