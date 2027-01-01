@@ -137,7 +137,7 @@ test.describe('the current page and tab are in the name', () => {
 });
 
 /** How the control looks with and without the keyboard's focus. */
-async function ringShows(page, control) {
+async function ringShows(page, control, { across = 8, down = 8 } = {}) {
   await expect(control).toBeVisible();
   const name = await control.evaluate((e) => e.getAttribute('aria-label') || e.textContent);
   const focused = () => page.evaluate(() => {
@@ -146,7 +146,10 @@ async function ringShows(page, control) {
   });
   await page.waitForTimeout(800);
   const box = await control.boundingBox();
-  const clip = { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: box.width + 16, height: box.height + 16 };
+  const clip = {
+    x: Math.max(0, box.x - across), y: Math.max(0, box.y - down),
+    width: box.width + 2 * across, height: box.height + 2 * down,
+  };
   const before = await page.screenshot({ clip });
   for (let i = 0; i < 60 && (await focused()) !== name; i++) {
     await page.keyboard.press('Tab');
@@ -161,7 +164,7 @@ test.describe('a focus ring is drawn', () => {
   test.use(DESKTOP);
   test.beforeEach(async ({ context }) => { await watch(context); });
 
-  for (const [kind, role, address, control] of [
+  for (const [kind, role, address, control, room] of [
     ['filled button', 'patient', '/#/qr', (page) => button(page, 'Genera el QR')],
     ['sidebar entry', 'patient', null, (page) => button(page, 'Diari')],
     ['icon button', 'patient', null, (page) => button(page, /^Canvia/).first()],
@@ -169,7 +172,8 @@ test.describe('a focus ring is drawn', () => {
     ['text link of the strip', 'patient', null, (page) => button(page, 'Surt de la demo')],
     ['chip', 'doctor', null, (page) => app(page).getByRole('switch', { name: /^Per revisar/ })],
     ['unlink button', 'doctor', null, (page) => app(page).getByRole('button', { name: /^Desvincula/ }).first()],
-    ['patient link of a row', 'doctor', null, (page) => link(page, 'Maria Exemple')],
+    // The ring of a patient's name goes round the whole row.
+    ['patient link of a row', 'doctor', null, (page) => link(page, 'Maria Exemple'), { across: 600, down: 40 }],
     ['line button', 'doctor', '/#/doctor/patient?p=08a865c2', (page) => button(page, 'Torna a Els meus pacients')],
     ['text button', 'doctor', '/#/doctor/patient?p=08a865c2', (page) => button(page, 'Taula')],
     ['tab', 'doctor', '/#/doctor/patient?p=08a865c2', (page) => button(page, 'Puntuacions, pestanya seleccionada')],
@@ -178,7 +182,7 @@ test.describe('a focus ring is drawn', () => {
     test(kind, async ({ page }) => {
       if (role) await demo(page, role);
       if (address) await open(page, address);
-      await ringShows(page, control(page));
+      await ringShows(page, control(page), room);
     });
   }
 });
