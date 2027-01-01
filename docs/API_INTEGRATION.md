@@ -104,5 +104,5 @@ El formulari no envia `doctors` ni `patients`: els pacients s'afegeixen després
 
 ## Errors
 
-- L'aplicació mostra el `message` (o els `errors` d'un 422) del servidor. Si hi falta o conté detalls tècnics, i sempre amb un 500 o superior, mostra un text propi en català.
+- L'aplicació mostra el `message` (o els `errors` d'un 422) del servidor. Si hi falta o conté detalls tècnics, i sempre amb un 500 o superior, mostra un text propi en català. A l'inici de sessió, els errors 400, 401 i 404 tenen sempre un text propi.
 - Si no hi ha connexió, demana de comprovar-la i tornar-ho a provar.

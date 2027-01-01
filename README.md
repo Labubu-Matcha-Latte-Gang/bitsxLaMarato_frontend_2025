@@ -35,7 +35,7 @@ L'aplicació està feta amb Flutter i es publica per a web i Android. El reposit
 
 ## Demo
 
-A la pàgina d'inici i a la d'inici de sessió hi ha els botons **Demo pacient** i **Demo doctor**. No cal cap compte. La demo fa servir dades de mostra que es guarden a la memòria: no crida el backend ni cap servei extern i no fa servir el micròfon. Els canvis es perden en recarregar la pàgina.
+A la pàgina d'inici i a la d'inici de sessió hi ha els botons **Demo pacient** i **Demo doctor**. No cal cap compte. La demo fa servir dades de mostra que es guarden a la memòria: no crida el backend ni cap servei extern i no fa servir el micròfon. En recarregar la pàgina continues a la demo, però els canvis es perden.
 
 ## Com començar
 
@@ -108,8 +108,8 @@ Serveix per als tests de disposició i per revisar pantalles. No s'ha de publica
 flutter build web --release --no-tree-shake-icons --no-web-resources-cdn --dart-define=API_URL=<API_URL> --dart-define=QA=true --dart-define=DEMO_NOW=2025-12-22T12:00
 ```
 
-*   `QA=true` activa els estats de prova amb `?qa=` (per exemple, `#/activities/sudoku?qa=mid` dins la demo de pacient) i fa que l'atzar dels jocs sigui sempre igual.
-*   `DEMO_NOW` fixa la data i l'hora que fa servir l'aplicació.
+*   `QA=true` activa els estats de prova amb `?qa=` (per exemple, `#/activities/sudoku?level=easy&qa=mid` dins la demo de pacient) i fa que l'atzar dels jocs sigui sempre igual.
+*   `DEMO_NOW` fixa la data i l'hora de les dades de la demo, dels jocs i de les pantalles del metge.
 
 ## Tests
 
