@@ -16,6 +16,8 @@ class CatalogueItem {
     required this.difficulty,
     required this.isTest,
     this.entry,
+    this.route,
+    this.id,
   });
 
   factory CatalogueItem.fromActivity(Activity activity) {
@@ -28,6 +30,8 @@ class CatalogueItem {
       isTest: entry?.isTest == true ||
           activity.title.trimLeft().toUpperCase().startsWith('TEST -'),
       entry: entry,
+      route: activityRoute(activity),
+      id: activity.id,
     );
   }
 
@@ -38,6 +42,7 @@ class CatalogueItem {
         difficulty: entry.difficulty,
         isTest: entry.isTest,
         entry: entry,
+        route: entry.route,
       );
 
   final String title;
@@ -47,8 +52,13 @@ class CatalogueItem {
   final bool isTest;
   final ActivityEntry? entry;
 
+  /// The game it opens.
+  final String? route;
+
+  /// The activity a result of that game is sent for.
+  final String? id;
+
   String get pictureKey => entry?.pictureKey ?? '';
-  String? get route => entry?.route;
   bool get unavailable => entry?.available == false;
 }
 

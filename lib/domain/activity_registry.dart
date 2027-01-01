@@ -237,6 +237,7 @@ String foldActivityTitle(String title) {
     buf.write(idx >= 0 ? to[idx] : ch);
   }
   var s = buf.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (s.startsWith('activitat - ')) s = s.substring(12).trim();
   if (s.startsWith('wcst:')) {
     s = s.substring(5).trim();
   } else if (s.startsWith('test -')) {
@@ -288,6 +289,44 @@ ActivityEntry? lookupActivity(String title, {String? id}) {
   }
   if (id != null && id.isNotEmpty) {
     return _byId[id];
+  }
+  return null;
+}
+
+/// The game [activity] opens, or null when there is none. Titles the registry
+/// does not know open by the words in them, as the previous version did.
+String? activityRoute(Activity activity) {
+  final entry = lookupActivity(activity.title, id: activity.id);
+  if (entry != null) return entry.route;
+
+  final type = activity.activityType.toLowerCase();
+  final title = activity.title.toLowerCase();
+  bool has(String word) => type.contains(word) || title.contains(word);
+  String? levelled(String game) {
+    final level = title.contains('fàcil')
+        ? 'easy'
+        : title.contains('mitjà')
+            ? 'med'
+            : title.contains('difícil')
+                ? 'hard'
+                : null;
+    return level == null ? null : '/activities/$game?level=$level';
+  }
+
+  if (has('stroop')) return _stroop.route;
+  if (has('sudoku')) return levelled('sudoku');
+  if (has('wordle')) return levelled('wordle');
+  if (has('memory')) {
+    return title.contains('monument') && !title.contains('animal')
+        ? _memoryMonuments.route
+        : _memoryAnimals.route;
+  }
+  if (type.contains('sorting')) {
+    return activity.difficulty <= 2
+        ? _wcstGuided.route
+        : activity.difficulty < 4
+            ? _wcstStd.route
+            : _wcstFlex.route;
   }
   return null;
 }

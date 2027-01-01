@@ -215,7 +215,7 @@ class _Recommendation extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final title = resolveActivityTitle(activity);
     final entry = lookupActivity(activity.title, id: activity.id);
-    final route = entry?.route;
+    final route = activityRoute(activity);
     final level = activity.difficulty <= 1 ? 1 : activity.difficulty <= 3 ? 2 : 3;
     final type = entry?.category ?? activity.activityType;
     final muted = nsText(18, 400, height: 1.5).copyWith(color: colors.ink2);
@@ -312,7 +312,8 @@ class _Recommendation extends StatelessWidget {
                         ],
                       ),
                     )
-                : () => Navigator.of(context).pushNamed(route)),
+                : () => Navigator.of(context)
+                    .pushNamed(route, arguments: activity.id)),
       ],
     );
     return Column(

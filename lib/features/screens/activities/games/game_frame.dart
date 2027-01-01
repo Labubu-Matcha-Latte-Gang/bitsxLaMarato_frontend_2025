@@ -597,8 +597,10 @@ enum GameResultKind {
 }
 
 /// Shows the result of a finished game and sends it, once. Call it once per
-/// finished game, after stopping the clock. [activity] is the title the id is
-/// looked up by; Sorting and Stroop give their [activityId].
+/// finished game, after stopping the clock. The result goes to the activity
+/// that was tapped, which the route carries. Without one (a typed address, a
+/// reload) it goes to [activityId], which Sorting and Stroop give, or to the
+/// one titled [activity].
 Future<void> showGameResult(
   BuildContext context, {
   required GameResultKind kind,
@@ -612,14 +614,15 @@ Future<void> showGameResult(
   String sendLabel = 'Accepta',
   String? againLabel,
   VoidCallback? onAgain,
-}) =>
-    showGameDialog<void>(
+}) {
+  final tapped = ModalRoute.of(context)?.settings.arguments;
+  return showGameDialog<void>(
       context,
       builder: (_) => _Result(
         kind: kind,
         send: (sentMessage) => ResultSender(
           title: activity,
-          id: activityId,
+          id: tapped is String && tapped.isNotEmpty ? tapped : activityId,
           score: score,
           seconds: seconds,
           sentMessage: sentMessage,
@@ -632,6 +635,7 @@ Future<void> showGameResult(
         onAgain: onAgain,
       ),
     );
+}
 
 class _Result extends StatefulWidget {
   const _Result({

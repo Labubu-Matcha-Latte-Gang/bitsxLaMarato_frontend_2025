@@ -138,7 +138,7 @@ class _CataloguePageState extends State<CataloguePage> {
     }
     final route = item.route;
     if (route != null) {
-      Navigator.of(context).pushNamed(route);
+      Navigator.of(context).pushNamed(route, arguments: item.id);
       return;
     }
     await showNsDialog<void>(
