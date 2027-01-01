@@ -186,6 +186,7 @@ void main() {
 
   RecorderController makeController({
     String questionId = 'q-1',
+    Future<String> Function()? dirPath,
   }) {
     return RecorderController(
       questionId: questionId,
@@ -193,7 +194,7 @@ void main() {
       nativeRecorder: recorder,
       apiClient: api,
       fileStore: fileStore,
-      tempDirPath: () async => tempDir.path,
+      tempDirPath: dirPath ?? () async => tempDir.path,
       createSessionId: () => 'S',
       now: () => DateTime(2026, 12, 30, 12, 0, recorder.startCalls),
     );
@@ -708,6 +709,64 @@ void main() {
     });
   });
 
+  test('stop ends the capture at once while an upload hangs', () {
+    fakeAsync((async) {
+      for (final after in ['nothing', 'leave', 'sign-out']) {
+        SessionManager.saveToken(_token('a'));
+        async.flushMicrotasks();
+        api = _FakeApiClient();
+        recorder = _FakeNativeRecorder(fileStore: fileStore, tempDir: tempDir);
+        final c = makeController();
+        c.start();
+        async.flushMicrotasks();
+        final slow = api.holdNext = Completer<void>();
+        async.elapse(const Duration(seconds: 12)); // S/0 hangs, S/1 arrives
+
+        c.stop();
+        async.flushMicrotasks();
+
+        expect(recorder.recording, isFalse, reason: after);
+        expect(recorder.events, ['start', 'stop', 'start', 'stop', 'start', 'stop']);
+        // The last piece has its place before the slow one is done.
+        expect(keys(api.attemptedUploads), ['S/0', 'S/1', 'S/2']);
+        expect(api.completions, isEmpty);
+
+        if (after == 'leave') c.dispose();
+        if (after == 'sign-out') SessionManager.logout();
+        async.elapse(const Duration(seconds: 30));
+        slow.complete();
+        async.flushMicrotasks();
+
+        expect(recorder.startCalls, 3);
+        expect(api.attemptedUploads, hasLength(3));
+        expect(api.completions, hasLength(after == 'sign-out' ? 0 : 1),
+            reason: after);
+        if (after != 'leave') c.dispose();
+      }
+    });
+  });
+
+  test('a cut asks for nothing between stopping and starting again', () {
+    fakeAsync((async) {
+      var lookups = 0;
+      final c = makeController(
+        dirPath: () => lookups++ == 0
+            ? Future.value(tempDir.path)
+            : Completer<String>().future,
+      );
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 10));
+
+      expect(recorder.events, ['start', 'stop', 'start', 'stop', 'start']);
+      c.stop();
+      async.flushMicrotasks();
+      expect(recorder.recording, isFalse);
+      expect(c.state, RecorderState.done);
+      c.dispose();
+    });
+  });
+
   test('failed middle pieces keep their index and file until the retry', () {
     fakeAsync((async) {
       final c = makeController();
@@ -931,11 +990,15 @@ void main() {
       async.elapse(const Duration(seconds: 5));
       api.uploadGate = Completer<void>();
       async.elapse(const Duration(seconds: 5)); // S/1 in flight
+      // The recorder is still closing the last file when the change happens.
+      final closing = recorder.stopGate = Completer<void>();
       c.stop();
       async.flushMicrotasks();
       if (left) c.dispose();
       change();
       async.flushMicrotasks();
+      recorder.stopGate = null;
+      closing.complete();
       api.uploadGate!.complete();
       api.uploadGate = null;
       async.flushMicrotasks();

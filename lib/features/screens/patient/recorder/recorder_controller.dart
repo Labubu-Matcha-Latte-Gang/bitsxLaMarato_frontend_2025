@@ -196,6 +196,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   Timer? _mp4BufferFlushTimer;
   bool _isNativeRecording = false;
   String? _currentChunkPath;
+  String? _dirPath;
   String? _currentSessionId;
   int _nextChunkIndex = 0;
   // The id the answer is completed under, and the pieces stored under it.
@@ -507,13 +508,9 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       } catch (_) {}
     } else {
-      // A cut under way ends first, then every middle piece on its way.
+      // A cut under way ends first. Then the recorder stops before anything
+      // is waited for: what is said after the press is not part of the answer.
       await _cut;
-      try {
-        if (_pendingChunkUploads.isNotEmpty) {
-          await Future.wait(List<Future<void>>.from(_pendingChunkUploads));
-        }
-      } catch (_) {}
 
       if (_dropped) return;
 
@@ -632,7 +629,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   }
 
   Future<void> _startNewMobileRecording() async {
-    final dirPath = await _tempDirPath();
+    // Asked once: a cut then has only the stop and the start between pieces.
+    final dirPath = _dirPath ??= await _tempDirPath();
     final filePath = '$dirPath/chunk_${_now().millisecondsSinceEpoch}.webm';
     _currentChunkPath = filePath;
 
@@ -730,7 +728,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
           try {
             await _sendAudioInChunks(bytes, filePath);
           } finally {
-            _isUploading = false;
+            _isUploading = _activeUploads > 0;
             if (!_dropped) _notify();
           }
         } else {
