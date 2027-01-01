@@ -99,10 +99,9 @@ void main() {
       home: Scaffold(
         body: PatientHomePage(
           loadQuestion: _question,
-          recorderBuilder: (question, {required isDemo, required oneSession}) {
+          recorderBuilder: (question, {required isDemo}) {
             expect(question.id, 'daily-test');
             expect(isDemo, isFalse);
-            expect(oneSession, isFalse);
             return recorder;
           },
         ),
@@ -166,7 +165,7 @@ void main() {
             if (++loads == 1) throw StateError('offline');
             return _question();
           },
-          recorderBuilder: (_, {required isDemo, required oneSession}) => _Recorder(),
+          recorderBuilder: (_, {required isDemo}) => _Recorder(),
         ),
       ),
     ));
@@ -184,7 +183,7 @@ void main() {
       home: Scaffold(
         body: PatientHomePage(
           loadQuestion: _question,
-          recorderBuilder: (_, {required isDemo, required oneSession}) =>
+          recorderBuilder: (_, {required isDemo}) =>
               _Recorder()
                 ..state = RecorderState.done
                 ..transcript = ' ',
@@ -207,7 +206,7 @@ void main() {
             currentRoute: '/patient',
             child: PatientHomePage(
               loadQuestion: _question,
-              recorderBuilder: (_, {required isDemo, required oneSession}) => _Recorder()
+              recorderBuilder: (_, {required isDemo}) => _Recorder()
                 ..state = state
                 ..transcript = 'Avui em sento força bé. He dormit bé i tinc energia '
                     'per fer les activitats cognitives.',

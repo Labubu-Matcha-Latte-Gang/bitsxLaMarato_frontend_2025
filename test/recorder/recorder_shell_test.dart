@@ -88,7 +88,7 @@ Route<void> _route(RouteSettings settings) => MaterialPageRoute<void>(
                     text: 'Com et sents?',
                     questionType: 'daily',
                     difficulty: 0),
-                recorderBuilder: (_, {required isDemo, required oneSession}) {
+                recorderBuilder: (_, {required isDemo}) {
                   final controller = RecorderController(
                     questionId: 'q',
                     isWeb: true,

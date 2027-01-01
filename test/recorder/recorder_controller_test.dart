@@ -169,22 +169,17 @@ void main() {
   late _FakeApiClient api;
 
   RecorderController makeController({
-    bool oneSession = false,
     String questionId = 'q-1',
-    List<String> sessionIds = const ['S', 'new-1', 'new-2', 'new-3', 'new-4'],
   }) {
-    var idIndex = 0;
     return RecorderController(
       questionId: questionId,
-      oneSession: oneSession,
       isWeb: false,
       nativeRecorder: recorder,
       apiClient: api,
       fileStore: fileStore,
       tempDirPath: () async => tempDir.path,
-      createSessionId: () =>
-          idIndex < sessionIds.length ? sessionIds[idIndex++] : 'extra-$idIndex',
-      now: () => DateTime(2026, 12, 30, 12, 0, idIndex),
+      createSessionId: () => 'S',
+      now: () => DateTime(2026, 12, 30, 12, 0, recorder.startCalls),
     );
   }
 
@@ -255,49 +250,11 @@ void main() {
   });
 
   test(
-      'phone path with two middle pieces (oneSession: false) sends S/0, new/0, new/0, S/3, completion S',
+      'phone path with two middle pieces sends S/0, S/1, S/2, S/3, completion S',
       () {
     fakeAsync((async) {
       final c = makeController(
-        oneSession: false,
-        sessionIds: const ['S', 'new-1', 'new-2'],
-      );
-      c.start();
-      async.flushMicrotasks();
-      expect(c.state, RecorderState.recording);
-
-      // 5s -> piece 0, 10s -> piece 1, 15s -> piece 2, then stop -> piece 3.
-      async.elapse(const Duration(seconds: 15));
-      expect(api.uploads, hasLength(3));
-
-      c.stop();
-      async.flushMicrotasks();
-
-      expect(c.state, RecorderState.done);
-      expect(
-        api.uploads
-            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
-            .toList(),
-        ['S/0', 'new-1/0', 'new-2/0', 'S/3'],
-      );
-      expect(
-        api.uploads.map((u) => u.request.filename).toList(),
-        ['chunk_0.webm', 'chunk_1.webm', 'chunk_2.webm', 'chunk_3.webm'],
-      );
-      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
-
-      c.dispose();
-    });
-  });
-
-  test(
-      'phone path with two middle pieces (oneSession: true) sends S/0, S/1, S/2, S/3, completion S',
-      () {
-    fakeAsync((async) {
-      final c = makeController(
-        oneSession: true,
         questionId: 'diary-q-1',
-        sessionIds: const ['S', 'unused-1', 'unused-2'],
       );
       c.start();
       async.flushMicrotasks();
@@ -325,51 +282,10 @@ void main() {
   });
 
   test(
-      'oneSession: false reserves index after failed first piece S/0 and retry finishes',
+      'reserves index after failed piece so next and retry never collide',
       () {
     fakeAsync((async) {
-      final c = makeController(
-        oneSession: false,
-        sessionIds: const ['S', 'new-1'],
-      );
-      c.start();
-      async.flushMicrotasks();
-
-      // Piece 0 (5s) fails as S/0; next middle piece (10s) must still get new-1/0.
-      api.failNextUpload = true;
-      async.elapse(const Duration(seconds: 10));
-      c.stop();
-      async.flushMicrotasks();
-
-      expect(c.state, RecorderState.failed);
-      expect(
-        api.attemptedUploads
-            .map((r) => '${r.sessionId}/${r.chunkIndex}:${r.filename}')
-            .toList(),
-        ['S/0:chunk_0.webm', 'new-1/0:chunk_1.webm', 'S/2:chunk_2.webm'],
-      );
-
-      c.retry();
-      async.flushMicrotasks();
-
-      expect(c.state, RecorderState.done);
-      expect(
-        api.uploads
-            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
-            .toList(),
-        ['new-1/0', 'S/2', 'S/0'],
-      );
-      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
-
-      c.dispose();
-    });
-  });
-
-  test(
-      'oneSession: true reserves index after failed piece so next and retry never collide',
-      () {
-    fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
 
@@ -408,45 +324,38 @@ void main() {
       'four failed pieces are all retried in order once each and complete with the same session id',
       () {
     fakeAsync((async) {
-      for (final oneSession in [false, true]) {
-        api = _FakeApiClient();
-        final c = makeController(
-          oneSession: oneSession,
-          sessionIds: const ['S', 'new-1', 'new-2', 'new-3'],
-        );
-        c.start();
-        async.flushMicrotasks();
+      api = _FakeApiClient();
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
 
-        // Four consecutive failed pieces (at 5s, 10s, 15s, 20s), then final at 21s.
-        api.failAllUploads = true;
-        async.elapse(const Duration(seconds: 20));
-        expect(c.state, RecorderState.recording);
+      // Four consecutive failed pieces (at 5s, 10s, 15s, 20s), then final at 21s.
+      api.failAllUploads = true;
+      async.elapse(const Duration(seconds: 20));
+      expect(c.state, RecorderState.recording);
 
-        async.elapse(const Duration(seconds: 1));
-        api.failAllUploads = false;
-        c.stop();
-        async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 1));
+      api.failAllUploads = false;
+      c.stop();
+      async.flushMicrotasks();
 
-        expect(c.state, RecorderState.failed);
-        expect(api.completions, isEmpty);
+      expect(c.state, RecorderState.failed);
+      expect(api.completions, isEmpty);
 
-        c.retry();
-        async.flushMicrotasks();
+      c.retry();
+      async.flushMicrotasks();
 
-        expect(c.state, RecorderState.done);
-        final expectedRetries = oneSession
-            ? ['S/0', 'S/1', 'S/2', 'S/3']
-            : ['S/0', 'new-1/0', 'new-2/0', 'new-3/0'];
-        expect(
-          api.uploads
-              .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
-              .toList(),
-          ['S/4', ...expectedRetries],
-        );
-        expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
+      expect(c.state, RecorderState.done);
+      final expectedRetries = ['S/0', 'S/1', 'S/2', 'S/3'];
+      expect(
+        api.uploads
+            .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
+            .toList(),
+        ['S/4', ...expectedRetries],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
 
-        c.dispose();
-      }
+      c.dispose();
     });
   });
 
@@ -455,7 +364,7 @@ void main() {
       () {
     fakeAsync((async) {
       // Case A: 10 s piece is still uploading and succeeds after stop() is called.
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
 
@@ -492,7 +401,7 @@ void main() {
       // Case B: 10 s piece is in flight, stop() is called, then S/1 fails.
       // _currentChunkPath was cleared on read so stop() never sends it again.
       api = _FakeApiClient();
-      final c2 = makeController(oneSession: true);
+      final c2 = makeController();
       c2.start();
       async.flushMicrotasks();
 
@@ -535,38 +444,31 @@ void main() {
       'lost upload response gets 422 on retry, treats piece as already stored and completes',
       () {
     fakeAsync((async) {
-      for (final oneSession in [false, true]) {
-        api = _FakeApiClient();
-        final c = makeController(
-          oneSession: oneSession,
-          sessionIds: const ['S', 'new-1'],
-        );
-        c.start();
-        async.flushMicrotasks();
+      api = _FakeApiClient();
+      final c = makeController();
+      c.start();
+      async.flushMicrotasks();
 
-        api.dropResponseNextUpload = true;
-        async.elapse(const Duration(seconds: 10));
-        c.stop();
-        async.flushMicrotasks();
+      api.dropResponseNextUpload = true;
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
 
-        expect(c.state, RecorderState.failed);
-        expect(api.storedKeys, containsAll(['S/0', oneSession ? 'S/1' : 'new-1/0', 'S/2']));
+      expect(c.state, RecorderState.failed);
+      expect(api.storedKeys, containsAll(['S/0', 'S/1', 'S/2']));
 
-        c.retry();
-        async.flushMicrotasks();
+      c.retry();
+      async.flushMicrotasks();
 
-        expect(c.state, RecorderState.done);
-        expect(
-          api.attemptedUploads
-              .map((r) => '${r.sessionId}/${r.chunkIndex}')
-              .toList(),
-          oneSession
-              ? ['S/0', 'S/1', 'S/2', 'S/0']
-              : ['S/0', 'new-1/0', 'S/2', 'S/0'],
-        );
-        expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
-        c.dispose();
-      }
+      expect(c.state, RecorderState.done);
+      expect(
+        api.attemptedUploads
+            .map((r) => '${r.sessionId}/${r.chunkIndex}')
+            .toList(),
+        ['S/0', 'S/1', 'S/2', 'S/0'],
+      );
+      expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
+      c.dispose();
     });
   });
 
@@ -609,7 +511,7 @@ void main() {
 
   test('upload failure moves controller to failed and retry succeeds', () {
     fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
 
@@ -709,7 +611,7 @@ void main() {
   test('large final chunk splits into 10 MB pieces and small middle chunk skips',
       () {
     fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
 
@@ -748,17 +650,17 @@ void main() {
     expect(webCtrl.state, RecorderState.recording);
   });
 
-  test('daily: stop during a middle upload also keeps that piece in the answer',
+  test('stop during a middle upload: all that was recorded is under S, once',
       () {
     fakeAsync((async) {
-      final c = makeController(sessionIds: const ['S', 'new-1']);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(const Duration(seconds: 10)); // S/0, S/1
 
       final gate = Completer<void>();
       api.uploadGate = gate;
-      async.elapse(const Duration(seconds: 5)); // 10 s piece in flight
+      async.elapse(const Duration(seconds: 5)); // 15 s piece in flight
       c.stop();
       async.flushMicrotasks();
       api.uploadGate = null;
@@ -770,9 +672,11 @@ void main() {
         api.uploads
             .map((u) => '${u.request.sessionId}/${u.request.chunkIndex}')
             .toList(),
-        ['S/0', 'new-1/0', 'S/2'],
+        ['S/0', 'S/1', 'S/2'],
       );
-      expect(api.uploads[2].request.audioBytes, api.uploads[1].request.audioBytes);
+      // One upload for each recording made: none lost, none sent twice.
+      expect(recorder.stopCalls, recorder.startCalls);
+      expect(api.uploads, hasLength(recorder.startCalls));
       expect(api.completions.map((r) => r.sessionId).toList(), ['S']);
       c.dispose();
     });
@@ -780,7 +684,7 @@ void main() {
 
   test('a last piece of 1000 bytes or less is not sent', () {
     fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 10));
@@ -797,7 +701,7 @@ void main() {
 
   test('a refused piece does not hold back the ones that arrived', () {
     fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 5)); // S/0 arrives
@@ -817,7 +721,7 @@ void main() {
 
   test('when every piece is refused the patient is asked to record again', () {
     fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
       api.refuseStatus = 400;
@@ -837,7 +741,7 @@ void main() {
 
   test('a piece refused on retry is dropped and the rest completes', () {
     fakeAsync((async) {
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 5));
@@ -870,7 +774,7 @@ void main() {
                 webRecorderFactory: (_) => dummy,
                 apiClient: api,
               )
-            : makeController(oneSession: true);
+            : makeController();
         c.start();
         async.flushMicrotasks();
         async.elapse(const Duration(seconds: 10));
@@ -904,7 +808,7 @@ void main() {
       SessionManager.saveToken(_token('a'));
       async.flushMicrotasks();
       api = _FakeApiClient();
-      final c = makeController(oneSession: true);
+      final c = makeController();
       c.start();
       async.flushMicrotasks();
       async.elapse(const Duration(seconds: 5));

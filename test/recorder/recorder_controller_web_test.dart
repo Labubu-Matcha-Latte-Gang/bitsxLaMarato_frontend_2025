@@ -161,14 +161,12 @@ void main() {
   late _FakeWebApiClient api;
 
   RecorderController makeWebController({
-    bool oneSession = false,
     String questionId = 'q-web',
     String sessionId = 'S-web',
   }) {
     var count = 0;
     return RecorderController(
       questionId: questionId,
-      oneSession: oneSession,
       isWeb: true,
       webRecorderFactory: (ms) {
         webRecorder.requestedChunkMillis = ms;
@@ -189,7 +187,7 @@ void main() {
   test('detects WebM, WAV, MP3, M4A and OGG with exact filenames and MIME types',
       () {
     fakeAsync((async) {
-      final c = makeWebController(oneSession: false);
+      final c = makeWebController();
       c.start();
       async.flushMicrotasks();
       expect(webRecorder.requestedChunkMillis, 6000);

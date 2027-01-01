@@ -1,4 +1,5 @@
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/diary_page.dart';
+import 'package:bitsxlamarato_frontend_2025/features/screens/patient/home_page.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/demo_recorder.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
 import 'package:bitsxlamarato_frontend_2025/models/question_models.dart';
@@ -94,7 +95,9 @@ void main() {
     await SessionManager.saveToken('a');
   });
 
-  testWidgets('diary uses one native session through two middle pieces and the tail',
+  for (final diary in [true, false]) {
+  final page = diary ? 'diary' : 'daily question';
+  testWidgets('$page uses one native session through two middle pieces and the tail',
       (tester) async {
     final store = _AudioFileStore();
     final api = _Client();
@@ -104,13 +107,12 @@ void main() {
       theme: nsTheme(Brightness.dark),
       routes: {'/patient': (_) => const Scaffold(body: Text('Avui'))},
       home: Scaffold(
-        body: PatientDiaryPage(
+        body: (diary ? PatientDiaryPage.new : PatientHomePage.new)(
           loadQuestion: _question,
-          recorderBuilder: (question, {required isDemo, required oneSession}) {
+          recorderBuilder: (question, {required isDemo}) {
             expect(isDemo, isFalse);
             return RecorderController(
               questionId: question.id,
-              oneSession: oneSession,
               isWeb: false,
               nativeRecorder: _NativeRecorder(store),
               fileStore: store,
@@ -124,7 +126,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Diari personal'), findsOneWidget);
+    expect(find.text('Diari personal'), diary ? findsOneWidget : findsNothing);
     expect(find.text('Quines activitats has fet avui que t’han fet sentir bé?'), findsOneWidget);
 
     await tester.tap(_mic('Prem per començar'));
@@ -141,6 +143,7 @@ void main() {
     expect(api.uploads.map((request) => request.chunkIndex), [0, 1, 2, 3]);
     expect(api.completions.single.sessionId, 'diary-0');
     expect(api.completions.single.questionId, 'diary-test');
+    if (!diary) return;
     expect(find.text('Gravació completada!'), findsOneWidget);
     expect(find.text('La teva entrada d’avui ja és al diari.'), findsOneWidget);
     expect(find.byType(Transcript), findsNothing);
@@ -149,6 +152,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Avui'), findsOneWidget);
   });
+  }
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('diary at all sizes, scale $scale', (tester) async {
@@ -158,7 +162,7 @@ void main() {
           currentRoute: '/diary',
           child: PatientDiaryPage(
             loadQuestion: _question,
-            recorderBuilder: (_, {required isDemo, required oneSession}) =>
+            recorderBuilder: (_, {required isDemo}) =>
                 DemoRecorder(),
           ),
         ),

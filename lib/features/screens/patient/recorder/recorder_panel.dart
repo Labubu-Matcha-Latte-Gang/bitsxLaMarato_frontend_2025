@@ -24,7 +24,6 @@ typedef QuestionLoader = Future<Question> Function();
 typedef PatientRecorderBuilder = VoiceRecorder Function(
   Question question, {
   required bool isDemo,
-  required bool oneSession,
 });
 
 /// Owns the question request and recorder for the current route.
@@ -110,10 +109,10 @@ class _QuestionRecorderPageState extends State<QuestionRecorderPage> {
     final isDemo = _isDemo;
     final factory = widget.recorderBuilder;
     if (factory != null) {
-      return factory(question, isDemo: isDemo, oneSession: widget.diary);
+      return factory(question, isDemo: isDemo);
     }
     if (!isDemo) {
-      return RecorderController(questionId: question.id, oneSession: widget.diary);
+      return RecorderController(questionId: question.id);
     }
     if (kQa) {
       final state = switch (_qa) {
