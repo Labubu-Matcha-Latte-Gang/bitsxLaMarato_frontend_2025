@@ -61,6 +61,23 @@ void main() {
     expect(NsTextSize.of(tester.element(empty)), 18);
   });
 
+  testWidgets('shows the type of an activity the app does not know', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      home: PatientShell(
+        currentRoute: '/recommended',
+        child: RecommendedPage(loadActivities: () async => [
+          Activity(id: 'secret-id', title: 'Prova', description: 'Descripció.',
+              activityType: 'speed', difficulty: 1.5),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Tipus'), findsOneWidget);
+    expect(find.text('speed'), findsOneWidget);
+    expect(find.textContaining('secret-id'), findsNothing);
+  });
+
   testWidgets('a non-memory recommendation starts its registered named route', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: nsTheme(Brightness.dark),
