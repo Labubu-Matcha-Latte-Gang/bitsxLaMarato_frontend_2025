@@ -259,7 +259,7 @@ class ApiService {
     String timezone = 'Europe/Madrid',
   }) async {
     try {
-      final uri = Uri.parse('$_baseUrl/report/$email').replace(
+      final uri = Uri.parse('$_baseUrl/report/${_segment(email)}').replace(
         queryParameters: {'timezone': timezone},
       );
 
@@ -816,7 +816,7 @@ class ApiService {
     bool graphs = true,
   }) async {
     try {
-      final base = Uri.parse('$_baseUrl/user/$email');
+      final base = Uri.parse('$_baseUrl/user/${_segment(email)}');
       final uri = graphs
           ? base
           : base.replace(queryParameters: const {'graphs': 'false'});
@@ -844,6 +844,10 @@ class ApiService {
       );
     }
   }
+
+  // One part of a path, whatever the email holds. An @ may stand as it is.
+  static String _segment(String email) =>
+      Uri.encodeComponent(email).replaceAll('%40', '@');
 
   static Future<TranscriptionResponse> uploadTranscriptionChunk(
     TranscriptionChunkRequest request,

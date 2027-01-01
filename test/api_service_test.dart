@@ -589,4 +589,24 @@ void main() {
       expect(sent, isEmpty);
     });
   });
+
+  test('an email with address characters stays one part of the path', () async {
+    final asked = <Uri>[];
+    ApiService.configure(
+      client: MockClient((request) async {
+        asked.add(request.url);
+        return http.Response('{}', 404);
+      }),
+    );
+    await SessionManager.saveToken('t');
+    for (final email in ['a?b@x.test', 'a#b@x.test', 'a/b%c@x.test']) {
+      await expectLater(
+          ApiService.getPatientData(email), throwsA(isA<ApiException>()));
+      expect(asked.last.pathSegments.last, email);
+      await expectLater(
+          ApiService.downloadPatientReport(email), throwsA(isA<ApiException>()));
+      expect(asked.last.pathSegments.last, email);
+      expect(asked.last.queryParameters, {'timezone': 'Europe/Madrid'});
+    }
+  });
 }
