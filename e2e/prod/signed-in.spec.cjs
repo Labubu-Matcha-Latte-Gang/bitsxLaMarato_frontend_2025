@@ -59,7 +59,10 @@ async function fill(page, name, value) {
   // that is lost.
   await expect(async () => {
     await box.click();
+    await expect(box).toBeFocused({ timeout: 1000 });
+    await page.waitForTimeout(150);
     await box.fill(value);
+    await page.waitForTimeout(150);
     await expect(box).toHaveValue(value, { timeout: 1000 });
   }).toPass();
 }
@@ -373,8 +376,17 @@ test('the next doctor sees nothing of the one before', async ({ page, api }) => 
   await signOut(page);
   api.retired.add(AINA);
 
-  // No reload: whatever the app kept in memory is still there.
+  // No reload: whatever the app kept in memory is still there. His own list is
+  // slow, so anything left over would be on the screen meanwhile.
+  let release;
+  api.holds.push({ method: 'GET', path: /mine$/, until: new Promise((done) => { release = done; }) });
   await signedIn(page, BRU);
+  await expect.poll(() => api.calls('GET', /mine$/).length).toBe(2);
+  await expect(says(page, 'Els meus pacients')).toBeVisible();
+  await page.waitForTimeout(1000);
+  await nothingOfAina(page);
+  api.holds.length = 0;
+  release();
   await expect(link(page, 'Dídac Imaginari')).toBeVisible();
   await nothingOfAina(page);
   const before = api.log.length;
