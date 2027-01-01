@@ -282,6 +282,8 @@ class RecorderPanel extends StatefulWidget {
 
 class _RecorderPanelState extends State<RecorderPanel> {
   final FocusNode _doneFocus = FocusNode();
+  final FocusNode _failedFocus = FocusNode();
+  final FocusNode _micFocus = FocusNode();
   RecorderState? _lastState;
   int? _shortStopSeconds;
 
@@ -305,11 +307,18 @@ class _RecorderPanelState extends State<RecorderPanel> {
 
   void _onControllerChanged() {
     final current = widget.controller?.state;
-    if (_lastState == RecorderState.sending && current == RecorderState.done) {
+    // A change that removes the focused control gives the focus a new place.
+    final node = current == _lastState
+        ? null
+        : switch ((_lastState, current)) {
+            (RecorderState.sending, RecorderState.done) => _doneFocus,
+            (_, RecorderState.failed) => _failedFocus,
+            (RecorderState.failed, _) => _micFocus,
+            _ => null,
+          };
+    if (node != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _doneFocus.requestFocus();
-        }
+        if (mounted) node.requestFocus();
       });
     }
     if (current != RecorderState.recording) _shortStopSeconds = null;
@@ -320,6 +329,8 @@ class _RecorderPanelState extends State<RecorderPanel> {
   void dispose() {
     widget.controller?.removeListener(_onControllerChanged);
     _doneFocus.dispose();
+    _failedFocus.dispose();
+    _micFocus.dispose();
     super.dispose();
   }
 
@@ -451,6 +462,7 @@ class _RecorderPanelState extends State<RecorderPanel> {
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: StateBox(
                     error: true,
+                    titleFocus: _failedFocus,
                     title: unconfirmed
                         ? controller.message!
                         : 'No s’ha pogut enviar la gravació',
@@ -697,6 +709,7 @@ class _RecorderPanelState extends State<RecorderPanel> {
                       width: 128,
                       height: 128,
                       child: NsPressable(
+                        focusNode: _micFocus,
                         onPressed: micOnPressed,
                         label: micLabel,
                         ringOffset: -10,

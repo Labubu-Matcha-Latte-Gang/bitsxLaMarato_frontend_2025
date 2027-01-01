@@ -12,6 +12,7 @@ class StateBox extends StatelessWidget {
     this.actions = const [],
     this.error = false,
     this.muted = false,
+    this.titleFocus,
   });
 
   final String title;
@@ -24,18 +25,19 @@ class StateBox extends StatelessWidget {
   /// The text in the quieter ink, as on the doctor's screens.
   final bool muted;
 
+  /// Lets the screen put the focus on the title; Tab does not stop there.
+  final FocusNode? titleFocus;
+
   @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(title,
-              style: nsText(24, 650, height: 1.2, tracking: -.018)
-                  .copyWith(color: c.ink)),
-        ),
+        if (titleFocus != null)
+          Focus(focusNode: titleFocus, skipTraversal: true, child: _title(c))
+        else
+          _title(c),
         if (text != null) ...[
           const SizedBox(height: 14),
           Text(text!,
@@ -65,4 +67,11 @@ class StateBox extends StatelessWidget {
       ),
     );
   }
+
+  Widget _title(NsColors c) => Semantics(
+        header: true,
+        child: Text(title,
+            style: nsText(24, 650, height: 1.2, tracking: -.018)
+                .copyWith(color: c.ink)),
+      );
 }

@@ -5,6 +5,7 @@ import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/re
 import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,9 +114,22 @@ void main() {
         find.text('No s’ha pogut enregistrar la resposta. Torna-la a explicar.'),
         findsOneWidget);
     expect(find.text('Comprova la connexió i torna-ho a provar.'), findsNothing);
+    // The focused control is gone: the failure's heading takes the focus.
+    expect(
+        Focus.of(tester.element(find.text('No s’ha pogut enviar la gravació')))
+            .hasPrimaryFocus,
+        isTrue);
     await tester.tap(find.text('Torna-ho a provar'));
     await tester.pumpAndSettle();
     expect(find.text('Prem per començar'), findsWidgets);
+    final mic = find.byWidgetPredicate(
+        (w) => w is NsPressable && w.label == 'Prem per començar');
+    expect(
+        Focus.of(tester.element(
+                find.descendant(of: mic, matching: find.byType(DecoratedBox))
+                    .first))
+            .hasPrimaryFocus,
+        isTrue);
   });
 
   testWidgets('an answer that cannot be confirmed leaves only the way out',
