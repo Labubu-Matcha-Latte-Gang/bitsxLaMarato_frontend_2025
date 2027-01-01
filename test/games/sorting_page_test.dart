@@ -150,6 +150,8 @@ void main() {
     await _end(tester);
 
     await _show(tester, size: const Size(390, 844));
+    await _begin(tester);
+    expect(find.text('Cartes objectiu'), findsOneWidget);
     expect(_hint('4'), findsNothing);
     await _end(tester);
   });
