@@ -48,7 +48,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> setLanguage(String language) async {
     _language = language;
-    setHtmlLang(language);
     notifyListeners();
     try {
       await (await SharedPreferences.getInstance())

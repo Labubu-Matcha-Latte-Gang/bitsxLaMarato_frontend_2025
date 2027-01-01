@@ -300,6 +300,9 @@ Widget _screenFor(Uri uri) {
 class NsRouteObserver extends NavigatorObserver {
   String? currentPath;
   final ValueNotifier<String> title = ValueNotifier(routeTitle('/'));
+
+  /// Whether the screen shown is the landing; null until there is one.
+  final ValueNotifier<bool?> landing = ValueNotifier(null);
   final List<Route<dynamic>> _routes = [];
   bool _initialDone = false;
   bool _disposed = false;
@@ -320,25 +323,27 @@ class NsRouteObserver extends NavigatorObserver {
 
   void _syncPath() {
     currentPath = _topNamedPath();
-    final next = routeTitle(currentPath ?? '/');
-    if (title.value == next) return;
     // Initial routes are pushed during Navigator.initState; defer notifying so
-    // the outer Title listener never rebuilds during build.
+    // the outer listeners never rebuild during build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_disposed) return;
-        final latest = routeTitle(currentPath ?? '/');
-        if (title.value != latest) title.value = latest;
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _notify());
     } else {
-      title.value = next;
+      _notify();
     }
+  }
+
+  // A notifier with its old value tells nobody.
+  void _notify() {
+    if (_disposed) return;
+    title.value = routeTitle(currentPath ?? '/');
+    landing.value = _landingPaths.contains(currentPath ?? '/');
   }
 
   void dispose() {
     _disposed = true;
     title.dispose();
+    landing.dispose();
   }
 
   @override

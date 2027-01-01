@@ -43,3 +43,33 @@ test('the app sets html lang from saved language and enables semantics on start'
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('flt-semantics-host').getByRole('button').first()).toBeVisible();
 });
+
+// Only the landing is translated: every other screen is Catalan, whatever was chosen there.
+test('html lang is the language of the text on screen', async ({ page, context }) => {
+  await watch(context);
+  await page.addInitScript(() => localStorage.setItem('flutter.language', '"en"'));
+  const html = page.locator('html');
+  const host = page.locator('flt-semantics-host');
+  await page.goto('/#/auth');
+  await ready(page);
+  await expect(host.getByRole('button', { name: 'Demo pacient' })).toBeVisible();
+  await expect(html).toHaveAttribute('lang', 'ca');
+
+  await page.goto('/#/');
+  await expect(html).toHaveAttribute('lang', 'en');
+  await host.getByRole('button', { name: /Patient demo/ }).first().click();
+  await expect(page).toHaveURL(/#\/patient$/);
+  await expect(html).toHaveAttribute('lang', 'ca');
+  await page.goto('/#/parla');
+  await expect(html).toHaveAttribute('lang', 'en');
+  // A dialog of the landing is the landing's.
+  await host.getByRole('button', { name: 'See the nine metrics' }).click();
+  await expect(host.getByRole('button', { name: 'Close' })).toBeVisible();
+  await expect(html).toHaveAttribute('lang', 'en');
+  await page.keyboard.press('Escape');
+  await page.goto('/#/auth');
+  await expect(html).toHaveAttribute('lang', 'ca');
+  // Back on the landing it is English again.
+  await page.goBack();
+  await expect(html).toHaveAttribute('lang', 'en');
+});

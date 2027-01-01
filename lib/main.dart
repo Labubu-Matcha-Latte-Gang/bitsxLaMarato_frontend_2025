@@ -51,9 +51,7 @@ Future<AppState> startUp() async {
     SessionManager.kind.value =
         hasSession ? SessionManager.kindOf(userData) : SessionKind.none;
   }
-  final appState = await AppState.load();
-  setHtmlLang(appState.language);
-  return appState;
+  return AppState.load();
 }
 
 Future<void> main() async {
@@ -120,9 +118,21 @@ class _MyAppState extends State<MyApp> {
           ),
           builder: (context, child) {
             setHtmlCalm(calm(context));
+            // The language of the text on screen: only the landing is
+            // translated, everything else is Catalan.
+            final screen = ValueListenableBuilder<bool?>(
+              valueListenable: _observer.landing,
+              child: child,
+              builder: (context, landing, inner) {
+                if (landing != null) {
+                  setHtmlLang(landing ? widget.appState.language : 'ca');
+                }
+                return inner!;
+              },
+            );
             return ValueListenableBuilder<String>(
               valueListenable: _observer.title,
-              child: child,
+              child: screen,
               builder: (context, title, inner) => Title(
                 color: NsColors.of(context).accent,
                 title: title,
