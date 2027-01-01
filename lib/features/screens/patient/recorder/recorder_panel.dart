@@ -713,6 +713,7 @@ class _RecorderPanelState extends State<RecorderPanel> {
                         onPressed: micOnPressed,
                         label: micLabel,
                         ringOffset: -10,
+                        ringColor: c.onAccent,
                         pressScale: .97,
                         radius: NsRadius.full,
                         builder: (context, hovered) {

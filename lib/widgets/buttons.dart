@@ -19,6 +19,7 @@ class NsPressable extends StatefulWidget {
     this.toggled,
     this.radius = NsRadius.full,
     this.ringOffset = 3,
+    this.ringColor,
     this.pressScale = .96,
     this.focusNode,
     this.autofocus = false,
@@ -35,6 +36,9 @@ class NsPressable extends StatefulWidget {
   final bool? toggled;
   final double radius;
   final double ringOffset;
+
+  /// The accent when null: on an accent fill a ring inside it needs another.
+  final Color? ringColor;
   final double pressScale;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -91,6 +95,7 @@ class _NsPressableState extends State<NsPressable> {
                 show: _focused,
                 radius: widget.radius,
                 offset: widget.ringOffset,
+                color: widget.ringColor,
                 child: widget.builder(
                     context,
                     (_hovered || widget.focusLikeHover && _focused) &&

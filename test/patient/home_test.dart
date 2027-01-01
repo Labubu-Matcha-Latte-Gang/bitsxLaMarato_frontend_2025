@@ -3,6 +3,7 @@ import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/re
 import 'package:bitsxlamarato_frontend_2025/models/question_models.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
+import 'package:bitsxlamarato_frontend_2025/theme/tokens.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/shell/patient_shell.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/transcript.dart';
@@ -166,6 +167,23 @@ void main() {
       ).focusNode?.hasFocus,
       isTrue,
     );
+  });
+
+  testWidgets('the focus ring of the microphone shows on its fill',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: nsTheme(Brightness.dark),
+      home: Scaffold(
+        body: PatientHomePage(
+          loadQuestion: _question,
+          recorderBuilder: (_, {required isDemo}) => _Recorder(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // Inside the accent circle, as the design draws it (`.mic:focus-visible`).
+    expect(tester.widget<NsPressable>(_mic('Prem per començar')).ringColor,
+        NsColors.dark.onAccent);
   });
 
   testWidgets('a failed question can be loaded again', (tester) async {
