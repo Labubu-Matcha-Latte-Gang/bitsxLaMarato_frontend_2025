@@ -47,6 +47,10 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// What a screen reader was told since the last call.
+List<String> _said(WidgetTester tester) =>
+    [for (final a in tester.takeAnnouncements()) a.message];
+
 /// The size the text is drawn at, inherited or its own.
 double _size(WidgetTester tester, String text) => tester
     .widget<RichText>(find
@@ -105,8 +109,10 @@ void main() {
     expect(find.text('S’està generant…'), findsOneWidget);
     await tester.tap(find.text('S’està generant…'));
     expect(calls, 1);
+    expect(_said(tester), ['S’està generant…']);
     answer.complete({'success': true, 'qr_code': _code});
     await tester.pumpAndSettle();
+    expect(_said(tester), ['El codi QR està a punt.']);
     expect(find.byType(QrView), findsOneWidget);
     expect(_size(tester, 'Com fer-ho'), 18);
     expect(find.text('El codi caduca al cap de 10 minuts.'), findsOneWidget);
@@ -163,8 +169,10 @@ void main() {
     await _press(tester, find.text('Genera el QR'));
     await tester.pump(const Duration(minutes: 9, seconds: 50));
     expect(find.byType(QrView), findsOneWidget);
+    _said(tester);
     await tester.pump(const Duration(seconds: 11));
     expect(find.byType(QrView), findsNothing);
+    expect(_said(tester), ['El codi ha caducat.']);
     await _press(tester, find.text('Genera el QR'));
     expect(find.byType(QrView), findsOneWidget);
   });

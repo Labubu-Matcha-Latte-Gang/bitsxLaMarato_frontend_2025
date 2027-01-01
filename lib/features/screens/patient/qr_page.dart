@@ -11,6 +11,7 @@ import '../../../services/qr_api_service.dart';
 import '../../../services/session_manager.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/type.dart';
+import '../../../widgets/announce.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/colour_choice.dart';
 import '../../../widgets/ns_tabs.dart';
@@ -69,6 +70,7 @@ class _QrPageState extends State<QrPage> {
 
   Future<void> _make() async {
     setState(() => _stage = _Stage.making);
+    nsAnnounce('S’està generant…');
     final asked = Stopwatch()..start();
     // Black on white once; [QrView] colours it, so a new colour needs no
     // request. The box around it adds to the quiet zone of 2 modules.
@@ -83,6 +85,8 @@ class _QrPageState extends State<QrPage> {
       _stage = ok ? _Stage.ready : _Stage.failed;
       _code = ok ? code : '';
     });
+    // A failure is announced by its box.
+    if (ok) nsAnnounce('El codi QR està a punt.');
     // An expired code opens nothing: back to the button that makes a new one.
     // The demo's sample does not expire.
     if (ok && !SessionManager.isDemo) {
@@ -91,6 +95,7 @@ class _QrPageState extends State<QrPage> {
           _stage = _Stage.fresh;
           _code = '';
         });
+        nsAnnounce('El codi ha caducat.');
       });
     }
   }
@@ -191,14 +196,10 @@ class _QrPageState extends State<QrPage> {
                     .copyWith(color: colors.ink)),
           ),
           const SizedBox(height: 14),
-          Semantics(
-            container: true,
-            liveRegion: making,
-            child: NsButton(
-              making ? 'S’està generant…' : 'Genera el QR',
-              big: true,
-              onPressed: making ? null : _make,
-            ),
+          NsButton(
+            making ? 'S’està generant…' : 'Genera el QR',
+            big: true,
+            onPressed: making ? null : _make,
           ),
         ],
       ),

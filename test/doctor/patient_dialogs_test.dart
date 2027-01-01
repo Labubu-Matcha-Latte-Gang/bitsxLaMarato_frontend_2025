@@ -245,10 +245,13 @@ void main() {
     expect(find.text('Codi QR de l’informe'), findsOneWidget);
     expect(find.text('S’està generant…'), findsOneWidget);
     expect(asked, [_email]);
+    tester.takeAnnouncements();
     qr!.complete({'success': true, 'qr_code': _code});
     await settle(tester);
     expect(find.byType(QrView), findsOneWidget);
     expect(find.text('El codi caduca al cap de 10 minuts.'), findsOneWidget);
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['El codi QR està a punt.']);
     expect(find.textContaining('mostra'), findsNothing);
 
     tester
@@ -265,6 +268,8 @@ void main() {
     expect(find.byType(QrView), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
     expect(find.byType(QrView), findsNothing);
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['El codi ha caducat.']);
     qr = null;
     await press(tester, 'Genera el QR');
     expect(find.byType(QrView), findsOneWidget);

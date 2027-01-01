@@ -9,6 +9,7 @@ import '../../../../services/qr_api_service.dart';
 import '../../../../services/session_manager.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/announce.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/colour_choice.dart';
 import '../../../../widgets/ns_dialog.dart';
@@ -114,6 +115,8 @@ class _QrState extends State<_Qr> {
       _stage = ok ? _Stage.ready : _Stage.failed;
       _code = ok ? code : '';
     });
+    // Making and a failure are said by the dialog's own live texts.
+    if (ok) nsAnnounce('El codi QR està a punt.');
     // An expired code opens nothing. The demo's sample does not expire.
     if (ok && !SessionManager.isDemo) {
       _expiry = Timer(qrValidity - asked.elapsed, () {
@@ -121,6 +124,7 @@ class _QrState extends State<_Qr> {
           _stage = _Stage.expired;
           _code = '';
         });
+        nsAnnounce('El codi ha caducat.');
       });
     }
   }
