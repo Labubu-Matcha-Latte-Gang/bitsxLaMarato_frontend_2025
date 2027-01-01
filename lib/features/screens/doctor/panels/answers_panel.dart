@@ -132,7 +132,7 @@ class AnswersPanel extends StatelessWidget {
             Transcript(said, size: wide ? 22 : 18),
         ],
         if (facts.isNotEmpty) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           Wrap(
             spacing: 28,
             runSpacing: 4,

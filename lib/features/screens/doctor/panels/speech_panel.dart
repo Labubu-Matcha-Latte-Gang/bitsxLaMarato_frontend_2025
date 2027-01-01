@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../domain/dates.dart';
@@ -141,7 +143,13 @@ class _Metric extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()]));
     Widget line(double drawn) => CustomPaint(
           size: Size(double.infinity, lineHeight),
-          painter: _LinePainter(values, c.accent, c.bg, drawn),
+          painter: _LinePainter(
+              values,
+              c.accent,
+              c.bg,
+              drawn,
+              // The picture the design draws, before it is fitted in.
+              wide ? const Size(0, 72) : const Size(84, 36)),
         );
     final picture = ExcludeSemantics(
       child: SizedBox(
@@ -198,14 +206,26 @@ class _Metric extends StatelessWidget {
 /// From the lowest to the highest value, with a dot at the last one (D957's
 /// line). A session without the metric is a gap.
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.values, this.color, this.ground, this.drawn);
+  _LinePainter(
+      this.values, this.color, this.ground, this.drawn, this.picture);
 
   final List<double?> values;
   final Color color, ground;
   final double drawn;
 
+  /// The size of the design's picture; no width means the box's own.
+  final Size picture;
+
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size box) {
+    final size =
+        Size(picture.width == 0 ? box.width : picture.width, picture.height);
+    // Scaled down whole and centred, as an SVG is fitted into its box.
+    final scale = math.min(box.width / size.width, box.height / size.height);
+    canvas
+      ..translate((box.width - size.width * scale) / 2,
+          (box.height - size.height * scale) / 2)
+      ..scale(scale);
     final known = values.whereType<double>();
     if (known.isEmpty) return;
     var low = known.first, high = known.first;
@@ -250,6 +270,7 @@ class _LinePainter extends CustomPainter {
   bool shouldRepaint(_LinePainter old) =>
       old.drawn != drawn ||
       old.values != values ||
+      old.picture != picture ||
       old.color != color ||
       old.ground != ground;
 }

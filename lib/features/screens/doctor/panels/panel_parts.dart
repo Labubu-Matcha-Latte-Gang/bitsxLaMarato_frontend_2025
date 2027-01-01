@@ -4,6 +4,7 @@ import '../../../../domain/dates.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
 import '../../../../widgets/focus_ring.dart';
+import '../../../../widgets/shell/doctor_shell.dart';
 
 /// The names of the nine speech metrics the backend stores (Spec 5.1).
 const speechMetrics = {
@@ -76,7 +77,14 @@ class _PanelScrollState extends State<PanelScroll> {
       onFocusChange: (value) => setState(() => _focused = value &&
           FocusManager.instance.highlightMode ==
               FocusHighlightMode.traditional),
-      child: widget.child,
+      // The patient page's room below its last line.
+      child: Padding(
+        padding: EdgeInsets.only(
+            bottom: DoctorShell.contentPadding(MediaQuery.sizeOf(context),
+                    detail: true)
+                .bottom),
+        child: widget.child,
+      ),
     );
     return FocusRing(
       show: _focused,

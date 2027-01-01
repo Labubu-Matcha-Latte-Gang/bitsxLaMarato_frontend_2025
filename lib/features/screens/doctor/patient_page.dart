@@ -225,6 +225,9 @@ class _PatientPageState extends State<PatientPage> {
     // The header starts further left than everything else.
     Widget inset(Widget child) => Padding(
         padding: const EdgeInsets.only(left: headerOutdent), child: child);
+    // Text panels run on to the window's edge and keep the page's room below
+    // their last line themselves (PanelScroll); the charts stop above it.
+    final flush = _tab.index >= PatientTab.speech.index;
     Widget page(List<Widget> children, {Widget? panel}) => DoctorShell(
           detail: true,
           child: CustomScrollView(slivers: [
@@ -244,9 +247,10 @@ class _PatientPageState extends State<PatientPage> {
               SliverLayoutBuilder(builder: (context, sliver) {
                 final rest = sliver.viewportMainAxisExtent -
                     sliver.precedingScrollExtent -
-                    padding.bottom;
+                    (flush ? 0 : padding.bottom);
                 return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(side, 0, side, padding.bottom),
+                  padding: EdgeInsets.fromLTRB(
+                      side, 0, side, flush ? 0 : padding.bottom),
                   sliver: SliverToBoxAdapter(
                     child:
                         SizedBox(height: math.max(200, rest), child: panel),

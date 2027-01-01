@@ -97,7 +97,7 @@ class _Report extends StatelessWidget {
                         .copyWith(color: c.ink2)),
               ]),
               const SizedBox(height: 18),
-              section('Resultats', [_table(c)]),
+              section('Resultats', [_table(c, MediaQuery.textScalerOf(context))]),
             ],
           ),
         ),
@@ -110,7 +110,7 @@ class _Report extends StatelessWidget {
   }
 
   /// The newest activity of each area with the area's latest score.
-  Widget _table(NsColors c) {
+  Widget _table(NsColors c, TextScaler scaler) {
     final newest = newestScores(scores);
     final rows = <List<String>>[];
     for (final area in summaryAreas) {
@@ -128,11 +128,25 @@ class _Report extends StatelessWidget {
     if (rows.isEmpty) return const Text('—');
     final cell = nsText(15, 400, height: 1.5).copyWith(
         color: c.ink, fontFeatures: const [FontFeature.tabularFigures()]);
+    final strong = cell.copyWith(
+        fontWeight: FontWeight.w600,
+        fontVariations: const [FontVariation('wght', 600)]);
+    // As an HTML table does: the spare room is shared in proportion to the
+    // widest texts.
+    double widest(int column) => [
+          for (final row in rows)
+            (TextPainter(
+              text: TextSpan(
+                  text: row[column], style: column == 0 ? strong : cell),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+            )..layout())
+                    .width +
+                14,
+        ].reduce((a, b) => a > b ? a : b);
     return Table(
-      columnWidths: const {
-        0: FlexColumnWidth(),
-        1: IntrinsicColumnWidth(),
-        2: IntrinsicColumnWidth(),
+      columnWidths: {
+        for (var i = 0; i < 3; i++) i: FlexColumnWidth(widest(i)),
       },
       children: [
         for (final row in rows)
@@ -144,14 +158,7 @@ class _Report extends StatelessWidget {
               for (final (i, text) in row.indexed)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 11, 14, 11),
-                  child: Text(text,
-                      style: i == 0
-                          ? cell.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontVariations: const [
-                                FontVariation('wght', 600)
-                              ])
-                          : cell),
+                  child: Text(text, style: i == 0 ? strong : cell),
                 ),
             ],
           ),

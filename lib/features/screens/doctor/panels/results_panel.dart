@@ -43,8 +43,9 @@ class ResultsPanel extends StatelessWidget {
   Widget _areas(BuildContext context) {
     final c = NsColors.of(context);
     final size = MediaQuery.sizeOf(context);
-    final gap = size.width < NsWidth.tablet &&
-            size.height <= NsHeight.shortNarrowMax
+    final shortPhone = size.width < NsWidth.tablet &&
+        size.height <= NsHeight.shortNarrowMax;
+    final gap = shortPhone
         ? 10.0
         : size.width >= NsWidth.twoColumns &&
                 size.height <= NsHeight.shortWideMax
@@ -55,7 +56,7 @@ class ResultsPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PanelHeading('Puntuació mitjana per àmbit'),
-        const SizedBox(height: 16),
+        SizedBox(height: shortPhone ? 8 : 16),
         for (final (i, area) in resultAreas.indexed) ...[
           if (i > 0) SizedBox(height: gap),
           MergeSemantics(
@@ -107,25 +108,28 @@ class ResultsPanel extends StatelessWidget {
                     ? null
                     : Border(bottom: BorderSide(color: c.line)),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              // The score's line is the higher one; the date starts below it.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(activityName(score),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(activityName(score),
                             style: nsText(16, 600, height: 1.5)
                                 .copyWith(color: c.ink)),
-                        Text(_when(score), style: panelSmall(context)),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('${(score.score * 10).round()}',
+                          style: nsText(20, 650, height: 1.5).copyWith(
+                              color: c.ink,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ])),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Text('${(score.score * 10).round()}',
-                      style: nsText(20, 650, height: 1.5).copyWith(
-                          color: c.ink,
-                          fontFeatures: const [FontFeature.tabularFigures()])),
+                  Text(_when(score), style: panelSmall(context)),
                 ],
               ),
             ),
