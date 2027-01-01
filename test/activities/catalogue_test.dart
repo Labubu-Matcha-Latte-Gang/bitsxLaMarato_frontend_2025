@@ -106,6 +106,9 @@ void main() {
     expect(find.text('Memory'), findsOneWidget);
     expect(find.text('Wordle'), findsNothing);
     expect(find.text('Activitat pròpia'), findsOneWidget);
+    // Neither the id nor the difficulty of an activity is shown.
+    expect(find.textContaining('fixture-'), findsNothing);
+    expect(find.textContaining('Dificultat'), findsNothing);
     await tester.enterText(find.byType(TextField), 'MITJA');
     await tester.pumpAndSettle();
     expect(find.text('Sudoku (mitjà)'), findsOneWidget);

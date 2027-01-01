@@ -125,6 +125,14 @@ void main() {
     expect(pixels(tester), 0);
   });
 
+  testWidgets('the theme button switches the theme', (tester) async {
+    await pump(tester);
+    final before = state.isDark;
+    await tester.tap(find.bySemanticsLabel(landingText('theme', 'ca')));
+    await tester.pumpAndSettle();
+    expect(state.isDark, !before);
+  });
+
   testWidgets('the language changes everything and is kept', (tester) async {
     await pump(tester);
     expect(find.byType(LandingDock), findsOneWidget);

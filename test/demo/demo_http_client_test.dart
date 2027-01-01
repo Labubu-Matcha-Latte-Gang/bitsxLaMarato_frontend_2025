@@ -54,8 +54,8 @@ void main() {
     expect(doctor.email, 'doctor@exemple.test');
     expect(doctor.role.patients, hasLength(4));
 
-    final patients = await ApiService.getDoctorPatients();
-    expect(patients.map((p) => p.email), [
+    final patients = await ApiService.getDoctorPatientsWithActivity();
+    expect(patients.map((p) => p.profile.email), [
       'demo@exemple.test',
       'maria@exemple.test',
       'joan@exemple.test',

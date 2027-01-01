@@ -16,13 +16,8 @@ const _services = {'lib/services/api_service.dart', 'lib/services/qr_api_service
 const _demoClient = 'lib/demo/demo_http_client.dart';
 final _httpCall = RegExp(r'\b(Io|Browser)?Client\(|\bhttp\.(get|post|put|patch|delete|head|read|readBytes)\b');
 
-/// Old screens that still load something from outside. Each row goes with its file; the last ones in T46.
-const _old = {
-  'lib/features/screens/landing/landing_page.dart',
-  'lib/features/screens/doctor/doctor_patient_detail_page.dart',
-  'lib/features/screens/patient/qr_generate_page.dart',
-  'lib/features/screens/patient/flashcards.dart',
-};
+/// Files outside [_services] that load from the network. There is none; never add a row.
+const _old = <String>{};
 
 void main() {
   test('only the two service files reach the network', () {
@@ -33,7 +28,6 @@ void main() {
       final pattern = path == _demoClient ? _httpCall : _network;
       if (pattern.hasMatch(file.readAsStringSync())) found.add(path);
     }
-    // Equal, not "contains": a row whose file is gone or clean must be taken out of the list.
     expect(found, _old);
   });
 }

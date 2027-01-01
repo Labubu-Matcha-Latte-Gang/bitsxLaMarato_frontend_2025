@@ -58,7 +58,7 @@ class QRApiService {
         );
 
         if (qrDataUri == null) {
-          throw Exception('Resposta del servidor sense QR vàlid.');
+          throw ApiException('Resposta del servidor sense QR vàlid.', 200);
         }
 
         return {
@@ -66,22 +66,25 @@ class QRApiService {
           'qr_code': qrDataUri,
         };
       } else if (response.statusCode == 401) {
-        throw Exception(
-            'Token JWT invàlid o caducat. Torna a iniciar sessió.');
+        throw ApiException(
+            'Token JWT invàlid o caducat. Torna a iniciar sessió.', response.statusCode);
       } else if (response.statusCode == 403) {
-        throw Exception(
-            'Només els pacients poden generar un codi QR d\'informe mèdic.');
+        throw ApiException(
+            'Només els pacients poden generar un codi QR d\'informe mèdic.', response.statusCode);
       } else if (response.statusCode == 422) {
-        throw Exception(
-            'El cos de la sol·licitud no ha superat la validació.');
+        throw ApiException(
+            'El cos de la sol·licitud no ha superat la validació.', response.statusCode);
       } else {
-        throw Exception(
-            'Error inesperat del servidor en generar el codi QR.');
+        throw ApiException(
+            'Error inesperat del servidor en generar el codi QR.', response.statusCode);
       }
     } catch (e) {
       return {
         'success': false,
-        'error': e.toString(),
+        // A network exception's text holds the address: never pass it on.
+        'error': e is ApiException
+            ? e.message
+            : 'No s’ha pogut generar el codi QR',
       };
     }
   }

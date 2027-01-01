@@ -105,6 +105,16 @@ void main() {
     });
   });
 
+  test('the QR code with no network shows no address', () async {
+    await SessionManager.saveToken('t');
+    ApiService.configure(
+      client: MockClient((r) async =>
+          throw http.ClientException('Failed to fetch a@example.test', r.url)),
+    );
+    final answer = await QRApiService.generateQRCode();
+    expect(answer['error'], 'No s’ha pogut generar el codi QR');
+  });
+
   for (final what in [
     'registering a patient',
     'registering a doctor',

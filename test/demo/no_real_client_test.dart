@@ -57,7 +57,6 @@ Map<String, Future<void> Function()> _demoSafeCalls() => {
             UserPartialUpdateRequest(name: 'Demo'),
           ),
       'deleteCurrentUser': () async => ApiService.deleteCurrentUser(),
-      'getDoctorPatients': () async => ApiService.getDoctorPatients(),
       'getDoctorPatientsWithActivity': () async =>
           ApiService.getDoctorPatientsWithActivity(),
       'getPatientData': () async =>
