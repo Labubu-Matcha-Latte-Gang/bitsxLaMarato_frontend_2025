@@ -28,19 +28,24 @@ Future<AppState> startUp() async {
   } else {
     final restored = await ApiService.restoreSession();
     Map<String, dynamic>? userData = await SessionManager.getUserData();
-    // A sign-in that never got its profile: the role is not known yet.
+    // A sign-in that never got its profile: the role is not known yet. An older
+    // build left the same without the mark: a type but no email.
     bool pending() => userData?['pending_profile'] == true;
     if (restored &&
-        (userData == null || userData['user_type'] == null || pending())) {
+        (userData == null ||
+            userData['user_type'] == null ||
+            (userData['user_type'] == 'unknown' && userData['email'] == null) ||
+            pending())) {
       try {
         await ApiService.getAndCacheCurrentUser();
         userData = await SessionManager.getUserData();
       } catch (_) {}
     }
+    // Removed, not only ignored: leaving a demo reads the stored session again.
+    if (pending()) await SessionManager.logout();
     // The profile fallback can expire the session, so check the token again.
-    final hasSession = restored &&
-        !pending() &&
-        ((await SessionManager.getToken())?.isNotEmpty ?? false);
+    final hasSession =
+        restored && ((await SessionManager.getToken())?.isNotEmpty ?? false);
     // A profile left in storage without a session stands for nobody.
     SessionManager.profile.value = hasSession ? userData : null;
     SessionManager.kind.value =

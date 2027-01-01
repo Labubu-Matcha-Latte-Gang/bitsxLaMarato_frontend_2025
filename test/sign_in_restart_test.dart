@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:bitsxlamarato_frontend_2025/main.dart';
 import 'package:bitsxlamarato_frontend_2025/models/patient_models.dart';
 import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
+import 'package:bitsxlamarato_frontend_2025/services/demo_mode.dart';
 import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -45,6 +46,29 @@ void main() {
       LoginRequest(email: 'a@example.test', password: 'x'));
 
   Future<http.Response> down() async => throw http.ClientException('down');
+
+  // Left in storage by a build that did not mark it.
+  for (final (role, home) in [
+    ('patient', SessionKind.patient),
+    ('doctor', SessionKind.doctor),
+  ]) {
+    test('a $role with an unmarked placeholder is asked for the profile',
+        () async {
+      await SessionManager.saveSession(
+        accessToken: 't',
+        userData: {'user_type': 'unknown'},
+      );
+      serve(() async => _json({
+            'email': 'a@example.test',
+            'name': 'A',
+            'surname': 'B',
+            'role': {'role_type': role},
+          }));
+      final state = await startUp();
+      addTearDown(state.dispose);
+      expect(state.kind, home);
+    });
+  }
 
   for (final (role, home) in [
     ('patient', SessionKind.patient),
@@ -92,6 +116,11 @@ void main() {
         final state = await startUp();
         addTearDown(state.dispose);
         expect(state.kind, expected);
+
+        // A demo in between must not bring the unknown account back.
+        await DemoMode.activate(role: 'patient');
+        await DemoMode.deactivate();
+        expect(SessionManager.kind.value, expected);
       });
     }
   }
