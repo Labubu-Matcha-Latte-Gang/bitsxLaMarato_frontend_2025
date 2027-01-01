@@ -373,6 +373,11 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
             _pendingChunkUploads.remove(future);
           }
         });
+        // Stop was pressed while the permission question was open: the stop of
+        // then found no microphone, so release the one just given.
+        if (!_disposed && _state != RecorderState.recording) {
+          await _webRecorder!.stop();
+        }
       } catch (_) {
         if (_disposed) return;
         _timer?.cancel();

@@ -21,6 +21,9 @@ class _FakeWebRecorder implements WebAudioRecorderClient {
   int disposeCalls = 0;
   int? requestedChunkMillis;
   Future<void> Function(Uint8List bytes)? _onChunk;
+  // While set, the browser's permission question is still open.
+  Completer<void>? permissionQuestion;
+  bool micOn = false;
 
   @override
   void Function()? onError;
@@ -37,7 +40,9 @@ class _FakeWebRecorder implements WebAudioRecorderClient {
     if (throwOnStart) {
       throw StateError('mic access failed');
     }
+    await permissionQuestion?.future;
     _onChunk = onChunk;
+    micOn = true;
   }
 
   Future<void> emit(Uint8List bytes) async {
@@ -47,6 +52,7 @@ class _FakeWebRecorder implements WebAudioRecorderClient {
   @override
   Future<void> stop() async {
     stopCalls++;
+    micOn = false; // like the browser, nothing to release before it is on
     if (throwOnStop) {
       throw StateError('Unable to decode audio data');
     }
@@ -536,6 +542,25 @@ void main() {
       expect(c.message, isNotEmpty);
       expect(api.completions, isEmpty);
 
+      c.dispose();
+    });
+  });
+
+  test('stop during the permission question releases the microphone', () {
+    fakeAsync((async) {
+      final c = makeWebController();
+      webRecorder.permissionQuestion = Completer<void>();
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 10));
+      c.stop();
+      async.flushMicrotasks();
+
+      webRecorder.permissionQuestion!.complete();
+      async.flushMicrotasks();
+
+      expect(webRecorder.micOn, isFalse);
+      expect(c.state, RecorderState.failed);
       c.dispose();
     });
   });
