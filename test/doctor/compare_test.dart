@@ -87,6 +87,15 @@ void main() {
     expect(tester.widget<DoctorTable>(find.byType(DoctorTable)).header,
         ['Dada', 'Demo Pacient', 'Maria Exemple']);
     expect(row(tester, 'Edat'), ['45', '68']);
+    // A screen reader gets a row at a time, each value with its column.
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+        find.bySemanticsLabel(
+            'Dada: Edat, Demo Pacient: 45, Maria Exemple: 68'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel('68'), findsNothing);
+    semantics.dispose();
     expect(row(tester, 'Pes (kg)'), ['62,0', '55,0']);
     expect(row(tester, 'Alçada (cm)'), ['165', '158']);
     expect(row(tester, 'Darrera sessió').last, 'Ahir, 18:20');

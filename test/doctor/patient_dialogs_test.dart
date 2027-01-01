@@ -409,6 +409,13 @@ void main() {
       expect(find.text(text), findsNWidgets(text == 'Resultats' ? 2 : 1),
           reason: text);
     }
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+        find.bySemanticsLabel(
+            RegExp(r'^Activitat: Memory Animals, Puntuació: \d+, Temps: ')),
+        findsOneWidget);
+    semantics.dispose();
     await press(tester, 'Tanca');
     await press(tester, 'Codi QR');
     expect(find.byType(QrView), findsOneWidget);

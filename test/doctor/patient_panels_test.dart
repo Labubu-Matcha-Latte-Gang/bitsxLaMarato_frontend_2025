@@ -145,6 +145,12 @@ void main() {
     expect(find.text('—'), findsNWidgets(6));
     expect(find.text('99'), findsNothing);
     expect(find.textContaining('unknown'), findsNothing);
+    // The trend line in words: its two ends.
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(find.bySemanticsLabel(RegExp(r'primer valor 5, darrer valor 6$')),
+        findsOneWidget);
+    semantics.dispose();
     await close(tester);
   });
 

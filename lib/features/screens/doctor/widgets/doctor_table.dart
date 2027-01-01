@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/announce.dart';
 import '../../../../widgets/focus_ring.dart';
 
 /// A table with column names and, in the first column, row names. It scrolls
@@ -85,7 +86,12 @@ class _DoctorTableState extends State<DoctorTable> {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                     0, widget.rowPadding, 14, widget.rowPadding),
-                child: Text(cell, style: style(head || i == 0)),
+                // The column names are read with each row, not on their own.
+                child: head
+                    ? ExcludeSemantics(
+                        child: Text(cell, style: style(true)))
+                    : spokenCell(widget.header, cells, i,
+                        Text(cell, style: style(i == 0))),
               ),
           ],
         );

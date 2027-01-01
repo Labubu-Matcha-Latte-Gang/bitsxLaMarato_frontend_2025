@@ -63,3 +63,18 @@ class _SpokenResultsState extends State<SpokenResults> {
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
+
+/// The cells of a table's row as one thing to read, each with its column's
+/// name: the web engine of 3.27 has no table role to relate them. [index] is
+/// the cell's own place; the first one carries the sentence for all.
+Widget spokenCell(
+        List<String> columns, List<String> row, int index, Widget cell) =>
+    index > 0
+        ? ExcludeSemantics(child: cell)
+        : Semantics(
+            container: true,
+            label: [
+              for (final (i, value) in row.indexed) '${columns[i]}: $value',
+            ].join(', '),
+            child: ExcludeSemantics(child: cell),
+          );

@@ -6,6 +6,7 @@ import '../../../../models/user_models.dart';
 import '../../../../services/patient_repository.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/announce.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/ns_dialog.dart';
 import '../panels/results_panel.dart';
@@ -158,7 +159,9 @@ class _Report extends StatelessWidget {
               for (final (i, text) in row.indexed)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 11, 14, 11),
-                  child: Text(text, style: i == 0 ? strong : cell),
+                  child: spokenCell(
+                      const ['Activitat', 'Puntuació', 'Temps'], row, i,
+                      Text(text, style: i == 0 ? strong : cell)),
                 ),
             ],
           ),

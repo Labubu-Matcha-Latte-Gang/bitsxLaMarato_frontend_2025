@@ -136,11 +136,14 @@ class _Metric extends StatelessWidget {
     final shown = latest == null ? '—' : formatMetric(latest);
     final label = Text(name,
         style: nsText(textSize, 400, height: 1.5).copyWith(color: c.ink));
-    final value = Text(shown,
-        textAlign: TextAlign.right,
-        style: nsText(wide ? 22 : textSize, 650, height: 1.5).copyWith(
-            color: c.ink,
-            fontFeatures: const [FontFeature.tabularFigures()]));
+    // With a value, the line's words say it; the number alone would repeat it.
+    final value = ExcludeSemantics(
+        excluding: latest != null,
+        child: Text(shown,
+            textAlign: TextAlign.right,
+            style: nsText(wide ? 22 : textSize, 650, height: 1.5).copyWith(
+                color: c.ink,
+                fontFeatures: const [FontFeature.tabularFigures()])));
     Widget line(double drawn) => CustomPaint(
           size: Size(double.infinity, lineHeight),
           painter: _LinePainter(
@@ -151,7 +154,12 @@ class _Metric extends StatelessWidget {
               // The picture the design draws, before it is fitted in.
               wide ? const Size(0, 72) : const Size(84, 36)),
         );
-    final picture = ExcludeSemantics(
+    // The line in words: where it starts and where it ends.
+    final first = values.whereType<double>().firstOrNull;
+    final picture = Semantics(
+      label: latest == null
+          ? null
+          : 'primer valor ${formatMetric(first!)}, darrer valor $shown',
       child: SizedBox(
         height: lineHeight,
         width: double.infinity,
