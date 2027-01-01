@@ -150,13 +150,17 @@ class _RegisterFormState extends State<RegisterForm> {
     return !nameBad && !surnameBad && !sexBad && !emailBad && !pwBad;
   }
 
+  /// The number as typed, with a decimal point or comma; null when it is none.
+  static double? _decimal(String text) =>
+      double.tryParse(text.trim().replaceAll(',', '.'));
+
   bool _validatePatientStep2() {
     final sexBad = _gender != 'male' && _gender != 'female';
     final age = int.tryParse(_ageController.text.trim());
     final ageBad = age == null || age < 0 || age > 120;
-    final height = double.tryParse(_heightController.text.trim());
+    final height = _decimal(_heightController.text);
     final heightBad = height == null || height < 50 || height > 250;
-    final weight = double.tryParse(_weightController.text.trim());
+    final weight = _decimal(_weightController.text);
     final weightBad = weight == null || weight < 20 || weight > 350;
     final dxBad = _dxController.text.trim().isEmpty;
     final txBad = _txController.text.trim().isEmpty;
@@ -271,8 +275,8 @@ class _RegisterFormState extends State<RegisterForm> {
         gender: _gender!.trim(),
         age: int.parse(_ageController.text.trim()),
         treatments: _txController.text.trim(),
-        heightCm: double.parse(_heightController.text.trim()),
-        weightKg: double.parse(_weightController.text.trim()),
+        heightCm: _decimal(_heightController.text)!,
+        weightKg: _decimal(_weightController.text)!,
         doctors: const [],
       );
       final result = await const PatientRegistrationService().register(formData);
@@ -506,7 +510,8 @@ class _RegisterFormState extends State<RegisterForm> {
                   controller: _heightController,
                   focusNode: _heightFocus,
                   error: _heightError,
-                  keyboardType: TextInputType.number,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.next,
                   onSubmitted: (_) => _weightFocus.requestFocus(),
                 ),
@@ -518,7 +523,8 @@ class _RegisterFormState extends State<RegisterForm> {
                   controller: _weightController,
                   focusNode: _weightFocus,
                   error: _weightError,
-                  keyboardType: TextInputType.number,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.next,
                   onSubmitted: (_) => _dxFocus.requestFocus(),
                 ),

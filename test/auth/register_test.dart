@@ -165,8 +165,9 @@ void main() {
 
     await selectSex(tester, 'Dona');
     await tester.enterText(find.byType(TextField).at(0), '42');
+    // A decimal comma, as Catalan writes it, is sent as the same number.
     await tester.enterText(find.byType(TextField).at(1), '168.5');
-    await tester.enterText(find.byType(TextField).at(2), '61.5');
+    await tester.enterText(find.byType(TextField).at(2), '61,5');
     await tester.enterText(find.byType(TextField).at(3), ' Cefalea ');
     await tester.enterText(find.byType(TextField).at(4), ' Repos ');
 
