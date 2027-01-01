@@ -45,7 +45,18 @@ jobs:
 
       - name: Browser tests
         working-directory: e2e
-        run: npx playwright test --project=prod
+        run: npx playwright test --project=prod --workers=3
+
+      # The layout checks need the states and the fixed clock of a QA build.
+      - name: Build and start the QA build
+        run: |
+          flutter build web --release --no-tree-shake-icons --no-web-resources-cdn --dart-define=API_URL=https://apibits.kire.ovh --dart-define=QA=true --dart-define=DEMO_NOW=2025-12-22T12:00
+          docker run -d -p 4432:80 -v "$PWD/build/web:/usr/share/nginx/html:ro" -v "$PWD/nginx.conf:/etc/nginx/conf.d/default.conf:ro" -v "$PWD/security-headers.conf:/etc/nginx/security-headers.conf:ro" nginx:alpine
+          curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://localhost:4432/
+
+      - name: Layout and accessibility tests
+        working-directory: e2e
+        run: APP=http://localhost:4432 npx playwright test --project=qa --workers=3
 
   apk:
     runs-on: ubuntu-latest
