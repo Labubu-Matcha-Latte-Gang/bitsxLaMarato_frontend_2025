@@ -1,8 +1,8 @@
 const { test, expect } = require('@playwright/test');
-const { ready, semantics, watch, enterDemo } = require('../helpers.cjs');
+const { ready, semantics, watchDemo, expectIsolated, NO_OUTSIDE_HOSTS, enterDemo } = require('../helpers.cjs');
 
 // Plan 3.4: bypass CSP here so Playwright's request listener sees any outside request.
-test.use({ bypassCSP: true });
+test.use({ bypassCSP: true, serviceWorkers: 'allow', launchOptions: NO_OUTSIDE_HOSTS });
 
 /** The landing's language button: only the landing has one. */
 const landing = (page) =>
@@ -21,7 +21,7 @@ function expectCleanStorage(storage, expectedSession) {
 }
 
 test('doctor demo stays in memory, survives reload, calls no API and clears on sign out', async ({ page, context }) => {
-  const { outside, api } = await watch(context);
+  const seen = await watchDemo(context);
 
   await enterDemo(page, 'doctor');
 
@@ -49,12 +49,11 @@ test('doctor demo stays in memory, survives reload, calls no API and clears on s
   await expect(landing(page)).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
-  expect(outside).toEqual([]);
-  expect(api).toEqual([]);
+  await expectIsolated(page, seen);
 });
 
 test('patient demo stays in memory, calls no API and clears on sign out', async ({ page, context }) => {
-  const { outside, api } = await watch(context);
+  const seen = await watchDemo(context);
 
   await enterDemo(page, 'patient');
 
@@ -69,12 +68,11 @@ test('patient demo stays in memory, calls no API and clears on sign out', async 
   await expect(landing(page)).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
-  expect(outside).toEqual([]);
-  expect(api).toEqual([]);
+  await expectIsolated(page, seen);
 });
 
 test('patient demo survives reload onto patient home without API or outside requests', async ({ page, context }) => {
-  const { outside, api } = await watch(context);
+  const seen = await watchDemo(context);
 
   await enterDemo(page, 'patient');
 
@@ -97,8 +95,7 @@ test('patient demo survives reload onto patient home without API or outside requ
   await expect(landing(page)).toBeVisible();
 
   expectCleanStorage(await readStorage(page), []);
-  expect(outside).toEqual([]);
-  expect(api).toEqual([]);
+  await expectIsolated(page, seen);
 });
 
 for (const [role, button, home] of [
@@ -111,7 +108,7 @@ for (const [role, button, home] of [
     ['team', '/#/equip', 1],
   ]) {
     test(`the landing's ${role} button on the ${place} place starts the demo, calling no API`, async ({ page, context }) => {
-      const { outside, api } = await watch(context);
+      const seen = await watchDemo(context);
       await page.goto(path);
       await ready(page);
       await semantics(page);
@@ -123,8 +120,7 @@ for (const [role, button, home] of [
       await buttons.nth(nth).click();
       await expect.poll(() => new URL(page.url()).hash).toBe(home);
       expectCleanStorage(await readStorage(page), [['ns.demo', role]]);
-      expect(outside).toEqual([]);
-      expect(api).toEqual([]);
+      await expectIsolated(page, seen);
     });
   }
 }

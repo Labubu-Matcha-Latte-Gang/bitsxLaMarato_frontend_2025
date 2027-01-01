@@ -2,7 +2,10 @@
 // 5.3). The API host is answered by ../fake-api.cjs.
 const base = require('@playwright/test');
 const { fakeApi, multipart, PASSWORD } = require('../fake-api.cjs');
-const { ready, semantics } = require('../helpers.cjs');
+const {
+  ready, app, button, link, says, hash, open, comeBack, fill, screenText,
+  playMemory, playSudoku, playWordle, playSorting, playStroop,
+} = require('../helpers.cjs');
 
 const { expect } = base;
 const test = base.test.extend({
@@ -34,39 +37,6 @@ const ADMIN = 'ona.gestora@example.test';
 const EXPIRED = 'La sessió ha caducat. Torna a iniciar sessió.';
 const SENT = 'Els resultats s’han registrat correctament.';
 
-const app = (page) => page.locator('flt-semantics-host');
-const button = (page, name) => app(page).getByRole('button', { name, exact: true });
-const link = (page, name) => app(page).getByRole('link', { name, exact: true });
-const says = (page, text) => app(page).getByText(text).or(app(page).getByLabel(text)).first();
-const hash = (page) => expect.poll(() => new URL(page.url()).hash);
-
-/** Opens an address of the app, as typing it would. */
-async function open(page, address) {
-  await page.goto(address);
-  await ready(page);
-  await semantics(page);
-}
-
-/** Loads the site anew, as a visitor who comes back does. */
-async function comeBack(page, address = '/') {
-  await page.goto('about:blank');
-  await open(page, address);
-}
-
-async function fill(page, name, value) {
-  const box = app(page).getByRole('textbox', { name, exact: name === 'Nom' });
-  // Flutter puts its own field in place after the click: what is typed before
-  // that is lost.
-  await expect(async () => {
-    await box.click();
-    await expect(box).toBeFocused({ timeout: 1000 });
-    await page.waitForTimeout(150);
-    await box.fill(value);
-    await page.waitForTimeout(150);
-    await expect(box).toHaveValue(value, { timeout: 1000 });
-  }).toPass();
-}
-
 async function signIn(page, email) {
   await open(page, '/#/auth');
   await fill(page, 'Email', email);
@@ -88,12 +58,6 @@ async function signOut(page) {
   await button(page, 'Tanca la sessió').last().click();
   await expect(button(page, 'EN, switch to English')).toBeVisible();
 }
-
-/** Everything a screen reader is told. */
-const screenText = (page) => app(page).evaluate((host) => [
-  host.innerText,
-  ...[...host.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')),
-].join('\n'));
 
 const json = (entry) => JSON.parse(entry.body.toString());
 
@@ -194,68 +158,6 @@ test('a refused microphone is said and nothing is sent', async ({ context, page,
   await expect(button(page, 'Torna a demanar el micròfon')).toBeVisible();
   expect(api.log.filter((entry) => entry.path.startsWith('/transcription/'))).toHaveLength(0);
 });
-
-async function playMemory(page) {
-  const card = (i) => app(page).getByRole('button', { name: new RegExp(`^Carta ${i}, `) });
-  const name = (i) => card(i).evaluate((e) => (e.getAttribute('aria-label') || e.textContent).replace(/^Carta \d+, /, ''));
-  const places = new Map();
-  await expect(card(30)).toBeVisible();
-  for (let i = 1; i <= 30; i += 2) {
-    for (const n of [i, i + 1]) {
-      await card(n).click();
-      await expect.poll(() => name(n)).not.toBe('tapada');
-      const face = (await name(n)).replace(', parella trobada', '');
-      places.set(face, [...(places.get(face) ?? []), n]);
-    }
-    // A wrong pair turns back by itself.
-    await expect.poll(async () => `${await name(i)}|${await name(i + 1)}`)
-      .toMatch(/^tapada\|tapada$|parella trobada\|.*parella trobada$/);
-  }
-  expect(places.size).toBe(15);
-  for (const [first, second] of places.values()) {
-    if ((await name(first)) !== 'tapada') continue;
-    await card(first).click();
-    await card(second).click();
-    await expect.poll(() => name(second)).toContain('parella trobada');
-  }
-}
-
-const SUDOKU = '694175823357248169812369754135627948946813275728594631269451387581736492473982516';
-
-async function playSudoku(page) {
-  await expect(button(page, 'Comprova')).toBeVisible();
-  // The arrows stop at the first cell; a digit on a given changes nothing.
-  for (let i = 0; i < 81; i++) await page.keyboard.press('ArrowLeft');
-  for (const digit of SUDOKU) {
-    await page.keyboard.press(digit);
-    await page.keyboard.press('ArrowRight');
-  }
-  await button(page, 'Comprova').click();
-}
-
-// Right or wrong, six rows end the game.
-async function playWordle(page) {
-  await button(page, 'Comença').click();
-  await expect(button(page, 'Comença')).toHaveCount(0);
-  const result = button(page, 'Accepta');
-  for (let guess = 0; guess < 6; guess++) {
-    for (const letter of 'PORTA') await page.keyboard.press(`Key${letter}`);
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
-    if (await result.count()) break;
-  }
-}
-
-async function playSorting(page) {
-  await button(page, 'Comença').click();
-  const target = button(page, 'Triangle, vermell, 1 símbol');
-  for (let card = 0; card < 18; card++) await target.click();
-}
-
-async function playStroop(page) {
-  await button(page, 'Comença').click();
-  for (let item = 0; item < 20; item++) await button(page, 'Vermell').click();
-}
 
 const GAMES = [
   { name: 'Memory Animals', path: '/activities/memory-animals', play: playMemory, send: 'Envia els resultats', title: 'Memory Animals' },
