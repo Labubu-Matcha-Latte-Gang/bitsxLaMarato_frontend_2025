@@ -543,6 +543,71 @@ for (const [email, home] of [[PAU, '#/patient'], [AINA, '#/doctor']]) {
   });
 }
 
+// What the tab's storage holds: every key and value.
+const stored = (page) => page.evaluate(() => Object.entries({ ...localStorage }).sort());
+const keys = async (page) => (await stored(page)).map(([key]) => key);
+
+test('an answer that arrives after sign-out leaves nothing in storage', async ({ page, api }) => {
+  await signedIn(page, AINA);
+  await signOut(page);
+  const empty = await keys(page);
+
+  await signedIn(page, AINA);
+  let release;
+  api.holds.push({ method: 'POST', path: /unassign$/, until: new Promise((done) => { release = done; }) });
+  await button(page, 'Desvincula Cesc Simulat').click();
+  await expect.poll(() => api.calls('POST', /unassign$/).length).toBe(1);
+  await signOut(page);
+  release();
+  await page.waitForTimeout(2000);
+  expect(await keys(page)).toEqual(empty);
+});
+
+test('a second tab that changes the account ends the first tab', async ({ context, page, api }) => {
+  await signedIn(page, PAU);
+  const other = await context.newPage();
+  await open(other, '/');
+  await hash(other).toBe('#/patient');
+  await signOut(other);
+  await signedIn(other, NURIA);
+  const theirs = await stored(other);
+  const before = api.log.length;
+
+  await button(page, 'Prem per començar').click();
+  await page.waitForTimeout(2000);
+  await button(page, 'Atura i envia').click();
+  await hash(page).toBe('#/auth');
+  await expect(says(page, EXPIRED)).toBeVisible();
+  expect(api.log.slice(before)).toEqual([]);
+  expect(await stored(other)).toEqual(theirs);
+  await button(other, 'Tanca la sessió').waitFor();
+});
+
+for (const held of [['POST', /^\/user\/login$/], ['GET', /^\/user$/]]) {
+  test(`a demo opened while ${held[0]} ${held[1].source} is on its way leaves no session`, async ({ page, api }) => {
+    let release;
+    api.holds.push({ method: held[0], path: held[1], until: new Promise((done) => { release = done; }) });
+    await signIn(page, AINA);
+    await expect.poll(() => api.calls(...held).length).toBe(1);
+    await expect(button(page, 'Demo doctor')).toBeDisabled();
+    await expect(button(page, 'Demo pacient')).toBeDisabled();
+    // The landing's demo buttons are still there.
+    await button(page, 'NeuroSight').click();
+    // Until the page left behind is gone.
+    await expect(says(page, 'Benvingut de nou!')).toHaveCount(0);
+    await button(page, 'Demo doctor').first().click();
+    await expect(button(page, 'Surt de la demo')).toBeVisible();
+    release();
+    await page.waitForTimeout(2000);
+    await expect(button(page, 'Surt de la demo')).toBeVisible();
+    expect(await keys(page)).not.toContain('flutter.user_data');
+    await button(page, 'Surt de la demo').click();
+    await page.waitForTimeout(1000);
+    await comeBack(page, '/#/doctor');
+    await hash(page).toBe('#/auth');
+  });
+}
+
 // Last: the report's download changed most recently.
 test('the report is downloaded as a PDF', async ({ page, api }) => {
   await signedIn(page, AINA);
