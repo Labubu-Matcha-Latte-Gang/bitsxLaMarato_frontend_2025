@@ -1,6 +1,7 @@
 // Contrast of every text colour on every ground it can stand on, in both themes,
 // computed from the tokens (plan T48). WCAG 2.2: 4.5 for text, 3 for large
 // text and for the edges of controls.
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:bitsxlamarato_frontend_2025/features/screens/activities/games/stroop_page.dart';
@@ -14,6 +15,17 @@ double _ratio(Color a, Color b) {
 }
 
 void main() {
+  // The page's own loader, drawn before the app and its tokens are there.
+  test('light: the loader subtitle is the quiet ink of the theme', () {
+    final colour = RegExp(r'\.light \.loading-sub \{ color: #([0-9A-Fa-f]{6});')
+        .firstMatch(File('web/index.html').readAsStringSync())
+        ?.group(1);
+    expect(colour, isNotNull);
+    final sub = Color(0xFF000000 | int.parse(colour!, radix: 16));
+    expect(sub, NsColors.light.ink2);
+    expect(_ratio(sub, const Color(0xFFF3F6FB)), greaterThanOrEqualTo(4.5));
+  });
+
   const themes = {'dark': NsColors.dark, 'light': NsColors.light};
   for (final MapEntry(key: theme, value: c) in themes.entries) {
     final grounds = {
