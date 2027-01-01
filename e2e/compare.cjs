@@ -49,16 +49,13 @@ function tokenize(text) {
 
 async function extractAppText(page) {
   return page.evaluate(() => {
-    const nodes = Array.from(document.querySelectorAll('flt-semantics-host flt-semantics'));
-    const parts = [];
-    for (const el of nodes) {
-      const label = el.getAttribute('aria-label');
-      if (label) parts.push(label);
-      for (const child of el.childNodes) {
-        if (child.nodeType === 3 && child.textContent.trim()) {
-          parts.push(child.textContent.trim());
-        }
-      }
+    // Names come as labels; plain text lies in elements of its own inside a node.
+    const host = document.querySelector('flt-semantics-host');
+    const parts = Array.from(host.querySelectorAll('[aria-label]'), (el) => el.getAttribute('aria-label'));
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode.textContent.trim();
+      if (text) parts.push(text);
     }
     return parts.join(' ');
   });
