@@ -490,6 +490,10 @@ for (const [email, demo, home] of [
 const LEAK = /https?:|apibits|\/api\/|[\w.]+@[\w.]+|Exception|XMLHttpRequest|TypeError|<html|planted/i;
 const FAILURES = {
   'no network': { abort: true },
+  'a server error in JSON': {
+    status: 500,
+    body: '{"message":"planted Exception at http://intern.example.test/tracia for algu@example.test"}',
+  },
   'a server error page': {
     status: 500,
     body: '<html>planted Exception at http://intern.example.test/tracia for algu@example.test</html>',
@@ -606,6 +610,35 @@ for (const [what, method, path, reach] of SCREENS) {
       expect((await screenText(page)).replace(/^\S+@example\.test$/gm, '')).not.toMatch(LEAK);
     });
   }
+}
+
+for (const [email, home] of [[PAU, '#/patient'], [AINA, '#/doctor']]) {
+  test(`a sign-in without its profile keeps no session (${home})`, async ({ page, api }) => {
+    api.faults.push({ method: 'GET', path: /^\/user$/, times: 1, abort: true });
+    await signIn(page, email);
+    await expect(says(page, /No s/)).toBeVisible();
+    await comeBack(page);
+    await page.waitForTimeout(2000);
+    expect(['', '#/']).toContain(new URL(page.url()).hash);
+    for (const other of ['#/patient', '#/doctor']) {
+      await comeBack(page, `/${other}`);
+      await hash(page).toBe('#/auth');
+    }
+  });
+
+  test(`a page closed during sign-in starts in its own home (${home})`, async ({ context, page, api }) => {
+    // Never released: the page is gone before the answer.
+    api.holds.push({ method: 'GET', path: /^\/user$/, until: new Promise(() => {}) });
+    await signIn(page, email);
+    await expect.poll(() => api.calls('GET', /^\/user$/).length).toBe(1);
+    api.holds.length = 0;
+    // Closed, not left: no handler of the old page runs any more.
+    await page.close();
+    const next = await context.newPage();
+    await open(next, '/');
+    await hash(next).toBe(home);
+    await expect(home === '#/doctor' ? link(next, NAMES[0]) : button(next, 'Prem per començar')).toBeVisible();
+  });
 }
 
 // Last: the report's download changed most recently.
