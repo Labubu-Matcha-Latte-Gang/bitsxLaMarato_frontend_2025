@@ -1098,8 +1098,13 @@ class ApiService {
       }
     }
 
-    // Without an account, asking for the token says there is no session.
-    if (account != null) await sameSession();
+    // Without an account, asking for the token says there is no session. One
+    // that is stored all the same is another tab's: neither used nor ended.
+    if (account != null) {
+      await sameSession();
+    } else if ((await SessionManager.getToken())?.isNotEmpty ?? false) {
+      throw _sessionChanged();
+    }
     var token = await _requireValidAccessToken();
     await sameSession();
     var response = await requestFn(token, client);

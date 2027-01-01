@@ -239,4 +239,15 @@ void main() {
     expect(SessionManager.isDemo, isTrue);
     expect(redirects, 0);
   });
+
+  test('a signed-out tab neither uses nor ends what another tab stored',
+      () async {
+    serve('/never');
+    await store.write('access_token', token('b', 0, 1));
+    final theirs = await store.read('access_token');
+    await expectLater(
+        ApiService.getCurrentUser(), throwsA(isA<ApiException>()));
+    expect(sent, isEmpty);
+    expect(await store.read('access_token'), theirs);
+  });
 }
