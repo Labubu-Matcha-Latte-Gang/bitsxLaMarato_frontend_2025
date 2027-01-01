@@ -1,6 +1,5 @@
 import 'package:bitsxlamarato_frontend_2025/models/activity_models.dart';
 import 'package:bitsxlamarato_frontend_2025/models/patient_models.dart';
-import 'package:bitsxlamarato_frontend_2025/models/question_models.dart';
 import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
 import 'package:bitsxlamarato_frontend_2025/models/user_models.dart';
 import 'package:flutter_test/flutter_test.dart';

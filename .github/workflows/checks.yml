@@ -1,0 +1,90 @@
+name: Frontend - Pull request checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Public repository with a self-hosted runner: every job stays on ubuntu-latest and uses no secrets.
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.1'
+          channel: 'stable'
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --fatal-warnings
+
+      - name: Test
+        run: flutter test
+
+      # The image that goes live, so the same build flags and nginx config are tested.
+      - name: Build and start the production image
+        run: |
+          docker build -f DockerfileProd --build-arg API_URL=https://apibits.kire.ovh -t web .
+          docker run -d -p 4431:80 web
+          curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://localhost:4431/
+
+      - name: Install browser tests
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium-headless-shell
+
+      - name: Browser tests
+        working-directory: e2e
+        run: npx playwright test --project=prod --workers=3
+
+      # The layout checks need the states and the fixed clock of a QA build.
+      - name: Build and start the QA build
+        run: |
+          flutter build web --release --no-tree-shake-icons --no-web-resources-cdn --dart-define=API_URL=https://apibits.kire.ovh --dart-define=QA=true --dart-define=DEMO_NOW=2025-12-22T12:00
+          docker run -d -p 4432:80 -v "$PWD/build/web:/usr/share/nginx/html:ro" -v "$PWD/nginx.conf:/etc/nginx/conf.d/default.conf:ro" -v "$PWD/security-headers.conf:/etc/nginx/security-headers.conf:ro" nginx:alpine
+          curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://localhost:4432/
+
+      - name: Layout and accessibility tests
+        working-directory: e2e
+        run: APP=http://localhost:4432 npx playwright test --project=qa --workers=3
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.1'
+          channel: 'stable'
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release --dart-define=API_URL=https://apibits.kire.ovh
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7

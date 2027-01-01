@@ -3,12 +3,14 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../models/patient_models.dart';
+import '../models/patient_activity.dart';
 import '../models/activity_models.dart';
 import '../models/question_models.dart';
 import '../models/user_models.dart';
 import '../models/transcription_models.dart';
 import '../models/flashcard_models.dart';
 import '../config.dart';
+import 'demo_mode.dart';
 import 'session_manager.dart';
 
 typedef _AuthorizedRequest = Future<http.Response> Function(
@@ -16,9 +18,19 @@ typedef _AuthorizedRequest = Future<http.Response> Function(
   http.Client client,
 );
 
+// An exception's text holds the address, often with an email in it, and a body
+// that is no JSON holds anything: neither is ever part of a message.
+const _offline =
+    'No s’ha pogut connectar. Comprova la connexió i torna-ho a provar.';
+
+// An address, an email or an exception's name in a server's text.
+final _leak = RegExp(
+    r'https?:|www\.|/api/|uri=|\S@\S+\.\w|[a-z](Error|Exception)\b|\bException\b|Traceback');
+
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   late http.Client _client;
+  http.Client? _demoClient;
   String? _baseUrlOverride;
 
   ApiService._internal() {
@@ -29,7 +41,8 @@ class ApiService {
     return _instance;
   }
 
-  static http.Client get _sharedClient => _instance._client;
+  static http.Client get _sharedClient =>
+      _instance._demoClient ?? _instance._client;
   static String get _baseUrl =>
       '${_instance._baseUrlOverride ?? Config.apiUrl}/api/v1';
 
@@ -45,22 +58,29 @@ class ApiService {
     }
   }
 
+  static void setDemoClient(http.Client? client) {
+    _instance._demoClient = client;
+  }
+
   static void reset({bool closeExistingClient = false}) {
     if (closeExistingClient) {
       try {
         _instance._client.close();
       } catch (_) {}
     }
+    _instance._demoClient = null;
     _instance._client = http.Client();
     _instance._baseUrlOverride = null;
   }
 
   static Future<bool> restoreSession() async {
+    if (SessionManager.isDemo) return true;
     final storedToken = await SessionManager.getToken();
     if (storedToken == null || storedToken.isEmpty) {
       return false;
     }
 
+    await SessionManager.adoptAccount();
     try {
       await _refreshAccessToken();
       return true;
@@ -72,6 +92,9 @@ class ApiService {
   static Future<PatientRegistrationResponse> registerPatient(
     PatientRegistrationRequest request,
   ) async {
+    if (DemoMode.isActive || SessionManager.isDemo) {
+      await DemoMode.deactivate();
+    }
     try {
       final requestBody = json.encode(request.toJson());
 
@@ -84,6 +107,7 @@ class ApiService {
       );
 
       if (response.statusCode == 201) {
+        _requireNoDemo();
         final responseData = json.decode(response.body);
         final registration = PatientRegistrationResponse.fromJson(responseData);
         await _persistSession(
@@ -124,33 +148,15 @@ class ApiService {
             errorMessage = 'Error desconegut en registrar el pacient.';
         }
 
-        // Intentar parsear el error del servidor
-        try {
-          final errorData = json.decode(response.body);
-
-          // Para 422, intentar mostrar los errores específicos de validación
-          if (response.statusCode == 422 && errorData.containsKey('errors')) {
-            final errors = errorData['errors'] as Map<String, dynamic>;
-            final errorDetails =
-                errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-            errorMessage = 'Errors de validació:\n$errorDetails';
-          } else if (errorData.containsKey('message')) {
-            errorMessage = errorData['message'];
-          }
-
-          throw ApiException(errorMessage, response.statusCode);
-        } catch (e) {
-          if (e is ApiException) rethrow;
-          throw ApiException(
-              '$errorMessage\nDetalls: ${response.body}', response.statusCode);
-        }
+        throw ApiException(
+            _serverMessage(response, errorMessage), response.statusCode);
       }
     } catch (e) {
       if (e is ApiException) {
         rethrow;
       }
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -187,7 +193,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -242,7 +248,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -253,7 +259,7 @@ class ApiService {
     String timezone = 'Europe/Madrid',
   }) async {
     try {
-      final uri = Uri.parse('$_baseUrl/report/$email').replace(
+      final uri = Uri.parse('$_baseUrl/report/${_segment(email)}').replace(
         queryParameters: {'timezone': timezone},
       );
 
@@ -278,7 +284,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -319,7 +325,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -359,7 +365,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -386,7 +392,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -416,7 +422,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -443,7 +449,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -470,7 +476,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -479,6 +485,9 @@ class ApiService {
   static Future<DoctorRegistrationResponse> registerDoctor(
     DoctorRegistrationRequest request,
   ) async {
+    if (DemoMode.isActive || SessionManager.isDemo) {
+      await DemoMode.deactivate();
+    }
     try {
       final requestBody = json.encode(request.toJson());
 
@@ -491,6 +500,7 @@ class ApiService {
       );
 
       if (response.statusCode == 201) {
+        _requireNoDemo();
         final responseData = json.decode(response.body);
         final registration = DoctorRegistrationResponse.fromJson(responseData);
         await _persistSession(
@@ -530,39 +540,24 @@ class ApiService {
             errorMessage = 'Error desconegut en registrar el metge.';
         }
 
-        // Intentar parsear el error del servidor
-        try {
-          final errorData = json.decode(response.body);
-
-          // Para 422, intentar mostrar los errores específicos de validación
-          if (response.statusCode == 422 && errorData.containsKey('errors')) {
-            final errors = errorData['errors'] as Map<String, dynamic>;
-            final errorDetails =
-                errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-            errorMessage = 'Errors de validació:\n$errorDetails';
-          } else if (errorData.containsKey('message')) {
-            errorMessage = errorData['message'];
-          }
-
-          throw ApiException(errorMessage, response.statusCode);
-        } catch (e) {
-          if (e is ApiException) rethrow;
-          throw ApiException(
-              '$errorMessage\nDetalls: ${response.body}', response.statusCode);
-        }
+        throw ApiException(
+            _serverMessage(response, errorMessage), response.statusCode);
       }
     } catch (e) {
       if (e is ApiException) {
         rethrow;
       }
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
   }
 
   static Future<LoginResponse> loginUser(LoginRequest request) async {
+    if (DemoMode.isActive || SessionManager.isDemo) {
+      await DemoMode.deactivate();
+    }
     try {
       final requestBody = json.encode(request.toJson());
 
@@ -583,18 +578,27 @@ class ApiService {
           final responseData = json.decode(response.body);
 
           final loginResponse = LoginResponse.fromJson(responseData);
+          _requireNoDemo();
           await _persistSession(
             accessToken: loginResponse.accessToken,
             refreshToken: null,
-            userData: loginResponse.toUserData(),
+            // Marked until the profile says whose account this is: a start
+            // must not guess the role (see startUp).
+            userData: {...loginResponse.toUserData(), 'pending_profile': true},
           );
-          await getAndCacheCurrentUser(
-            alreadyRespondedToday: loginResponse.alreadyRespondedToday,
-          );
+          try {
+            _requireNoDemo();
+            await getAndCacheCurrentUser(
+              alreadyRespondedToday: loginResponse.alreadyRespondedToday,
+            );
+          } catch (_) {
+            await SessionManager.dropSignIn(loginResponse.accessToken);
+            rethrow;
+          }
           return loginResponse;
         } catch (e) {
-          throw ApiException(
-              'Error processant la resposta: ${e.toString()}', 200);
+          if (e is ApiException) rethrow;
+          throw ApiException(_offline, 200);
         }
       } else {
         // Manejo de errores específicos
@@ -620,8 +624,9 @@ class ApiService {
                     validationErrors.addAll(messages.cast<String>());
                   }
                 });
-                errorMessage =
-                    'Errors de validació:\n${validationErrors.join('\n')}';
+                errorMessage = _safe(
+                    'Errors de validació:\n${validationErrors.join('\n')}',
+                    'Error de validació: El cos de la sol·licitud no ha superat la validació.');
               } else {
                 errorMessage =
                     'Error de validació: El cos de la sol·licitud no ha superat la validació.';
@@ -635,8 +640,7 @@ class ApiService {
             errorMessage = 'Error inesperat del servidor en iniciar sessió.';
             break;
           default:
-            errorMessage =
-                'Error desconegut (${response.statusCode}): ${response.body}';
+            errorMessage = 'Error inesperat del servidor en iniciar sessió.';
         }
 
         throw ApiException(errorMessage, response.statusCode);
@@ -646,7 +650,7 @@ class ApiService {
         rethrow;
       }
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -673,7 +677,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -714,7 +718,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -744,7 +748,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -770,17 +774,18 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
   }
 
-  static Future<List<UserProfile>> getDoctorPatients() async {
+  static Future<List<DoctorPatient>> getDoctorPatientsWithActivity() async {
     try {
       final response = await _sendAuthorizedRequest(
         (token, client) => client.get(
-          Uri.parse('$_baseUrl/user/doctor/patients/mine'),
+          Uri.parse('$_baseUrl/user/doctor/patients/mine')
+              .replace(queryParameters: const {'include': 'activity'}),
           headers: _jsonHeaders(token),
         ),
       );
@@ -789,7 +794,7 @@ class ApiService {
         final List<dynamic> responseData = json.decode(response.body);
         return responseData
             .whereType<Map<String, dynamic>>()
-            .map((json) => UserProfile.fromJson(json))
+            .map(DoctorPatient.fromJson)
             .toList();
       }
 
@@ -800,17 +805,24 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
   }
 
-  static Future<PatientDataResponse> getPatientData(String email) async {
+  static Future<PatientDataResponse> getPatientData(
+    String email, {
+    bool graphs = true,
+  }) async {
     try {
+      final base = Uri.parse('$_baseUrl/user/${_segment(email)}');
+      final uri = graphs
+          ? base
+          : base.replace(queryParameters: const {'graphs': 'false'});
       final response = await _sendAuthorizedRequest(
         (token, client) => client.get(
-          Uri.parse('$_baseUrl/user/$email'),
+          uri,
           headers: _jsonHeaders(token),
         ),
       );
@@ -827,11 +839,15 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
   }
+
+  // One part of a path, whatever the email holds. An @ may stand as it is.
+  static String _segment(String email) =>
+      Uri.encodeComponent(email).replaceAll('%40', '@');
 
   static Future<TranscriptionResponse> uploadTranscriptionChunk(
     TranscriptionChunkRequest request,
@@ -841,7 +857,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -892,7 +908,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -922,7 +938,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -966,7 +982,7 @@ class ApiService {
       return completeResponse;
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw ApiException('Error uploading recording: ${e.toString()}', 0);
+      throw ApiException(_offline, 0);
     }
   }
 
@@ -1013,7 +1029,7 @@ class ApiService {
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
-        'Error de connexió amb el servidor: ${e.toString()}',
+        _offline,
         0,
       );
     }
@@ -1071,14 +1087,36 @@ class ApiService {
     _AuthorizedRequest requestFn, {
     bool retryOnUnauthorized = true,
   }) async {
+    final client = _sharedClient;
+    final account = SessionManager.account;
+    // Nothing is sent or kept once the session it began in has ended, whether
+    // this tab ended it or another one did.
+    Future<void> sameSession() async {
+      if (!identical(client, _sharedClient) ||
+          !await SessionManager.stillSignedInAs(account)) {
+        throw _sessionChanged();
+      }
+    }
+
+    // Without an account, asking for the token says there is no session. One
+    // that is stored all the same is another tab's: neither used nor ended.
+    if (account != null) {
+      await sameSession();
+    } else if ((await SessionManager.getToken())?.isNotEmpty ?? false) {
+      throw _sessionChanged();
+    }
     var token = await _requireValidAccessToken();
-    var response = await requestFn(token, _sharedClient);
+    await sameSession();
+    var response = await requestFn(token, client);
+    await sameSession();
     if (response.statusCode != 401 || !retryOnUnauthorized) {
       return response;
     }
 
     token = await _refreshAccessToken();
-    response = await requestFn(token, _sharedClient);
+    await sameSession();
+    response = await requestFn(token, client);
+    await sameSession();
     if (response.statusCode == 401) {
       await SessionManager.handleExpiredSession();
       throw ApiException(
@@ -1090,6 +1128,7 @@ class ApiService {
   }
 
   static Future<String> _requireValidAccessToken() async {
+    if (SessionManager.isDemo) return 'demo';
     var token = await SessionManager.getToken();
     if (token == null || token.isEmpty) {
       await SessionManager.handleExpiredSession();
@@ -1105,7 +1144,17 @@ class ApiService {
     return token;
   }
 
+  static ApiException _sessionChanged() =>
+      ApiException('La sessió ha canviat durant la sol·licitud.', 0);
+
+  // A demo opened while a sign-in or a registration was on its way: its answer
+  // belongs to neither, so nothing of it is kept.
+  static void _requireNoDemo() {
+    if (SessionManager.isDemo) throw _sessionChanged();
+  }
+
   static Future<String> _refreshAccessToken({double? hoursValidity}) async {
+    final account = SessionManager.account;
     var refreshToken = await SessionManager.getRefreshToken();
     refreshToken ??= await SessionManager.getToken();
     if (refreshToken == null || refreshToken.isEmpty) {
@@ -1139,6 +1188,10 @@ class ApiService {
         }
 
         final loginResponse = LoginResponse.fromJson(data);
+        // A sign-out made while this was on its way stands.
+        if (!await SessionManager.stillSignedInAs(account)) {
+          throw _sessionChanged();
+        }
         await SessionManager.saveToken(loginResponse.accessToken);
 
         // Merge existing user data with the fresh daily flag
@@ -1146,6 +1199,7 @@ class ApiService {
             await SessionManager.getUserData() ?? <String, dynamic>{};
         final mergedUserData = Map<String, dynamic>.from(existingUserData)
           ..['already_responded_today'] = loginResponse.alreadyRespondedToday;
+        if (account != SessionManager.account) throw _sessionChanged();
         await SessionManager.saveUserData(mergedUserData);
 
         return loginResponse.accessToken;
@@ -1156,10 +1210,14 @@ class ApiService {
         'No s\'ha pogut refrescar la sessió.',
       );
     } catch (e) {
+      // Only the session that asked can expire.
+      if (account != null && !await SessionManager.stillSignedInAs(account)) {
+        throw _sessionChanged();
+      }
       await SessionManager.handleExpiredSession();
       if (e is ApiException) rethrow;
       throw ApiException(
-        'No s\'ha pogut refrescar la sessió: ${e.toString()}',
+        'No s\'ha pogut refrescar la sessió.',
         401,
       );
     }
@@ -1194,26 +1252,31 @@ class ApiService {
         message = fallbackMessage;
     }
 
-    try {
-      if (response.body.isNotEmpty) {
-        final errorData = json.decode(response.body);
-        if (errorData is Map<String, dynamic>) {
-          if (response.statusCode == 422 &&
-              errorData['errors'] is Map<String, dynamic>) {
-            final errors = errorData['errors'] as Map<String, dynamic>;
-            final errorDetails =
-                errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
-            message = 'Errors de validació:\n$errorDetails';
-          } else if (errorData['message'] is String &&
-              (errorData['message'] as String).isNotEmpty) {
-            message = errorData['message'];
-          }
-        }
-      }
-    } catch (_) {}
-
-    return ApiException(message, response.statusCode);
+    return ApiException(
+        _serverMessage(response, message), response.statusCode);
   }
+
+  /// The only way the server's words reach a message. [fallback] stands in for
+  /// a server error, whose text is an exception's, and for a text that [_safe]
+  /// refuses.
+  static String _serverMessage(http.Response response, String fallback) {
+    if (response.statusCode >= 500) return fallback;
+    try {
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final errors = data['errors'];
+      if (response.statusCode == 422 && errors is Map<String, dynamic>) {
+        final details =
+            errors.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+        return _safe('Errors de validació:\n$details', fallback);
+      }
+      return _safe(data['message'] as String, fallback);
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  static String _safe(String text, String fallback) =>
+      text.isEmpty || _leak.hasMatch(text) ? fallback : text;
 }
 
 class ApiException implements Exception {

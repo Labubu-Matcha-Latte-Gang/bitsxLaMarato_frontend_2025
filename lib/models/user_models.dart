@@ -1,3 +1,4 @@
+import 'patient_activity.dart';
 import 'question_models.dart';
 
 class UserRoleData {
@@ -272,18 +273,21 @@ class PatientDataResponse {
   final List<ScoreSummary> scores;
   final List<QuestionAnswerWithAnalysis> questions;
   final List<GraphFile> graphFiles;
+  final List<PatientSession> sessions;
 
   PatientDataResponse({
     required this.patient,
     required this.scores,
     required this.questions,
     required this.graphFiles,
+    this.sessions = const [],
   });
 
   factory PatientDataResponse.fromJson(Map<String, dynamic> json) {
     final scoresJson = (json['scores'] as List?) ?? [];
     final questionsJson = (json['questions'] as List?) ?? [];
     final graphJson = (json['graph_files'] as List?) ?? [];
+    final sessionsJson = (json['sessions'] as List?) ?? [];
 
     return PatientDataResponse(
       patient: UserProfile.fromJson(
@@ -300,6 +304,10 @@ class PatientDataResponse {
       graphFiles: graphJson
           .whereType<Map<String, dynamic>>()
           .map(GraphFile.fromJson)
+          .toList(),
+      sessions: sessionsJson
+          .whereType<Map<String, dynamic>>()
+          .map(PatientSession.fromJson)
           .toList(),
     );
   }
