@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_panel.dart';
 import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
@@ -6,6 +8,9 @@ import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
+
+import '../utils/test_secure_storage.dart';
 
 class _Web implements WebAudioRecorderClient {
   Future<void> Function(Uint8List bytes)? onChunk;
@@ -74,7 +79,15 @@ Future<void> _recordAndStop(
   await tester.pumpAndSettle();
 }
 
+String _token(String sub) =>
+    'x.${base64Url.encode(utf8.encode('{"sub":"$sub"}'))}.x';
+
 void main() {
+  setUp(() async {
+    SessionManager.configure(secureStore: InMemorySecureStore());
+    await SessionManager.saveToken(_token('a'));
+  });
+
   testWidgets('a lost part is told beside the saved answer', (tester) async {
     await _recordAndStop(tester, _Web(), _Api(), [false, true]);
     expect(find.text('Resposta enregistrada!'), findsOneWidget);

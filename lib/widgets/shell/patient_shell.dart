@@ -14,6 +14,25 @@ import 'demo_strip.dart';
 import 'nav_items.dart';
 import 'theme_button.dart';
 
+/// Lets the page inside a shell ask before the shell takes the patient away.
+class LeaveGuard {
+  Future<bool> Function()? ask;
+
+  Future<bool> mayLeave() async => await ask?.call() ?? true;
+
+  static LeaveGuard? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_LeaveGuardScope>()?.guard;
+}
+
+class _LeaveGuardScope extends InheritedWidget {
+  const _LeaveGuardScope({required this.guard, required super.child});
+
+  final LeaveGuard guard;
+
+  @override
+  bool updateShouldNotify(_LeaveGuardScope oldWidget) => false;
+}
+
 /// Shared patient frame: optional demo strip, responsive sidebar (>=840 px) or
 /// bottom bar (<840 px), floating theme button and 18 px base content size
 /// (D223-237, D416-431, D628-632, D657, D667).
@@ -74,6 +93,7 @@ class PatientShell extends StatefulWidget {
     BuildContext context, {
     required String currentRoute,
     required void Function(String route) onNavigate,
+    VoidCallback? onSignOut,
   }) {
     final c = NsColors.of(context);
     return showNsDialog<void>(
@@ -103,7 +123,7 @@ class PatientShell extends StatefulWidget {
                 dividerColor: null,
                 onPressed: () {
                   Navigator.of(dialogContext).pop();
-                  showSignOutDialog(context);
+                  onSignOut != null ? onSignOut() : showSignOutDialog(context);
                 },
               ),
             ],
@@ -128,12 +148,19 @@ class PatientShell extends StatefulWidget {
 class _PatientShellState extends State<PatientShell> {
   // The page keeps its state when the width moves it between the two frames.
   final _content = GlobalKey();
+  final _guard = LeaveGuard();
 
   String get currentRoute => widget.currentRoute;
 
-  void _go(BuildContext context, String route) {
+  Future<void> _go(BuildContext context, String route) async {
     if (route == currentRoute) return;
+    if (!await _guard.mayLeave() || !context.mounted) return;
     Navigator.of(context).pushReplacementNamed(route);
+  }
+
+  Future<void> _signOut(BuildContext context) async {
+    if (!await _guard.mayLeave() || !context.mounted) return;
+    await showSignOutDialog(context);
   }
 
   static const showSignOutDialog = PatientShell.showSignOutDialog;
@@ -154,7 +181,7 @@ class _PatientShellState extends State<PatientShell> {
             size: 18,
             child: DefaultTextStyle(
               style: nsText(18, 400, height: 1.5).copyWith(color: c.ink),
-              child: widget.child,
+              child: _LeaveGuardScope(guard: _guard, child: widget.child),
             ),
           ),
         ),
@@ -181,7 +208,7 @@ class _PatientShellState extends State<PatientShell> {
                         _PatientSidebar(
                           currentRoute: currentRoute,
                           onNavigate: (r) => _go(context, r),
-                          onSignOut: () => showSignOutDialog(context),
+                          onSignOut: () => _signOut(context),
                         ),
                         Expanded(child: content),
                       ],
@@ -197,6 +224,7 @@ class _PatientShellState extends State<PatientShell> {
                             context,
                             currentRoute: currentRoute,
                             onNavigate: (r) => _go(context, r),
+                            onSignOut: () => _signOut(context),
                           ),
                         ),
                       ],

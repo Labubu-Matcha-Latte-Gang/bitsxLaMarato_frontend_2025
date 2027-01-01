@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
 import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
@@ -6,6 +7,9 @@ import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
+
+import '../utils/test_secure_storage.dart';
 
 class _FakeWebRecorder implements WebAudioRecorderClient {
   bool granted = true;
@@ -143,6 +147,9 @@ Uint8List _oggBytes([int length = 32]) {
   return b;
 }
 
+String _token(String sub) =>
+    'x.${base64Url.encode(utf8.encode('{"sub":"$sub"}'))}.x';
+
 void main() {
   late _FakeWebRecorder webRecorder;
   late _FakeWebApiClient api;
@@ -166,7 +173,9 @@ void main() {
     );
   }
 
-  setUp(() {
+  setUp(() async {
+    SessionManager.configure(secureStore: InMemorySecureStore());
+    await SessionManager.saveToken(_token('a'));
     webRecorder = _FakeWebRecorder();
     api = _FakeWebApiClient();
   });

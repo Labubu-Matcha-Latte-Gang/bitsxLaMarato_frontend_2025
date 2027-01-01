@@ -69,6 +69,13 @@ Future<void> _openRecording(WidgetTester tester) async {
   expect(_controllers.single.state, RecorderState.recording);
 }
 
+// The voice line never settles, so the transitions are pumped through.
+Future<void> _frames(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+}
+
 Route<void> _route(RouteSettings settings) => MaterialPageRoute<void>(
       settings: settings,
       builder: (_) => settings.name != '/patient'
@@ -112,5 +119,33 @@ void main() {
       expect(_controllers.single.state, RecorderState.recording);
       expect(_web.disposals, 0);
     }
+  });
+
+  testWidgets('the navigation asks before it drops a recording',
+      (tester) async {
+    await _openRecording(tester);
+    await tester.tap(find.text('Activitats'));
+    await _frames(tester);
+    expect(find.text('Vols sortir?'), findsOneWidget);
+    await tester.tap(find.text('Cancel·la'));
+    await _frames(tester);
+    expect(_controllers.single.state, RecorderState.recording);
+
+    await tester.tap(find.text('Activitats'));
+    await _frames(tester);
+    await tester.tap(find.text('Surt'));
+    await _frames(tester);
+    expect(find.text('elsewhere'), findsOneWidget);
+    expect(_web.disposals, 1);
+  });
+
+  testWidgets('back asks before it drops a recording', (tester) async {
+    await _openRecording(tester);
+    await tester.binding.handlePopRoute();
+    await _frames(tester);
+    expect(find.text('Vols sortir?'), findsOneWidget);
+    await tester.tap(find.text('Cancel·la'));
+    await _frames(tester);
+    expect(_controllers.single.state, RecorderState.recording);
   });
 }

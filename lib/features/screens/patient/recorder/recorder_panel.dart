@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../../../../models/question_models.dart';
 import '../../../../qa/qa.dart';
@@ -10,6 +11,8 @@ import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/icons.dart';
+import '../../../../widgets/ns_dialog.dart';
+import '../../../../widgets/shell/patient_shell.dart';
 import '../../../../widgets/skeleton.dart';
 import '../../../../widgets/state_box.dart';
 import '../../../../widgets/transcript.dart';
@@ -64,6 +67,43 @@ class _QuestionRecorderPageState extends State<QuestionRecorderPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (kQa) _qa = qaState(ModalRoute.of(context)?.settings);
+    LeaveGuard.maybeOf(context)?.ask = _mayLeave;
+  }
+
+  bool get _isRecording => _controller?.state == RecorderState.recording;
+
+  // Leaving drops what is being recorded, so it is asked about first.
+  Future<bool> _mayLeave() async {
+    if (!mounted || !_isRecording) return true;
+    final leave = await showNsDialog<bool>(
+      context,
+      width: 440,
+      builder: (dialogContext) => NsDialog(
+        title: 'Vols sortir?',
+        children: const [Text('La gravació que estàs fent es perdrà.')],
+        actions: [
+          NsButton(
+            'Cancel·la',
+            kind: NsButtonKind.line,
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          NsButton(
+            'Surt',
+            kind: NsButtonKind.fill,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    return leave ?? false;
+  }
+
+  Future<void> _onBack(bool didPop, Object? _) async {
+    if (didPop || !await _mayLeave() || !mounted) return;
+    final navigator = Navigator.of(context);
+    // With no page below, back leaves the app.
+    navigator.canPop() ? navigator.pop() : await SystemNavigator.pop();
   }
 
   VoiceRecorder _createController(Question question) {
@@ -134,7 +174,7 @@ class _QuestionRecorderPageState extends State<QuestionRecorderPage> {
         void openActivities() =>
             Navigator.of(context).pushReplacementNamed('/activities');
 
-        return RecorderPanel(
+        final panel = RecorderPanel(
           heading: diary ? 'Diari personal' : _greeting(profile),
           questionText: _question?.text ?? '',
           controller: _controller,
@@ -151,6 +191,15 @@ class _QuestionRecorderPageState extends State<QuestionRecorderPage> {
           isDemo: _isDemo,
           isHome: !diary,
           frozenVoiceSeconds: kQa && _qa == 'rec' ? 14 : null,
+        );
+        return ListenableBuilder(
+          listenable: _controller ?? const AlwaysStoppedAnimation(0),
+          child: panel,
+          builder: (context, panel) => PopScope(
+            canPop: !_isRecording,
+            onPopInvokedWithResult: _onBack,
+            child: panel!,
+          ),
         );
       },
     );

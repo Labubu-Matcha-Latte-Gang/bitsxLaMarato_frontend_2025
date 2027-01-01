@@ -3,6 +3,7 @@ import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/de
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/recorder_controller.dart';
 import 'package:bitsxlamarato_frontend_2025/models/question_models.dart';
 import 'package:bitsxlamarato_frontend_2025/models/transcription_models.dart';
+import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/buttons.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/shell/patient_shell.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:record/record.dart';
 
 import '../helpers/sizes.dart';
+import '../utils/test_secure_storage.dart';
 
 Future<Question> _question() async => Question(
       id: 'diary-test',
@@ -86,6 +88,12 @@ class _Client implements TranscriptionClient {
 }
 
 void main() {
+  // Nothing is sent for someone who is not signed in.
+  setUp(() async {
+    SessionManager.configure(secureStore: InMemorySecureStore());
+    await SessionManager.saveToken('a');
+  });
+
   testWidgets('diary uses one native session through two middle pieces and the tail',
       (tester) async {
     final store = _AudioFileStore();

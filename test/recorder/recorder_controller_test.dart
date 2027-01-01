@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bitsxlamarato_frontend_2025/features/screens/patient/recorder/demo_recorder.dart';
@@ -8,7 +9,10 @@ import 'package:bitsxlamarato_frontend_2025/services/api_service.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:record/record.dart';
+
+import '../utils/test_secure_storage.dart';
 
 class _MemoryAudioFileStore implements AudioFileStore {
   final Map<String, Uint8List> files = {};
@@ -155,6 +159,9 @@ class _FakeApiClient implements TranscriptionClient {
   }
 }
 
+String _token(String sub) =>
+    'x.${base64Url.encode(utf8.encode('{"sub":"$sub"}'))}.x';
+
 void main() {
   late Directory tempDir;
   late _MemoryAudioFileStore fileStore;
@@ -181,7 +188,9 @@ void main() {
     );
   }
 
-  setUp(() {
+  setUp(() async {
+    SessionManager.configure(secureStore: InMemorySecureStore());
+    await SessionManager.saveToken(_token('a'));
     tempDir = Directory.systemTemp.createTempSync('neurosight_rec_test_');
     fileStore = _MemoryAudioFileStore();
     recorder = _FakeNativeRecorder(fileStore: fileStore, tempDir: tempDir);
@@ -848,6 +857,76 @@ void main() {
       c.dispose();
     });
   });
+
+  test('leaving after stop still sends the pieces and completes', () {
+    fakeAsync((async) {
+      for (final web in [false, true]) {
+        api = _FakeApiClient();
+        final dummy = _DummyWebRecorder();
+        final c = web
+            ? RecorderController(
+                questionId: 'q',
+                isWeb: true,
+                webRecorderFactory: (_) => dummy,
+                apiClient: api,
+              )
+            : makeController(oneSession: true);
+        c.start();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 10));
+        if (web) {
+          dummy.onChunk!(Uint8List(2000));
+          async.flushMicrotasks();
+        }
+
+        api.uploadGate = Completer<void>();
+        if (web) dummy.onChunk!(Uint8List(2000));
+        c.stop();
+        async.flushMicrotasks();
+        c.dispose(); // the patient goes elsewhere
+        api.uploadGate!.complete();
+        api.uploadGate = null;
+        async.flushMicrotasks();
+
+        expect(api.completions, hasLength(1), reason: 'web: $web');
+        if (!web) expect(recorder.disposeCalls, 1);
+      }
+    });
+  });
+
+  test('nothing more is sent after sign-out, another account or the demo', () {
+    fakeAsync((async) {
+     for (final (left, change) in <(bool, void Function())>[
+       (true, () => SessionManager.saveToken(_token('b'))),
+       (false, () => SessionManager.logout()),
+       (true, () => SessionManager.enterDemo({'user_type': 'patient'})),
+     ]) {
+      SessionManager.saveToken(_token('a'));
+      async.flushMicrotasks();
+      api = _FakeApiClient();
+      final c = makeController(oneSession: true);
+      c.start();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5));
+      api.uploadGate = Completer<void>();
+      async.elapse(const Duration(seconds: 5)); // S/1 in flight
+      c.stop();
+      async.flushMicrotasks();
+      if (left) c.dispose();
+      change();
+      async.flushMicrotasks();
+      api.uploadGate!.complete();
+      api.uploadGate = null;
+      async.flushMicrotasks();
+
+      expect(api.attemptedUploads, hasLength(2));
+      expect(api.completions, isEmpty);
+      if (!left) c.dispose();
+      SessionManager.leaveDemo();
+      async.flushMicrotasks();
+     }
+    });
+  });
 }
 
 class _DummyWebRecorder implements WebAudioRecorderClient {
@@ -857,8 +936,11 @@ class _DummyWebRecorder implements WebAudioRecorderClient {
   @override
   Future<bool> ensurePermission() async => true;
 
+  Future<void> Function(Uint8List bytes)? onChunk;
+
   @override
-  Future<void> start(Future<void> Function(Uint8List bytes) onChunk) async {}
+  Future<void> start(Future<void> Function(Uint8List bytes) onChunk) async =>
+      this.onChunk = onChunk;
 
   @override
   Future<void> stop() async {}

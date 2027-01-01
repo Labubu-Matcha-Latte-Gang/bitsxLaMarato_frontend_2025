@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../models/transcription_models.dart';
 import '../../../../services/api_service.dart';
+import '../../../../services/session_manager.dart';
 import '../../micro/web_audio_recorder.dart';
 
 /// Lifecycle states shared by real and demo voice recorders.
@@ -171,6 +172,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   static String _defaultSessionId() => const Uuid().v4();
 
+
   final String questionId;
 
   /// False keeps daily `mic.dart` middle-chunk re-keying; true uses one session.
@@ -207,6 +209,11 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   final List<Future<void>> _pendingChunkUploads = [];
 
   bool _disposed = false;
+  // Stop was pressed: what is left is sent even if the page has gone.
+  bool _finishing = false;
+  bool get _dropped => _disposed && !_finishing;
+  // Whose recording this is: nothing of it may be sent as anyone else.
+  String? _account;
   bool _hasMicPermission = false;
   bool _isUploading = false;
   bool _hasUploadError = false;
@@ -332,6 +339,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _activeUploads = 0;
     _currentSessionId = _createSessionId();
     _answerId = _currentSessionId;
+    _account = SessionManager.account;
     _arrived = 0;
     _partLost = false;
     _nextChunkIndex = 0;
@@ -355,7 +363,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
       try {
         await _webRecorder!.start((Uint8List bytes) async {
-          if (_disposed || _currentSessionId == null) return;
+          if (_dropped || _currentSessionId == null) return;
 
           final future = _sendWebChunk(bytes);
           _pendingChunkUploads.add(future);
@@ -450,7 +458,19 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     unawaited(_finish());
   }
 
-  Future<void> _finish() async {
+  Future<void> _sendThrough(Future<void> Function() send) async {
+    _finishing = true;
+    try {
+      await send();
+    } finally {
+      _finishing = false;
+      if (_disposed) _release();
+    }
+  }
+
+  Future<void> _finish() => _sendThrough(_stopAndSend);
+
+  Future<void> _stopAndSend() async {
     _timer?.cancel();
     _timer = null;
     _chunkTimer?.cancel();
@@ -468,7 +488,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         _partLost = true;
       }
 
-      if (_disposed) return;
+      if (_dropped) return;
 
       try {
         if (_pendingChunkUploads.isNotEmpty) {
@@ -476,11 +496,11 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       } catch (_) {}
 
-      while (!_disposed && _mp4ChunkBuffer.isNotEmpty) {
+      while (!_dropped && _mp4ChunkBuffer.isNotEmpty) {
         await _flushMp4Buffer();
       }
 
-      if (_disposed) return;
+      if (_dropped) return;
 
       try {
         if (_pendingChunkUploads.isNotEmpty) {
@@ -496,7 +516,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       } catch (_) {}
 
-      if (_disposed) return;
+      if (_dropped) return;
 
       try {
         final future = _sendCurrentMobileChunk(restart: false);
@@ -507,7 +527,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         // Errors are recorded inside _sendCurrentMobileChunk.
       }
 
-      if (_disposed) return;
+      if (_dropped) return;
 
       try {
         if (_pendingChunkUploads.isNotEmpty) {
@@ -516,7 +536,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       } catch (_) {}
     }
 
-    if (_disposed) return;
+    if (_dropped) return;
 
     await _completeTranscription();
   }
@@ -524,6 +544,10 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   @override
   Future<void> retry() async {
     if (_disposed || _state != RecorderState.failed) return;
+    await _sendThrough(_resend);
+  }
+
+  Future<void> _resend() async {
 
     final sessionId = _retrySessionId;
     if (sessionId == null) {
@@ -578,27 +602,31 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         return;
       }
 
+      if (!await SessionManager.stillSignedInAs(_account)) {
+        _state = RecorderState.failed;
+        return;
+      }
       final response = await _apiClient.completeSession(
         TranscriptionCompleteRequest(
           sessionId: sessionId,
           questionId: questionId,
         ),
       );
-      if (_disposed) return;
+      if (_dropped) return;
 
       _transcript = response.transcription ?? response.partialText ?? '';
       _state = RecorderState.done;
       _message = 'Resposta enregistrada amb èxit.';
       _retrySessionId = null;
     } catch (_) {
-      if (_disposed) return;
+      if (_dropped) return;
       _hasUploadError = true;
       _state = RecorderState.failed;
       _message ??=
           "No s'ha pogut completar la transcripció, però pots continuar.";
     } finally {
       _isUploading = false;
-      if (!_disposed) {
+      if (!_dropped) {
         _notify();
       }
     }
@@ -621,7 +649,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   }
 
   Future<void> _sendCurrentMobileChunkSimple() async {
-    if (_disposed || _currentSessionId == null || _isUploading) return;
+    if (_dropped || _currentSessionId == null || _isUploading) return;
 
     _isUploading = true;
     _notify();
@@ -630,7 +658,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     try {
       final path = await _recorder.stop();
       _isNativeRecording = false;
-      if (_disposed) return;
+      if (_dropped) return;
 
       final filePath = path ?? _currentChunkPath;
       _currentChunkPath = null;
@@ -657,7 +685,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
             await _upload(chunkRequest);
             attemptedRequest = null;
-            if (_disposed) return;
+            if (_dropped) return;
 
             try {
               await _fileStore.delete(filePath);
@@ -666,13 +694,13 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       }
 
-      if (!_disposed &&
+      if (!_dropped &&
           _state == RecorderState.recording &&
           _currentSessionId != null) {
         await _startNewMobileRecording();
       }
     } catch (_) {
-      if (_disposed) return;
+      if (_dropped) return;
       _hasUploadError = true;
       _message = "Error en enviar l'àudio. Torna-ho a provar.";
       if (attemptedRequest != null) {
@@ -685,7 +713,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         } catch (_) {}
       }
     } finally {
-      if (!_disposed) {
+      if (!_dropped) {
         _isUploading = false;
         _notify();
       }
@@ -694,7 +722,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   Future<void> _sendCurrentMobileChunk({bool restart = false}) async {
     assert(!restart, 'The restart: true branch has no caller and is omitted.');
-    if (_disposed || _currentSessionId == null) return;
+    if (_dropped || _currentSessionId == null) return;
     try {
       if (!_isNativeRecording && _currentChunkPath == null) {
         await _sendSidePiece();
@@ -703,7 +731,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
       final path = _isNativeRecording ? await _recorder.stop() : null;
       _isNativeRecording = false;
-      if (_disposed) return;
+      if (_dropped) return;
 
       final filePath = path ?? _currentChunkPath;
       _currentChunkPath = null;
@@ -718,7 +746,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
             await _sendAudioInChunks(bytes, filePath);
           } finally {
             _isUploading = false;
-            if (!_disposed) _notify();
+            if (!_dropped) _notify();
           }
         } else {
           try {
@@ -728,7 +756,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         }
       }
     } catch (_) {
-      if (_disposed) return;
+      if (_dropped) return;
       _hasUploadError = true;
       _message = "Error en enviar l'àudio. Torna-ho a provar.";
     }
@@ -744,6 +772,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   /// Sends one piece. A refusal that sending again cannot change is not an
   /// error to retry: the answer goes on without that piece.
   Future<void> _upload(TranscriptionChunkRequest request) async {
+    if (!await SessionManager.stillSignedInAs(_account)) return;
     try {
       await _apiClient.uploadChunk(request);
     } on ApiException catch (e) {
@@ -812,7 +841,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
   Future<void> _completeTranscription() async {
     final sessionId = _currentSessionId;
-    if (_disposed || sessionId == null) return;
+    if (_dropped || sessionId == null) return;
 
     var success = false;
     try {
@@ -833,18 +862,19 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         return;
       }
 
+      if (!await SessionManager.stillSignedInAs(_account)) return;
       final response = await _apiClient.completeSession(
         TranscriptionCompleteRequest(
           sessionId: sessionId,
           questionId: questionId,
         ),
       );
-      if (_disposed) return;
+      if (_dropped) return;
 
       _transcript = response.transcription ?? response.partialText ?? '';
       success = true;
     } catch (_) {
-      if (_disposed) return;
+      if (_dropped) return;
       _hasUploadError = true;
       _retrySessionId = sessionId;
       _message =
@@ -858,7 +888,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       _mp4ChunkBuffer.clear();
       _mp4Format = null;
       _mp4ContentType = null;
-      if (!_disposed) {
+      if (!_dropped) {
         if (success && !_hasUploadError) {
           _state = RecorderState.done;
           _message = 'Resposta enregistrada amb èxit.';
@@ -872,7 +902,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   }
 
   Future<void> _sendWebChunk(Uint8List bytes) async {
-    if (_disposed || _currentSessionId == null) return;
+    if (_dropped || _currentSessionId == null) return;
 
     try {
       var detectedFormat = 'wav';
@@ -928,7 +958,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         await _sendChunkDirect(bytes, detectedFormat, contentType);
       }
     } catch (_) {
-      if (_disposed) return;
+      if (_dropped) return;
       _hasUploadError = true;
       _message = "Error en enviar l'àudio. Torna-ho a provar.";
       _notify();
@@ -955,7 +985,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       await _flushMp4Buffer(format, contentType);
     } else {
       _mp4BufferFlushTimer = Timer(_mp4BufferFlushInterval, () {
-        if (_disposed || _currentSessionId == null) return;
+        if (_dropped || _currentSessionId == null) return;
         final size =
             _mp4ChunkBuffer.fold<int>(0, (sum, chunk) => sum + chunk.length);
         final canFlush = _mp4ChunkBuffer.length >= 2 ||
@@ -965,7 +995,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
           _triggerScheduledMp4Flush(format, contentType);
         } else {
           _mp4BufferFlushTimer = Timer(_mp4BufferFlushInterval, () {
-            if (_disposed || _currentSessionId == null) return;
+            if (_dropped || _currentSessionId == null) return;
             final size2 = _mp4ChunkBuffer.fold<int>(
                 0, (sum, chunk) => sum + chunk.length);
             final canFlush2 = _mp4ChunkBuffer.length >= 2 ||
@@ -985,7 +1015,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   }
 
   void _triggerScheduledMp4Flush(String format, String contentType) {
-    if (_disposed || _currentSessionId == null) return;
+    if (_dropped || _currentSessionId == null) return;
     final future = _flushMp4Buffer(format, contentType);
     _pendingChunkUploads.add(future);
     unawaited(future.whenComplete(() => _pendingChunkUploads.remove(future)));
@@ -994,7 +1024,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   Future<void> _flushMp4Buffer([String? format, String? contentType]) async {
     final resolvedFormat = format ?? _mp4Format;
     final resolvedContentType = contentType ?? _mp4ContentType;
-    if (_disposed ||
+    if (_dropped ||
         _mp4ChunkBuffer.isEmpty ||
         _currentSessionId == null ||
         resolvedFormat == null ||
@@ -1028,7 +1058,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         resolvedContentType,
       );
     } catch (_) {
-      if (_disposed) return;
+      if (_dropped) return;
       _hasUploadError = true;
       _message = "Error en enviar l'àudio MP4. Torna-ho a provar.";
     }
@@ -1039,7 +1069,7 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     String format,
     String contentType,
   ) async {
-    if (_disposed || _currentSessionId == null) return;
+    if (_dropped || _currentSessionId == null) return;
 
     _activeUploads++;
     _isUploading = true;
@@ -1060,15 +1090,15 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
 
     try {
       await _upload(chunkRequest);
-      if (_disposed) return;
+      if (_dropped) return;
     } catch (_) {
-      if (!_disposed) {
+      if (!_dropped) {
         _failedChunks.add(chunkRequest);
       }
       rethrow;
     } finally {
       _activeUploads = (_activeUploads - 1).clamp(0, 1 << 30);
-      if (!_disposed) {
+      if (!_dropped) {
         _isUploading = _activeUploads > 0;
         _notify();
       }
@@ -1084,6 +1114,11 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
   @override
   void dispose() {
     _disposed = true;
+    if (!_finishing) _release();
+    super.dispose();
+  }
+
+  void _release() {
     _timer?.cancel();
     _timer = null;
     _chunkTimer?.cancel();
@@ -1103,6 +1138,5 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
         _webRecorder?.dispose();
       } catch (_) {}
     }
-    super.dispose();
   }
 }
