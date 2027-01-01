@@ -11,6 +11,7 @@ import '../../../../qa/qa.dart';
 import '../../../../theme/motion.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/announce.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/icons.dart';
 import '../../../../widgets/toast.dart';
@@ -142,11 +143,13 @@ class _WordlePageState extends State<WordlePage> {
   void _type(String letter) {
     if (_over || _current.length == _letters) return;
     setState(() => _current += letter);
+    nsAnnounce(letter);
   }
 
   void _erase() {
     if (_over || _current.isEmpty) return;
     setState(() => _current = _current.substring(0, _current.length - 1));
+    nsAnnounce('Lletra esborrada');
   }
 
   void _submit() {

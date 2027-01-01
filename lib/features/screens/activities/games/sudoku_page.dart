@@ -9,6 +9,7 @@ import '../../../../domain/scoring.dart';
 import '../../../../qa/qa.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
+import '../../../../widgets/announce.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/focus_ring.dart';
 import '../../../../widgets/icons.dart';
@@ -102,8 +103,11 @@ class _SudokuPageState extends State<SudokuPage> {
 
   // 0 erases.
   void _enter(int number) {
-    if (_won || _selected < 0 || _givens[_selected] != 0) return;
+    if (_won || _selected < 0) return;
+    if (_givens[_selected] != 0) return nsAnnounce('Aquesta casella és fixa');
     setState(() => _board[_selected] = number);
+    nsAnnounce('${number == 0 ? 'Buida' : number}, '
+        'fila ${_selected ~/ 9 + 1}, columna ${_selected % 9 + 1}');
   }
 
   void _check() {

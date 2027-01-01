@@ -193,12 +193,15 @@ void main() {
     await tester.tap(_key('A'));
     await tester.pump();
     expect(_row(tester, 1), 'PA');
+    expect([for (final a in tester.takeAnnouncements()) a.message], ['P', 'A']);
     await tester.tap(find.text('Envia'));
     await tester.pump();
     expect(find.text('Escriu una paraula de 5 lletres.'), findsOneWidget);
     await tester.tap(find.text('Esborra'));
     await tester.pump();
     expect(_row(tester, 1), 'P');
+    expect([for (final a in tester.takeAnnouncements()) a.message],
+        ['Lletra esborrada']);
     await _toastsOff(tester);
 
     // A real keyboard does the same; a sixth letter is dropped.

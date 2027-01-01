@@ -161,18 +161,26 @@ void main() {
     await _show(tester);
     // The first empty cell is selected.
     expect(_selected(tester, 2), isTrue);
+    List<String> said() =>
+        [for (final a in tester.takeAnnouncements()) a.message];
     await _key(tester, LogicalKeyboardKey.digit5);
     expect(_label(tester, 2), 'Fila 1, columna 3, 5');
+    expect(said(), ['5, fila 1, columna 3']);
     await _key(tester, LogicalKeyboardKey.backspace);
     expect(_label(tester, 2), 'Fila 1, columna 3, buida');
+    expect(said(), ['Buida, fila 1, columna 3']);
     await _key(tester, LogicalKeyboardKey.numpad4);
     await _key(tester, LogicalKeyboardKey.delete);
     expect(_label(tester, 2), 'Fila 1, columna 3, buida');
 
     await _key(tester, LogicalKeyboardKey.arrowLeft);
     expect(_selected(tester, 1), isTrue);
+    said();
+    await _key(tester, LogicalKeyboardKey.digit1);
     await _key(tester, LogicalKeyboardKey.digit1);
     expect(_label(tester, 1), 'Fila 1, columna 2, 9, fixa');
+    // Said both times.
+    expect(said(), ['Aquesta casella és fixa', 'Aquesta casella és fixa']);
     await _key(tester, LogicalKeyboardKey.arrowUp);
     expect(_selected(tester, 0), isTrue, reason: 'clamped');
     await _key(tester, LogicalKeyboardKey.arrowDown);
