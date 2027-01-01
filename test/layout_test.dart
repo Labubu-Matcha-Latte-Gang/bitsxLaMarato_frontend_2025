@@ -68,6 +68,19 @@ void main() {
     }
   }
 
+  // WCAG 1.4.10: 320 px wide, without a sideways scroll of the page.
+  for (final path in routePaths) {
+    testWidgets('$path at 320 px does not overflow', (tester) async {
+      setWindow(tester, const Size(320, 640));
+      await useSession(path);
+      await openApp(tester, '$path${queries[path] ?? ''}');
+      await arrive(tester);
+      await steps(tester, 30);
+      expect(tester.takeException(), isNull);
+      await closeApp(tester);
+    });
+  }
+
   // The design's link is 44 px high; in a short window the wordmark was 37.
   for (final path in ['/', '/auth', '/patient', '/doctor']) {
     testWidgets('$path: the wordmark is 44 px to press', (tester) async {
