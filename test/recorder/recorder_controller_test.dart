@@ -16,12 +16,19 @@ import '../utils/test_secure_storage.dart';
 
 class _MemoryAudioFileStore implements AudioFileStore {
   final Map<String, Uint8List> files = {};
+  bool failNextRead = false;
 
   @override
   Future<bool> exists(String path) async => files.containsKey(path);
 
   @override
-  Future<List<int>> readBytes(String path) async => files[path]!;
+  Future<List<int>> readBytes(String path) async {
+    if (failNextRead) {
+      failNextRead = false;
+      throw StateError('unreadable file');
+    }
+    return files[path]!;
+  }
 
   @override
   Future<void> delete(String path) async {
@@ -764,6 +771,28 @@ void main() {
       expect(recorder.recording, isFalse);
       expect(c.state, RecorderState.done);
       c.dispose();
+    });
+  });
+
+  test('a piece whose file cannot be read is told as a missing part', () {
+    fakeAsync((async) {
+      for (final last in [false, true]) {
+        api = _FakeApiClient();
+        final c = makeController();
+        c.start();
+        async.flushMicrotasks();
+        fileStore.failNextRead = !last;
+        async.elapse(const Duration(seconds: 10)); // a middle piece is lost
+        fileStore.failNextRead = last;
+        c.stop();
+        async.flushMicrotasks();
+
+        expect(c.state, RecorderState.done, reason: 'last: $last');
+        expect(c.partLost, isTrue, reason: 'last: $last');
+        expect(api.uploads, hasLength(2));
+        expect(api.completions, hasLength(1));
+        c.dispose();
+      }
     });
   });
 

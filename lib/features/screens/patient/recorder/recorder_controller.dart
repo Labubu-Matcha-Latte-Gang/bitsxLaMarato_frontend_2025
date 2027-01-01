@@ -686,9 +686,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
     _notify();
 
     try {
-      if (!await _fileStore.exists(filePath)) return;
-      final bytes = await _fileStore.readBytes(filePath);
-      if (_dropped) return;
+      final bytes = await _readPiece(filePath);
+      if (bytes == null || _dropped) return;
       if (bytes.length > _minMobileChunkBytes) {
         await _sendAudioInChunks(bytes, filePath, index: index);
       } else {
@@ -703,6 +702,18 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       _isUploading = _activeUploads > 0;
       _notify();
     }
+  }
+
+  /// A file that cannot be read is gone for good: sending again cannot bring it
+  /// back, so the answer goes on and says that a part is missing.
+  Future<List<int>?> _readPiece(String filePath) async {
+    try {
+      if (await _fileStore.exists(filePath)) {
+        return await _fileStore.readBytes(filePath);
+      }
+    } catch (_) {}
+    _partLost = true;
+    return null;
   }
 
   Future<void> _sendCurrentMobileChunk({bool restart = false}) async {
@@ -720,8 +731,8 @@ class RecorderController extends ChangeNotifier implements VoiceRecorder {
       _currentChunkPath = null;
       if (filePath == null) return;
 
-      if (await _fileStore.exists(filePath)) {
-        final bytes = await _fileStore.readBytes(filePath);
+      final bytes = await _readPiece(filePath);
+      if (bytes != null) {
         if (bytes.length > _minMobileChunkBytes) {
           _isUploading = true;
           _notify();
