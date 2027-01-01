@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../platform/platform.dart' as platform;
 
 typedef SessionExpiredCallback = void Function();
 
@@ -322,6 +325,8 @@ class SessionManager {
     await _secureStore
         .deleteAll({_tokenKey, _refreshTokenKey, _tokenExpiryKey});
     await prefs.remove(_userDataKey);
+    // Not awaited: signing out does not wait for the disk.
+    unawaited(platform.deleteTempFiles());
   }
 
   /// Takes back what a sign-in that did not finish stored for [token]'s

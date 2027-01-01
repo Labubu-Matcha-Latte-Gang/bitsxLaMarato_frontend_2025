@@ -10,6 +10,8 @@ import 'package:bitsxlamarato_frontend_2025/services/session_manager.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/motion.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/theme.dart';
 import 'package:bitsxlamarato_frontend_2025/theme/tokens.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -22,6 +24,8 @@ Future<AppState> startUp() async {
     NavigationService.redirectToLogin,
   );
 
+  // Reports and voice pieces of the last run, on a phone. Not awaited.
+  unawaited(deleteTempFiles());
   await DemoMode.dropOldToken();
   final demoRole = sessionGet('ns.demo');
   if (demoRole == 'patient' || demoRole == 'doctor') {
