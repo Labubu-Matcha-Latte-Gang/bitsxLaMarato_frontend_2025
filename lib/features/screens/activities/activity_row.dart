@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/activity_registry.dart';
 import '../../../models/activity_models.dart';
+import '../../../routing/page_transition.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/type.dart';
 import '../../../widgets/buttons.dart';
@@ -67,6 +68,24 @@ class ActivityRow extends StatelessWidget {
   final bool inDialog;
   final bool last;
 
+  /// The row last opened. Only its title flies: two activities may lead to
+  /// one game, and a screen may carry a name once.
+  static final _opened = ValueNotifier<CatalogueItem?>(null);
+
+  Widget _title(NsColors colors) {
+    final title = Text(item.title,
+        style: nsText(19, 650, height: 1.5).copyWith(color: colors.ink));
+    // A dialog is no page: nothing flies out of it.
+    if (inDialog || item.route == null) return title;
+    return ValueListenableBuilder(
+      valueListenable: _opened,
+      child: title,
+      builder: (context, opened, title) => identical(opened, item)
+          ? SharedName(tag: gameTitleTag(item.route), child: title!)
+          : title!,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = NsColors.of(context);
@@ -76,7 +95,10 @@ class ActivityRow extends StatelessWidget {
         : 'Dificultat ${rawLevel.replaceAll('.', ',')}';
     return NsPressable(
       label: '${item.title}. ${item.description} $suffix',
-      onPressed: onPressed,
+      onPressed: () {
+        _opened.value = item;
+        onPressed();
+      },
       radius: NsRadius.s,
       builder: (context, hovered) => ExcludeSemantics(
         child: Container(
@@ -101,8 +123,7 @@ class ActivityRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(item.title,
-                            style: nsText(19, 650, height: 1.5).copyWith(color: colors.ink)),
+                        _title(colors),
                         const SizedBox(height: 2),
                         Text(item.description,
                             style: nsText(17, 400, height: 27 / 17).copyWith(color: colors.ink2)),

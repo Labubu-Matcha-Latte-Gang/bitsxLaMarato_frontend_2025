@@ -78,6 +78,67 @@ double landingRest({
   return end.clamp(lo, hi);
 }
 
+/// How far the leaving effect of a place has gone at [pixels], 0 to 1: nothing
+/// up to its last resting offset, all of it after 80% of the way out (the CSS
+/// `exit 0%` to `exit 80%` of a view timeline). Nothing again once the place
+/// is out of the window: a faded layer that nobody sees would still cost.
+double leaveProgress(
+    (double, double) range, double height, double viewport, double pixels) {
+  final way = .8 * math.min(height, viewport);
+  if (way <= 0 || pixels >= range.$1 + height) return 0;
+  return ((pixels - range.$2) / way).clamp(0.0, 1.0);
+}
+
+/// The place that is left sinks back, tied to the scroll (D198-199). Only the
+/// layers move: the [child], a repaint boundary, is not painted again.
+class LandingLeave extends StatelessWidget {
+  const LandingLeave(
+      {super.key,
+      required this.scroll,
+      required this.index,
+      required this.child});
+
+  final LandingScroll scroll;
+  final int index;
+  final Widget child;
+
+  double _progress() {
+    final controller = scroll.controller;
+    final heights = scroll.heights();
+    if (!controller.hasClients || index >= heights.length) return 0;
+    final viewport = controller.position.viewportDimension;
+    return leaveProgress(restRanges(heights, viewport)[index], heights[index],
+        viewport, controller.position.pixels);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = calm(context);
+    final window = MediaQuery.sizeOf(context).height;
+    return RepaintBoundary(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([scroll.controller, scroll.layout]),
+        child: child,
+        // The same widgets at rest and on the way: the place keeps its state.
+        builder: (context, child) {
+          final p = still ? 0.0 : _progress();
+          final scale = 1 - .04 * p;
+          return Opacity(
+            opacity: 1 - .85 * p,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..translate(0.0, .12 * window * p)
+                ..scale(scale, scale),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// Owns the scroll position of the landing and everything that moves it.
 class LandingScroll {
   LandingScroll({required this.heights});
@@ -86,6 +147,12 @@ class LandingScroll {
   /// this must not read any render box.
   final List<double> Function() heights;
   final controller = ScrollController();
+
+  /// Fires after a layout was measured: the heights may have changed without
+  /// any scrolling.
+  final layout = ValueNotifier(0);
+
+  void measured() => layout.value++;
 
   /// Read by the physics while it runs, set by the widget in every build.
   bool isCalm = false;
@@ -204,7 +271,10 @@ class LandingScroll {
     }
   }
 
-  void dispose() => controller.dispose();
+  void dispose() {
+    controller.dispose();
+    layout.dispose();
+  }
 }
 
 /// The drag half of the rule. The finger moves the page freely up to the

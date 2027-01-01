@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../domain/dates.dart';
 import '../../../../models/user_models.dart';
+import '../../../../routing/page_transition.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
@@ -15,7 +16,7 @@ const headerOutdent = 12.0;
 /// A heading that takes focus after a page change.
 class PatientHeading extends StatelessWidget {
   const PatientHeading(this.text,
-      {super.key, this.end = 0, this.page = false});
+      {super.key, this.end = 0, this.page = false, this.tag});
 
   final String text;
 
@@ -25,18 +26,23 @@ class PatientHeading extends StatelessWidget {
   /// Over a page without the patient's header: the size of every page's title.
   final bool page;
 
+  /// A patient's name, shared with the list.
+  final Object? tag;
+
   @override
   Widget build(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
     final size = page ? doctorTitleSize(window) : detailTitleSize(window);
+    final title = Text(text,
+        style: nsText(size, 650,
+                height: page ? 1.2 : 48 / size, tracking: -.026)
+            .copyWith(color: NsColors.of(context).ink));
     return Padding(
       padding: EdgeInsets.only(right: end),
       child: Semantics(
         header: true,
         child: Focus(
-          child: Text(text,
-              style: nsText(size, 650, height: page ? 1.2 : 48 / size, tracking: -.026)
-                  .copyWith(color: NsColors.of(context).ink)),
+          child: tag == null ? title : SharedName(tag: tag!, child: title),
         ),
       ),
     );
@@ -87,26 +93,30 @@ class PatientHeader extends StatelessWidget {
         if (wide && actions != null) ...[const SizedBox(width: 12), actions],
       ],
     );
-    if (floating && actions != null) {
+    // The shape depends on the window only: the actions arrive with the data,
+    // and the name must not be built anew while it is still flying in.
+    if (floating) {
       return Stack(children: [
         row,
-        Positioned(right: 0, top: 2, child: actions),
+        if (actions != null) Positioned(right: 0, top: 2, child: actions),
       ]);
     }
-    if (wide || actions == null) return row;
+    if (wide) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
-        SizedBox(
-            height: size.width < NsWidth.tablet &&
-                    size.height <= NsHeight.shortNarrowMax
-                ? 6
-                : 10),
-        Padding(
-          padding: const EdgeInsets.only(left: headerOutdent),
-          child: actions,
-        ),
+        if (actions != null) ...[
+          SizedBox(
+              height: size.width < NsWidth.tablet &&
+                      size.height <= NsHeight.shortNarrowMax
+                  ? 6
+                  : 10),
+          Padding(
+            padding: const EdgeInsets.only(left: headerOutdent),
+            child: actions,
+          ),
+        ],
       ],
     );
   }
@@ -132,7 +142,7 @@ class PatientHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PatientHeading('${profile.name} ${profile.surname}'.trim(),
-            end: reserved),
+            end: reserved, tag: patientNameTag(profile.email)),
         Padding(
           padding: EdgeInsets.only(right: reserved),
           child: Text(profile.email, style: text.copyWith(color: c.ink2)),

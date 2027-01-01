@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../domain/activity_registry.dart';
 import '../../../models/activity_models.dart';
 import '../../../qa/qa.dart';
+import '../../../routing/page_transition.dart';
 import '../../../services/activities_api_service.dart';
 import '../../../services/session_manager.dart';
 import '../../../theme/tokens.dart';
@@ -238,6 +239,10 @@ class _Recommendation extends StatelessWidget {
                   )
                 : GamePicture(entry.pictureKey, width: cardWidth),
           );
+    final name = Text(title,
+        style: nsText((22.4 + size.width * .01).clamp(26.0, 34.0), 650,
+                height: 1.2, tracking: -.018)
+            .copyWith(color: colors.ink));
     final details = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,10 +251,9 @@ class _Recommendation extends StatelessWidget {
         const SizedBox(height: 4),
         Semantics(
           header: true,
-          child: Text(title,
-              style: nsText((22.4 + size.width * .01).clamp(26.0, 34.0), 650,
-                      height: 1.2, tracking: -.018)
-                  .copyWith(color: colors.ink)),
+          child: route == null
+              ? name
+              : SharedName(tag: gameTitleTag(route), child: name),
         ),
         const SizedBox(height: 8),
         Text(resolveActivityDescription(activity), style: regular),

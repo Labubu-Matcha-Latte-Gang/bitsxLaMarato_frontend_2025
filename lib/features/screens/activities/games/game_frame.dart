@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../../routing/page_transition.dart';
 import '../../../../theme/motion.dart';
 import '../../../../theme/tokens.dart';
 import '../../../../theme/type.dart';
@@ -116,11 +117,14 @@ class _GameFrameState extends State<GameFrame> {
               Focus(
                 child: Semantics(
                   header: true,
-                  child: Text(widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: nsText(phone ? 18 : 20, 650,
-                          height: 1.2, tracking: -.018)),
+                  child: SharedName(
+                    tag: gameTitleTag(ModalRoute.of(context)?.settings.name),
+                    child: Text(widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: nsText(phone ? 18 : 20, 650,
+                            height: 1.2, tracking: -.018)),
+                  ),
                 ),
               ),
               Text(widget.level,

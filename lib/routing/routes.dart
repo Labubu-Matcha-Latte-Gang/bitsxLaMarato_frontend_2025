@@ -50,6 +50,10 @@ const _patientPaths = {
 const _doctorPaths = {'/doctor', '/doctor/patient'};
 const _allPaths = {..._publicPaths, ..._patientPaths, ..._doctorPaths};
 
+/// Every address the app has, for the motion test.
+@visibleForTesting
+const routePaths = _allPaths;
+
 const _screenOrder = [
   '/',
   '/auth',

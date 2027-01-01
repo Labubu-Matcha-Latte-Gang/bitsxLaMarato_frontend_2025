@@ -98,6 +98,7 @@ class _LandingScreenState extends State<LandingScreen>
             0,
     ];
     if (_same(layout, _layout)) {
+      _scroll.measured();
       _thread.follow(position.pixels, calm: _scroll.isCalm);
       return;
     }
@@ -107,6 +108,7 @@ class _LandingScreenState extends State<LandingScreen>
     _scroll.controller.jumpTo((lo + (first ? 0 : _inside).clamp(0, hi - lo))
         .clamp(0, position.maxScrollExtent));
     _onScroll();
+    _scroll.measured();
   }
 
   /// Finds the boxes the thread runs along and lays it through them.
@@ -264,32 +266,36 @@ class _LandingScreenState extends State<LandingScreen>
             color: ground,
             child: CustomPaint(
               painter: ThreadPainter(_thread, i, c.accent),
-              child: RepaintBoundary(
-                child: Padding(
-                  padding: landingPlacePadding(size, tight: _tight),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      KeyedSubtree(
-                        key: _contents[i],
-                        // A content that grows moves what is around it.
-                        child:
-                            NotificationListener<SizeChangedLayoutNotification>(
-                          onNotification: (_) {
-                            _measureLater();
-                            return true;
-                          },
-                          child: SizeChangedLayoutNotifier(
-                            child: Entrance(
-                              shown: _reached.contains(i),
-                              child: _content(i, lang),
+              child: LandingLeave(
+                scroll: _scroll,
+                index: i,
+                child: RepaintBoundary(
+                  child: Padding(
+                    padding: landingPlacePadding(size, tight: _tight),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        KeyedSubtree(
+                          key: _contents[i],
+                          // A content that grows moves what is around it.
+                          child: NotificationListener<
+                              SizeChangedLayoutNotification>(
+                            onNotification: (_) {
+                              _measureLater();
+                              return true;
+                            },
+                            child: SizeChangedLayoutNotifier(
+                              child: Entrance(
+                                shown: _reached.contains(i),
+                                child: _content(i, lang),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

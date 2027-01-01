@@ -6,6 +6,7 @@ import '../../../../domain/dates.dart';
 import '../../../../domain/patient_summary.dart';
 import '../../../../models/user_models.dart';
 import '../../../../platform/platform.dart';
+import '../../../../routing/page_transition.dart';
 import '../../../../routing/patient_key.dart';
 import '../../../../services/patient_repository.dart';
 import '../../../../theme/tokens.dart';
@@ -313,12 +314,15 @@ class _PatientRowState extends State<PatientRow> {
                   onInvoke: (_) => widget.onOpen()),
             },
             onShowFocusHighlight: (value) => setState(() => _focused = value),
-            child: Text(
-              _fullName,
-              style: nsText(17, 650, height: 1.5).copyWith(
-                color: c.ink,
-                decoration: _hovered ? TextDecoration.underline : null,
-                decorationColor: c.ink,
+            child: SharedName(
+              tag: patientNameTag(widget.entry.email),
+              child: Text(
+                _fullName,
+                style: nsText(17, 650, height: 1.5).copyWith(
+                  color: c.ink,
+                  decoration: _hovered ? TextDecoration.underline : null,
+                  decorationColor: c.ink,
+                ),
               ),
             ),
           ),
