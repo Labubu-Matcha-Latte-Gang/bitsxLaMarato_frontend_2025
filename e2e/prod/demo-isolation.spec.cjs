@@ -67,6 +67,23 @@ async function type(page, box, value, kept = value) {
   }).toPass();
 }
 
+/**
+ * Types a search and waits for its [effect]. In a window tall enough for every
+ * result: otherwise the field loses the keyboard when the page starts or stops
+ * scrolling (the known fault of the test marked `fail` below).
+ */
+async function search(page, value, effect) {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size.width, height: 3000 });
+  const box = app(page).getByRole('textbox').first();
+  await expect(async () => {
+    await type(page, box, '');
+    await type(page, box, value);
+    await expect(effect).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 60000 });
+  await page.setViewportSize(size);
+}
+
 // ---------------------------------------------------------------- the routes
 
 const patientKeys = { '08a865c2': 'Demo Pacient', '6c160bdb': 'Maria Exemple', '7320f837': 'Joan Mostra', '7bb2eb15': 'Pere Fictici' };
@@ -382,17 +399,14 @@ for (const [device, use] of [['phone', {}], ['desktop', DESKTOP]]) {
 test('the patient searches, filters and opens every entry of the catalogue', async ({ page }) => {
   await enterDemo(page, 'patient');
   await comeBack(page, '/#/activities');
-  const search = () => app(page).getByRole('textbox').first();
-  await type(page, search(), ODD);
+  const none = says(page, 'Cap activitat coincideix amb la cerca');
+  await search(page, ODD, none);
   await state(page, /Activitats/, 'Cap activitat coincideix amb la cerca');
   await click(page, 'Mostra-les totes');
-  await type(page, search(), 'memory');
-  await state(page, /Activitats/, /Memory/);
-  await type(page, search(), '');
+  await search(page, 'memory', button(page, 'Memory Animals. Troba les parelles d’animals girant les cartes. Dificultat 2'));
   await comeBack(page, '/#/activities');
-  await type(page, search(), 'o');
   const chips = app(page).getByRole('group', { name: 'Tipus d’activitat' }).getByRole('switch');
-  await expect(chips.first()).toBeVisible();
+  await search(page, 'o', chips.first());
   const kinds = await chips.count();
   expect(kinds).toBeGreaterThan(2);
   for (let i = kinds - 1; i >= 0; i--) await chips.nth(i).click();
@@ -420,7 +434,7 @@ test('the patient searches, filters and opens every entry of the catalogue', asy
   await comeBack(page, '/#/activities');
   await toggle(page, 'Tests');
   await hash(page).toBe('#/tests');
-  await type(page, search(), ODD);
+  await search(page, ODD, none);
   await click(page, 'Mostra-les totes');
   const missing = ['Memoritzar seqüències', 'Suma ràpida', 'Fluïdesa alternant', 'Troba l’intrús', 'Planifica la ruta'];
   for (const name of missing) {
@@ -440,6 +454,22 @@ test('the patient searches, filters and opens every entry of the catalogue', asy
   await page.goBack();
   await toggle(page, 'Activitats');
   await hash(page).toBe('#/activities');
+});
+
+// Known fault of the app, not of the demo: Flutter's web engine makes a new DOM
+// element for a node that becomes scrollable or stops being it, and moves the
+// field into it, which blurs it. The doctor's search does the same. Once this
+// passes, drop `fail` and the tall window of `search`.
+test('typing in the catalogue search keeps the keyboard', async ({ page }) => {
+  test.fail();
+  await enterDemo(page, 'patient');
+  await comeBack(page, '/#/activities');
+  const box = app(page).getByRole('textbox').first();
+  await box.click();
+  await expect(box).toBeFocused();
+  await page.waitForTimeout(500);
+  await page.keyboard.type('memory', { delay: 150 });
+  await expect(box).toHaveValue('memory', { timeout: 5000 });
 });
 
 for (const [device, use] of [['phone', {}], ['desktop', DESKTOP]]) {
@@ -630,7 +660,6 @@ test('the demo can be left from a running game', async ({ page }) => {
 test.describe('the doctor', () => {
   test.use(DESKTOP);
 
-  const search = (page) => app(page).getByRole('textbox').first();
   const tick = (page, name) => app(page).getByRole('checkbox', { name: `Selecciona ${name} per comparar` });
   const heading = /Els meus pacients/;
 
@@ -639,9 +668,9 @@ test.describe('the doctor', () => {
     await state(page, heading, Object.values(patientKeys));
     for (const filter of [/^Per revisar/, /^Tots/]) await toggle(page, filter);
 
-    await type(page, search(page), ODD);
+    await search(page, ODD, says(page, 'Cap pacient coincideix amb la cerca'));
     await state(page, heading, 'Cap pacient coincideix amb la cerca');
-    await type(page, search(page), 'anna');
+    await search(page, 'anna', button(page, 'Afegeix Anna Prova'));
     await click(page, 'Afegeix Anna Prova');
     await expect(says(page, 'Pacient afegit a la teva llista.')).toBeVisible();
     await expect(link(page, 'Anna Prova')).toBeVisible();
