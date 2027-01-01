@@ -8,14 +8,14 @@ import '../theme/type.dart';
 import 'focus_ring.dart';
 import 'icons.dart';
 
-/// Something to press: keyboard focus with its ring, Enter and Space, the
-/// press scale and one semantics node. A null [onPressed] disables it, yet it
-/// keeps its place in the focus order and is announced as disabled.
 /// Whether "current" or "chosen" goes into a control's name. The web engine of
 /// Flutter 3.27 reads no `selected` flag; elsewhere the flag says it.
 @visibleForTesting
 bool nsStateInName = kIsWeb;
 
+/// Something to press: keyboard focus with its ring, Enter and Space, the
+/// press scale and one semantics node. A null [onPressed] disables it, yet it
+/// keeps its place in the focus order and is announced as disabled.
 class NsPressable extends StatefulWidget {
   const NsPressable({
     super.key,
