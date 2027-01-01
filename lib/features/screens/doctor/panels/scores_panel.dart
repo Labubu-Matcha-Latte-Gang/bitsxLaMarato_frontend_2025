@@ -9,6 +9,7 @@ import '../../../../theme/type.dart';
 import '../../../../widgets/buttons.dart';
 import '../../../../widgets/chips.dart';
 import '../../../../widgets/icons.dart';
+import '../../../../widgets/steady_scroll.dart';
 import '../../../../widgets/week_chart.dart';
 import '../widgets/doctor_table.dart';
 
@@ -46,7 +47,7 @@ String chartSentence(String name, List<double?> values, List<DateTime> ends,
 
 /// A title with the switch to the table, the series to choose from and the
 /// chart, which takes the height that is left (D959, D961-962).
-class ChartPanel extends StatelessWidget {
+class ChartPanel extends StatefulWidget {
   const ChartPanel({
     super.key,
     required this.title,
@@ -83,6 +84,20 @@ class ChartPanel extends StatelessWidget {
   final List<List<String>> rows;
 
   @override
+  State<ChartPanel> createState() => _ChartPanelState();
+}
+
+class _ChartPanelState extends State<ChartPanel> {
+  // The table makes the panel scroll: "Taula" must keep the focus.
+  final _scroll = SteadyScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = NsColors.of(context);
     final size = MediaQuery.sizeOf(context);
@@ -101,10 +116,10 @@ class ChartPanel extends StatelessWidget {
     final small = nsText(tiny ? 14 : 15, 400, height: tiny ? 1.35 : 1.5)
         .copyWith(color: c.ink2);
     final chips = [
-      for (final (i, name) in series.indexed)
+      for (final (i, name) in widget.series.indexed)
         NsChip(name,
-            pressed: i == selected,
-            onPressed: () => onSelected(i)),
+            pressed: i == widget.selected,
+            onPressed: () => widget.onSelected(i)),
     ];
 
     final head = Column(
@@ -115,7 +130,7 @@ class ChartPanel extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(title,
+                child: Text(widget.title,
                     style: nsText(phone ? 18 : 22, 650,
                             height: 1.2, tracking: -.018)
                         .copyWith(color: c.ink)),
@@ -127,21 +142,21 @@ class ChartPanel extends StatelessWidget {
             Transform.translate(
               offset: Offset(phone ? 10 : 0, 0),
               child: NsButton(
-                table ? 'Gràfic' : 'Taula',
+                widget.table ? 'Gràfic' : 'Taula',
                 kind: NsButtonKind.text,
-                icon: table ? NsIcon.up : NsIcon.grid,
+                icon: widget.table ? NsIcon.up : NsIcon.grid,
                 minHeight: 44,
-                onPressed: onTable,
+                onPressed: widget.onTable,
               ),
             ),
           ],
         ),
-        if (intro != null) Text(intro!, style: small),
+        if (widget.intro != null) Text(widget.intro!, style: small),
         const SizedBox(height: 10),
         Semantics(
           container: true,
           explicitChildNodes: true,
-          label: seriesLabel,
+          label: widget.seriesLabel,
           child: phone
               // One row that scrolls sideways, out to the screen's edges.
               ? _Bleed(
@@ -159,9 +174,9 @@ class ChartPanel extends StatelessWidget {
                 )
               : Wrap(spacing: 8, runSpacing: 8, children: chips),
         ),
-        if (!table && caption != null) ...[
+        if (!widget.table && widget.caption != null) ...[
           const SizedBox(height: 10),
-          Text(caption!, style: small),
+          Text(widget.caption!, style: small),
         ],
         SizedBox(height: shortWide ? 4 : 10),
       ],
@@ -171,12 +186,16 @@ class ChartPanel extends StatelessWidget {
     // which the scroll view's own clip would cut off.
     return ClipRect(
       clipper: const _IntoMargins(),
-      child: CustomScrollView(clipBehavior: Clip.none, slivers: [
+      child: CustomScrollView(
+          controller: _scroll, clipBehavior: Clip.none, slivers: [
         SliverToBoxAdapter(child: head),
-        if (table)
+        if (widget.table)
           SliverToBoxAdapter(
             child: DoctorTable(
-                label: tableLabel, header: header, rows: rows, rowPadding: 9),
+                label: widget.tableLabel,
+                header: widget.header,
+                rows: widget.rows,
+                rowPadding: 9),
           )
         else
           SliverLayoutBuilder(
@@ -186,7 +205,7 @@ class ChartPanel extends StatelessWidget {
                     lowest,
                     sliver.viewportMainAxisExtent -
                         sliver.precedingScrollExtent),
-                child: chart,
+                child: widget.chart,
               ),
             ),
           ),

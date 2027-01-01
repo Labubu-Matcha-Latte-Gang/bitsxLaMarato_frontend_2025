@@ -13,6 +13,7 @@ import 'package:bitsxlamarato_frontend_2025/widgets/chips.dart';
 import 'package:bitsxlamarato_frontend_2025/widgets/week_chart.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -123,6 +124,22 @@ void main() {
     await tap(tester, button('Gràfic'));
     expect(find.byType(WeekChart), findsOneWidget);
     await close(tester);
+  });
+
+  // A view that starts to scroll is built anew on the web, which drops the
+  // focus of "Taula".
+  testWidgets('the panel offers scrolling with its chart too', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, [_run('Memory Animals', 0, 9, 100)]);
+    SemanticsNode? node =
+        tester.getSemantics(find.text('Progressió de puntuacions'));
+    while (node != null &&
+        !node.getSemanticsData().hasAction(SemanticsAction.scrollUp)) {
+      node = node.parent;
+    }
+    expect(node, isNotNull);
+    await close(tester);
+    semantics.dispose();
   });
 
   testWidgets('scores: the axis goes lower with the series, gaps stay',
