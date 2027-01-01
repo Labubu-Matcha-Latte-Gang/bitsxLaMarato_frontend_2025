@@ -28,15 +28,19 @@ Future<AppState> startUp() async {
   } else {
     final restored = await ApiService.restoreSession();
     Map<String, dynamic>? userData = await SessionManager.getUserData();
-    if (restored && (userData == null || userData['user_type'] == null)) {
+    // A sign-in that never got its profile: the role is not known yet.
+    bool pending() => userData?['pending_profile'] == true;
+    if (restored &&
+        (userData == null || userData['user_type'] == null || pending())) {
       try {
         await ApiService.getAndCacheCurrentUser();
         userData = await SessionManager.getUserData();
       } catch (_) {}
     }
     // The profile fallback can expire the session, so check the token again.
-    final hasSession =
-        restored && ((await SessionManager.getToken())?.isNotEmpty ?? false);
+    final hasSession = restored &&
+        !pending() &&
+        ((await SessionManager.getToken())?.isNotEmpty ?? false);
     // A profile left in storage without a session stands for nobody.
     SessionManager.profile.value = hasSession ? userData : null;
     SessionManager.kind.value =

@@ -578,11 +578,18 @@ class ApiService {
           await _persistSession(
             accessToken: loginResponse.accessToken,
             refreshToken: null,
-            userData: loginResponse.toUserData(),
+            // Marked until the profile says whose account this is: a start
+            // must not guess the role (see startUp).
+            userData: {...loginResponse.toUserData(), 'pending_profile': true},
           );
-          await getAndCacheCurrentUser(
-            alreadyRespondedToday: loginResponse.alreadyRespondedToday,
-          );
+          try {
+            await getAndCacheCurrentUser(
+              alreadyRespondedToday: loginResponse.alreadyRespondedToday,
+            );
+          } catch (_) {
+            await SessionManager.logout();
+            rethrow;
+          }
           return loginResponse;
         } catch (e) {
           if (e is ApiException) rethrow;
