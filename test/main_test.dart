@@ -231,4 +231,27 @@ void main() {
       }
     }
   });
+
+  test('start after an unfinished sign-in keeps the daily answer', () async {
+    SharedPreferences.setMockInitialValues({
+      'user_data': jsonEncode({
+        'user_type': 'unknown',
+        'pending_profile': true,
+        'already_responded_today': true,
+      }),
+    });
+    final store = InMemorySecureStore();
+    await store.write('access_token', 'tok');
+    SessionManager.configure(secureStore: store);
+    ApiService.configure(
+      client: MockClient((request) async =>
+          request.url.path.endsWith('/user/login')
+              ? _json(
+                  {'access_token': 'fresh', 'already_responded_today': true})
+              : _json(_profilePayload({'role_type': 'patient'}))),
+    );
+    final state = await startUp();
+    addTearDown(state.dispose);
+    expect(state.profile?['already_responded_today'], isTrue);
+  });
 }

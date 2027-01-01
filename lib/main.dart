@@ -42,7 +42,11 @@ Future<AppState> startUp() async {
             (userData['user_type'] == 'unknown' && userData['email'] == null) ||
             pending())) {
       try {
-        await ApiService.getAndCacheCurrentUser();
+        // The profile does not say whether today's question was answered.
+        await ApiService.getAndCacheCurrentUser(
+          alreadyRespondedToday:
+              userData?['already_responded_today'] as bool?,
+        );
         userData = await SessionManager.getUserData();
       } catch (_) {}
     }
