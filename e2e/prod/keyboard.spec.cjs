@@ -49,6 +49,12 @@ const outside = (page) => page.evaluate(
 async function tabTo(page, name, key = 'Tab') {
   const matches = (f) => f && (name instanceof RegExp ? name.test(f.name) : f.name === name);
   if (matches(await focused(page))) return;
+  // The walk is quick: a page that is still loading would be left twice before
+  // the control is there to find.
+  await expect.poll(async () => (await page.evaluate(() =>
+    [...document.querySelectorAll('flt-semantics-host [tabindex], flt-semantics-host input')].map(
+      (e) => (e.getAttribute('aria-label') || e.textContent || e.value || '').replace(/\s+/g, ' ').trim())))
+    .some((found) => matches({ name: found })), `${name} is not on the page`).toBe(true);
   const passed = [];
   let out = 0;
   let wraps = 0;
