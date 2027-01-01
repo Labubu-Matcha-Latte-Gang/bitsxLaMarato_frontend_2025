@@ -467,7 +467,8 @@ const SCREENS = [
   ['sending a recording', 'POST', /chunk$/, async (page) => {
     await signedIn(page, PAU);
     await button(page, 'Prem per començar').click();
-    await page.waitForTimeout(11000);
+    // The button refuses until the shortest recording is over.
+    await expect(says(page, 'Quan acabis, prem el botó per enviar.')).toBeVisible();
     await button(page, 'Atura i envia').click();
   }],
   ['the QR code', 'POST', /^\/qr$/, async (page) => {
